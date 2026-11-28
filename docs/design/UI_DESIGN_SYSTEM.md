@@ -124,15 +124,15 @@ Aimake 将界面划分为定位清晰的两大表现层，共享同一组**Creat
 ```text
 +----------------------------------------------------------------------------------+
 | 46px Translucent Top Bar                                                         |
-| [SidebarToggle] [Aimake Mark + Workspace Pill▾] | 素材·创作·●舞台·交付 | AI·雷达·风格·导出|
+| [SidebarToggle] [Aimake Mark + Workspace Pill▾] | 采集·整理·●创作·交付 | AI·雷达·风格·导出|
 +----------------------------------------------------------------------------------+
 | 252px Left Rail  |                                                               |
-| (Collapsible)    |              85%+ Center Visual Stage                         |
+| (Collapsible)    |              85%+ Center Visual Stage (创作内画布)            |
 | - 灵感雷达动态卡 |       +-----------------------------------------------+       |
 | - 2026 时事热点  |       | Floating Glass Status Bar (Title·Aspect·Page) |       |
 | - 作品集 (decks) |       +-----------------------------------------------+       |
 | - 素材与知识     |       |                                               |       |
-| - 已导出成品     |       |        Interactive Slide Canvas (.deck.md)    |       |
+| - 已导出成品     |       |        Interactive Visual Stage Canvas        |       |
 | - 7/7 预设Skill  |       |                                               |       |
 |                  |       +-----------------------------------------------+       |
 |                  |       |   Bottom Filmstrip Dock (Nav·Edit·Copy·Zoom)  |       |
@@ -160,6 +160,6 @@ Aimake 将界面划分为定位清晰的两大表现层，共享同一组**Creat
 | `⇧ ⌘ K` | macOS 原生壳体 | 全局快速收入剪贴板至当前工作区 `sources/` | 原绑定 `⌘K` 调整为此组合 |
 | `⌘ \` | 全局 Studio | 收起 / 展开左侧工作区导航栏 | 专注纯画布预览 |
 | `⌘ J` | 全局 Studio | 展开 / 收起右侧 AI 对话创作副驾驶 | 支持多轮 Diff 审校 |
-| `⌘ E` | 全局 Studio | 滑出 / 收起 `.deck.md` 源码分屏编辑器 | 即改即热重载 |
+| `⌘ E` | 全局 Studio | 滑出 / 收起可选 `.deck.md` 互换源码编辑器 | 面向高阶用户即改即热重载 |
 | `⌘ Z` / `⇧ ⌘ Z` | 画布编辑态 | 撤销 / 重做上一次文本微调或页面顺序变更 | `v2.3.0` 模块化接入 |
 | `←` `→` / `F` | 舞台聚焦态 | 上一页 / 下一页 / 全屏演示模式 | 配合幻灯片快捷键 |

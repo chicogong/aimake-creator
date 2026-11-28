@@ -130,16 +130,16 @@ export const SCENARIO_PRESETS: Record<WorkspaceScenarioPreset, ScenarioPresetDef
             title: isEn ? '4 Folders Drive the Whole Pipeline' : '4 个清晰步骤，不再东拼西凑',
             bullets: isEn
               ? [
-                  'Intake: Drop PDFs, URLs, or rough notes into sources/',
-                  'Brief: Lock audience, hook, and template in briefs/',
-                  'Compose & Humanize: Author clean .deck.md in decks/',
-                  'Deliver: Export PNG, WeChat HTML, PDF, PPTX, or MP4 to exports/',
+                  'Collect: Drop PDFs, URLs, or rough notes into sources/',
+                  'Organize: Distill grounded wiki cards and briefs in wiki/ & briefs/',
+                  'Create: Compose and refine slides on the live Studio stage across 36 templates',
+                  'Deliver: Export PNG, WeChat HTML, PDF, PPTX, MP4, or publishing bundles to exports/',
                 ]
               : [
-                  '① 收集素材：把网页、文档或灵感笔记丢进 sources/',
-                  '② 协同创作：用 OpenCode / Claude / Codex 读取预设 Skill 写 briefs/ 与 decks/',
-                  '③ 舞台微调：Aimake 毫秒级热更新预览，一键切换 36 套模板同款',
-                  '④ 全渠道交付：一键导出高清图、公众号、PDF、PPTX、剪映工程或口播视频至 exports/',
+                  '① 采集：把网页、文档、热点或灵感笔记收进 sources/',
+                  '② 整理：沉淀带出处的知识卡片与创作简报到 wiki/ 与 briefs/',
+                  '③ 创作：在实时视觉舞台排版微调，一键切换 36 套模板，可选协同改稿',
+                  '④ 交付：一键导出高清图、公众号、PDF、PPTX、短视频或生成平台发布包至 exports/',
                 ],
             bodyParagraphs: [],
             metrics: [],
@@ -311,8 +311,8 @@ export const SCENARIO_PRESETS: Record<WorkspaceScenarioPreset, ScenarioPresetDef
             bodyParagraphs: [],
             metrics: [],
             speech: isEn
-              ? `Introducing ${workspaceName}. Ship launch visuals across every channel from a single Markdown storyboard.`
-              : `正式介绍 ${workspaceName}。一份源稿即可同步驱动社媒图文、发布会幻灯片和口播短视频。`,
+              ? `Introducing ${workspaceName}. Ship launch visuals across every channel from a single workspace project.`
+              : `正式介绍 ${workspaceName}。在同一件作品里完成创作，同步交付社媒图文、发布会幻灯片和口播短视频。`,
           },
           {
             index: 1,
@@ -760,8 +760,8 @@ function computePipelineState(counts: {
 
   const intakeStage: WorkspacePipelineStage = {
     id: 'intake',
-    name: 'Intake',
-    nameZh: '抓取素材',
+    name: 'Collect',
+    nameZh: '采集',
     count: intakeCount,
     status: intakeCount > 0 ? 'ready' : currentStage === 'intake' ? 'active' : 'empty',
     detail: `${counts.sources} sources · ${counts.wikiPages} wiki cards`,
@@ -769,8 +769,8 @@ function computePipelineState(counts: {
 
   const distillStage: WorkspacePipelineStage = {
     id: 'distill',
-    name: 'Distill',
-    nameZh: '萃取知识',
+    name: 'Organize',
+    nameZh: '整理',
     count: counts.wikiPages + counts.briefs,
     status:
       counts.briefs > 0 || counts.wikiPages > 0
@@ -784,7 +784,7 @@ function computePipelineState(counts: {
   const createStage: WorkspacePipelineStage = {
     id: 'create',
     name: 'Create',
-    nameZh: '创作视觉',
+    nameZh: '创作',
     count: stageCount,
     status: stageCount > 0 ? 'ready' : currentStage === 'stage' ? 'active' : 'empty',
     detail: `${counts.decks} active decks`,
@@ -792,8 +792,8 @@ function computePipelineState(counts: {
 
   const publishStage: WorkspacePipelineStage = {
     id: 'publish',
-    name: 'Publish',
-    nameZh: '全渠道发布',
+    name: 'Deliver',
+    nameZh: '交付',
     count: deliverCount,
     status: deliverCount > 0 ? 'ready' : currentStage === 'deliver' ? 'active' : 'empty',
     detail: `${counts.exports} exported deliverables`,
@@ -815,8 +815,8 @@ function computePipelineState(counts: {
     intake: intakeStage,
     author: {
       id: 'author',
-      name: 'Author',
-      nameZh: '创作准备',
+      name: 'Organize',
+      nameZh: '整理',
       count: authorCount,
       status:
         counts.briefs > 0 || counts.decks > 0
@@ -828,8 +828,8 @@ function computePipelineState(counts: {
     },
     stage: {
       id: 'stage',
-      name: 'Stage',
-      nameZh: '视觉舞台',
+      name: 'Create',
+      nameZh: '创作',
       count: stageCount,
       status: stageCount > 0 ? 'ready' : currentStage === 'stage' ? 'active' : 'empty',
       detail: `${counts.decks} active decks`,
@@ -837,7 +837,7 @@ function computePipelineState(counts: {
     deliver: {
       id: 'deliver',
       name: 'Deliver',
-      nameZh: '成品交付',
+      nameZh: '交付',
       count: deliverCount,
       status: deliverCount > 0 ? 'ready' : currentStage === 'deliver' ? 'active' : 'empty',
       detail: `${counts.exports} exported artifacts`,

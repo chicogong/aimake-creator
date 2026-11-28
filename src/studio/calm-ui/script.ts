@@ -118,9 +118,12 @@ export const CALM_STUDIO_SCRIPT = `
 
   function closeAllDrawers() {
     document.querySelectorAll('.drawer.open').forEach((el) => el.classList.remove('open'));
+    const cd = $('context-drawer');
+    if (cd) cd.classList.remove('open');
     const bd = $('drawer-backdrop');
     if (bd) bd.classList.remove('open');
-    setActiveLoopStep('stage');
+    document.body.classList.remove('has-wide-drawer');
+    setActiveLoopStep('create');
   }
 
   function openDrawer(drawerId, loopStep) {
@@ -139,15 +142,6 @@ export const CALM_STUDIO_SCRIPT = `
     if (bd) bd.classList.add('open');
     if (loopStep) setActiveLoopStep(loopStep);
     if (drawerId === 'drawer-export') checkCapCutStatus();
-  }
-
-  function closeAllDrawers() {
-    document.querySelectorAll('.drawer.open').forEach((el) => el.classList.remove('open'));
-    const cd = $('context-drawer');
-    if (cd) cd.classList.remove('open');
-    const bd = $('drawer-backdrop');
-    if (bd) bd.classList.remove('open');
-    document.body.classList.remove('has-wide-drawer');
   }
 
   function closeAllModals() {
@@ -179,9 +173,9 @@ export const CALM_STUDIO_SCRIPT = `
     const p = state.workspace && state.workspace.pipeline;
     if (!p) return;
     const map = {
-      intake: p.sourceCount > 0 || p.wikiCount > 0,
-      author: p.deckCount > 0 || p.briefCount > 0,
-      stage: p.deckCount > 0,
+      intake: p.sourceCount > 0,
+      organize: p.wikiCount > 0 || p.briefCount > 0,
+      create: p.deckCount > 0,
       deliver: p.exportCount > 0,
     };
     Object.keys(map).forEach((key) => {
@@ -1030,15 +1024,16 @@ export const CALM_STUDIO_SCRIPT = `
   // Command Palette (⌘K)
   function getCommands() {
     return [
-      { label: '打开灵感雷达（实时热点 · 一键制作）', kbd: 'RADAR', run: () => { switchGalleryTab('radar'); openDrawer('drawer-gallery', 'stage'); } },
-      { label: '浏览 36 套视觉风格画廊 · 一键做同款', kbd: 'G', run: () => { switchGalleryTab('templates'); openDrawer('drawer-gallery', 'stage'); } },
-      { label: '打开时事热点范例（6 套精选成品）', kbd: 'HOT', run: () => { switchGalleryTab('trending'); openDrawer('drawer-gallery', 'stage'); } },
+      { label: '打开灵感雷达（实时热点 · 一键制作）', kbd: 'RADAR', run: () => { switchGalleryTab('radar'); openDrawer('drawer-gallery', 'intake'); } },
+      { label: '浏览 36 套视觉风格画廊 · 一键做同款', kbd: 'G', run: () => { switchGalleryTab('templates'); openDrawer('drawer-gallery', 'create'); } },
+      { label: '打开时事热点范例（6 套精选成品）', kbd: 'HOT', run: () => { switchGalleryTab('trending'); openDrawer('drawer-gallery', 'create'); } },
       { label: '协同创作（选择终端或图形工具）', kbd: 'A', run: () => togglePopover('popover-ai') },
       { label: '新建创作作品', kbd: '⌘N', run: () => { openModal('modal-new-deck'); setTimeout(() => $('new-deck-title').focus(), 20); } },
-      { label: '多模态导出（公众号 / 高清图 / PDF / PPTX / 口播 MP4）', kbd: 'E', run: () => openDrawer('drawer-export', 'deliver') },
-      { label: '一键去 AI 味精修（四语种 Humanizer）', kbd: 'H', run: () => { openPolishTab('humanize'); openDrawer('drawer-polish', 'stage'); } },
-      { label: '采集素材到工作区知识库（① 素材入库）', kbd: 'I', run: () => { openPolishTab('intake'); openDrawer('drawer-polish', 'intake'); } },
-      { label: '编辑 Markdown 源码 (.deck.md)', kbd: '⌘E', run: () => { openPolishTab('source'); openDrawer('drawer-polish', 'stage'); } },
+      { label: '多模态交付（导出格式 / 平台发布包 / 知识归档）', kbd: 'E', run: () => openDrawer('drawer-export', 'deliver') },
+      { label: '一键去 AI 味精修（四语种 Humanizer）', kbd: 'H', run: () => { openPolishTab('humanize'); openDrawer('drawer-polish', 'create'); } },
+      { label: '采集素材到工作区素材库（① 采集）', kbd: 'I', run: () => { openPolishTab('intake'); openDrawer('drawer-polish', 'intake'); } },
+      { label: '整理知识库与引用溯源（② 整理）', kbd: 'W', run: () => { openPolishTab('wiki'); openDrawer('drawer-polish', 'organize'); } },
+      { label: '查看或编辑可选 .deck.md 源码', kbd: '⌘E', run: () => { openPolishTab('source'); openDrawer('drawer-polish', 'create'); } },
       { label: '管理工作区实体预设 Skill（零全局污染）', kbd: 'S', run: () => { renderSkillsModal(); openModal('modal-skills'); } },
       { label: '新建端到端创作工作区', kbd: 'W', run: () => openModal('modal-new-workspace') },
       { label: '外观：跟随电脑系统自动切换（推荐）', kbd: '系统', run: () => { applyAppearance('system'); showToast('外观已设为跟随系统'); } },
@@ -1410,27 +1405,27 @@ export const CALM_STUDIO_SCRIPT = `
   if (btnRadar) {
     btnRadar.addEventListener('click', () => {
       switchGalleryTab('radar');
-      openDrawer('drawer-gallery', 'stage');
+      openDrawer('drawer-gallery', 'intake');
     });
   }
   $('btn-open-gallery').addEventListener('click', () => {
     switchGalleryTab('templates');
-    openDrawer('drawer-gallery', 'stage');
+    openDrawer('drawer-gallery', 'create');
   });
   $('btn-dock-style').addEventListener('click', () => {
     switchGalleryTab('templates');
-    openDrawer('drawer-gallery', 'stage');
+    openDrawer('drawer-gallery', 'create');
   });
   const btnSidebarRadar = $('btn-sidebar-radar');
   if (btnSidebarRadar) {
     btnSidebarRadar.addEventListener('click', () => {
       switchGalleryTab('radar');
-      openDrawer('drawer-gallery', 'stage');
+      openDrawer('drawer-gallery', 'intake');
     });
   }
   $('btn-open-trending').addEventListener('click', () => {
     switchGalleryTab('trending');
-    openDrawer('drawer-gallery', 'stage');
+    openDrawer('drawer-gallery', 'create');
   });
   $('btn-dock-locale').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1439,7 +1434,7 @@ export const CALM_STUDIO_SCRIPT = `
   $('btn-open-export').addEventListener('click', () => openDrawer('drawer-export', 'deliver'));
   $('btn-open-polish').addEventListener('click', () => {
     openPolishTab('humanize');
-    openDrawer('drawer-polish', 'stage');
+    openDrawer('drawer-polish', 'create');
   });
   $('btn-open-cmdk').addEventListener('click', openCmdk);
   $('btn-open-skills').addEventListener('click', () => {
@@ -1580,20 +1575,20 @@ export const CALM_STUDIO_SCRIPT = `
     }
   });
 
-  // Closed-Loop Stepper
+  // Closed-Loop Stepper (采集 · 整理 · 创作 · 交付)
   document.querySelectorAll('.loop-step').forEach((btn) => {
     btn.addEventListener('click', () => {
       const step = btn.getAttribute('data-loop-step');
       if (step === 'intake') {
         openPolishTab('intake');
         openDrawer('drawer-polish', 'intake');
-      } else if (step === 'author') {
-        setActiveLoopStep('author');
-        toggleChatPanel(true);
-      } else if (step === 'stage') {
+      } else if (step === 'organize') {
+        openPolishTab('wiki');
+        openDrawer('drawer-polish', 'organize');
+      } else if (step === 'create') {
         closeAllDrawers();
         closeAllPopovers();
-        setActiveLoopStep('stage');
+        setActiveLoopStep('create');
       } else if (step === 'deliver') {
         openDrawer('drawer-export', 'deliver');
       }
@@ -2249,7 +2244,7 @@ export const CALM_STUDIO_SCRIPT = `
     if (mod && e.key.toLowerCase() === 'e') {
       e.preventDefault();
       openPolishTab('source');
-      openDrawer('drawer-polish', 'stage');
+      openDrawer('drawer-polish', 'create');
       return;
     }
     if (mod && e.key.toLowerCase() === 'k') {
@@ -2399,7 +2394,7 @@ export const CALM_STUDIO_SCRIPT = `
     const wiki = item.getAttribute('data-wiki-entity');
     if (wiki) showToast('已定位素材与知识：' + wiki);
     openPolishTab('wiki');
-    openDrawer('drawer-polish', 'intake');
+    openDrawer('drawer-polish', 'organize');
   });
 
   $('export-list').addEventListener('click', (e) => {
@@ -3091,7 +3086,7 @@ export const CALM_STUDIO_SCRIPT = `
     if (!rawUrl) return;
     if (rawUrl.indexOf('remix') >= 0 || rawUrl.indexOf('market') >= 0) {
       switchGalleryTab('templates');
-      openDrawer('drawer-gallery', 'stage');
+      openDrawer('drawer-gallery', 'create');
     } else if (
       rawUrl.indexOf('intake') >= 0 ||
       rawUrl.indexOf('clip') >= 0 ||
@@ -3100,22 +3095,32 @@ export const CALM_STUDIO_SCRIPT = `
       openPolishTab('intake');
       openDrawer('drawer-polish', 'intake');
     } else if (
-      rawUrl.indexOf('author') >= 0 ||
-      rawUrl.indexOf('step/author') >= 0 ||
-      rawUrl.indexOf('pane/ai') >= 0
+      rawUrl.indexOf('organize') >= 0 ||
+      rawUrl.indexOf('distill') >= 0 ||
+      rawUrl.indexOf('wiki') >= 0 ||
+      rawUrl.indexOf('step/organize') >= 0
     ) {
-      setActiveLoopStep('author');
-      toggleChatPanel(true);
+      openPolishTab('wiki');
+      openDrawer('drawer-polish', 'organize');
     } else if (
+      rawUrl.indexOf('create') >= 0 ||
       rawUrl.indexOf('stage') >= 0 ||
+      rawUrl.indexOf('author') >= 0 ||
+      rawUrl.indexOf('step/create') >= 0 ||
       rawUrl.indexOf('step/stage') >= 0 ||
-      rawUrl.indexOf('pane/canvas') >= 0
+      rawUrl.indexOf('step/author') >= 0 ||
+      rawUrl.indexOf('pane/canvas') >= 0 ||
+      rawUrl.indexOf('pane/ai') >= 0
     ) {
       closeAllDrawers();
       closeAllPopovers();
-      setActiveLoopStep('stage');
+      setActiveLoopStep('create');
+      if (rawUrl.indexOf('author') >= 0 || rawUrl.indexOf('pane/ai') >= 0) {
+        toggleChatPanel(true);
+      }
     } else if (
       rawUrl.indexOf('deliver') >= 0 ||
+      rawUrl.indexOf('publish') >= 0 ||
       rawUrl.indexOf('step/deliver') >= 0 ||
       rawUrl.indexOf('export') >= 0 ||
       rawUrl.indexOf('pane/media') >= 0
@@ -3136,9 +3141,6 @@ export const CALM_STUDIO_SCRIPT = `
       } else if (rawUrl.indexOf('mp4') >= 0) {
         runExport('mp4');
       }
-    } else if (rawUrl.indexOf('wiki') >= 0) {
-      openPolishTab('wiki');
-      openDrawer('drawer-polish', 'intake');
     }
   };
 

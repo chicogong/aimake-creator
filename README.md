@@ -1,6 +1,6 @@
 # Aimake Studio
 
-A local workspace for turning research, notes, and Markdown into slide decks, social cards, and publishing files. Edit a `.deck.md` in the macOS app or your text editor, then export it in the format you need.
+A local workspace for turning research, notes, and ideas into slide decks, social cards, and publishing deliverables. Create directly on the visual stage in the macOS app or local Studio, with `.deck.md` available as an optional interchange format for power users and CLI tools.
 
 **English** · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
@@ -12,7 +12,7 @@ A local workspace for turning research, notes, and Markdown into slide decks, so
 
 ## Get started
 
-**macOS app.** Download the DMG or ZIP from [Releases](https://github.com/chicogong/aimake-creator/releases/latest), then open Aimake. The app uses Node.js 22 or newer on your Mac. Create a workspace in a folder you can write to, or open one with a `.deck.md` file. See [desktop export dependencies](#export-formats) and the [packaging issue](https://github.com/chicogong/aimake-creator/issues/53) if an export fails.
+**macOS app.** Download the DMG or ZIP from [Releases](https://github.com/chicogong/aimake-creator/releases/latest), then open Aimake. The app uses Node.js 22 or newer on your Mac. Create a workspace in a folder you can write to, start a project on the visual stage, or open an existing `.deck.md` interchange file. See [desktop export dependencies](#export-formats) and the [packaging issue](https://github.com/chicogong/aimake-creator/issues/53) if an export fails.
 
 **CLI.** With Node.js 22 or newer, install from [npm](https://www.npmjs.com/package/aimake-studio) and open the bundled demo.
 
@@ -30,10 +30,10 @@ The [desk-lighting creator kit](./examples/desk-lighting/) includes a video cove
 
 | Stage | What you can do |
 | --- | --- |
-| Collect | Import files or supported URLs into a workspace with `aimake intake`. Run `aimake radar` on demand for results from connectors including Hacker News, GitHub, and RSS. Track the reliability of live results in [#28](https://github.com/chicogong/aimake-creator/issues/28). |
-| Distill | Turn source material into a brief with `aimake distill`. Check the brief against its sources before drafting. |
-| Create | Start from one of 36 templates, edit slides on the stage or in Markdown, and add metrics, tables, code, or Mermaid diagrams. AI-assisted editing is optional and uses the model provider or local agent you configure. |
-| Deliver | Export files from the app, or use `aimake publish` to build local bundles for WeChat, Zhihu, Juejin, and Xiaohongshu. Verified platform drafts and scheduled collection are tracked in the [distribution and intake plan](https://github.com/chicogong/aimake-creator/discussions/58). |
+| Collect | Import files or supported URLs into a workspace with `aimake intake` or Studio's intake panel. Run `aimake radar` on demand for results from connectors including Hacker News, GitHub, and RSS. Track the reliability of live results in [#28](https://github.com/chicogong/aimake-creator/issues/28). |
+| Organize | Turn collected material into grounded wiki notes and briefs with `aimake distill` or the workspace knowledge panel, keeping source citations traceable before creating. |
+| Create | Start from one of 36 templates and edit directly on the visual stage inside Create, adding metrics, tables, code, or Mermaid diagrams (with `.deck.md` supported as an optional interchange format). AI-assisted editing is optional and uses the model provider or local agent you configure. |
+| Deliver | Export files from the app, or run publishing actions inside Deliver (such as `aimake publish` for WeChat, Zhihu, Juejin, and Xiaohongshu local bundles). Verified platform drafts and scheduled collection are tracked in the [distribution and intake plan](https://github.com/chicogong/aimake-creator/discussions/58). |
 
 [Try the social workflow](./examples/news-ai-shopping/) with post copy, four PNG cards, and an article that exports to rich HTML.
 

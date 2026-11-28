@@ -930,7 +930,7 @@ export async function buildWebPlaygroundHtml(
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Aimake 在线工坊 · 零安装交互式体验 (Live Web Playground)</title>
-  <meta name="description" content="无需下载安装，在浏览器中直接体验 Aimake（爱创）36 套高颜值设计系统与多模态编译排版。写 Markdown，实时编译幻灯片，一键复制微信公众号富文本或导出作品。" />
+  <meta name="description" content="无需下载安装，在浏览器中直接体验 Aimake（爱创）采集、整理、创作、交付四步闭环与 36 套设计系统，实时可视化排版并导出微信公众号富文本与多格式作品。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='113' fill='%2317152D'/%3E%3Cg%3E%3Cpath fill='%23745DFF' d='M117 121 L258 79 Q293 69 286 103 L231 370 Q226 394 205 394 H117 Q93 394 93 370 V148 Q93 130 117 121 Z'/%3E%3Crect fill='%23FFCB49' x='304' y='98' width='156' height='156' rx='28'/%3E%3Cpath fill='%23B7AAFF' d='M292 273 H346 Q364 273 360 296 L345 379 Q342 395 321 395 H276 Q258 395 263 377 L281 295 Q285 273 292 273 Z'/%3E%3Cpath fill='%23FF6B74' d='M460 282 V368 Q460 395 432 395 H361 Q358 395 359 384 C367 316 399 286 448 282 Z'/%3E%3C/g%3E%3C/svg%3E" />
   <style>
     :root {
@@ -1804,15 +1804,15 @@ export async function buildWebPlaygroundHtml(
       </button>
     </div>
 
-    <!-- Center: Clean End-to-End Closed-Loop Stepper -->
-    <nav class="loop-stepper" aria-label="端到端创作闭环">
-      <button class="loop-step" id="step-intake" title="灵感雷达与素材溯源">素材</button>
+    <!-- Center: Clean 4-Step Workflow Stepper (采集 · 整理 · 创作 · 交付) -->
+    <nav class="loop-stepper" aria-label="创作四步流程">
+      <button class="loop-step" id="step-intake" title="采集实时热点与灵感素材">采集</button>
       <span class="loop-sep">·</span>
-      <button class="loop-step" id="step-author" title="卡片可视化编排">创作</button>
+      <button class="loop-step" id="step-organize" title="整理卡片结构、要点与素材引用">整理</button>
       <span class="loop-sep">·</span>
-      <button class="loop-step active" id="step-stage" title="实时视觉舞台">舞台</button>
+      <button class="loop-step active" id="step-create" title="在实时视觉画布（舞台）排版微调与切换风格">创作</button>
       <span class="loop-sep">·</span>
-      <button class="loop-step" id="step-deliver" title="多模态交付与导出">交付</button>
+      <button class="loop-step" id="step-deliver" title="多格式导出与平台发布交付">交付</button>
     </nav>
 
     <!-- Right: Tactile Studio Actions -->
@@ -1838,7 +1838,7 @@ export async function buildWebPlaygroundHtml(
         <button class="pg-btn" id="btn-copy-wechat" title="一键复制微信公众号富文本 (支持直粘微信后台)">${lucideIcon('copy')} <span class="btn-text">公众号</span></button>
         <button class="pg-btn pg-btn-primary" id="btn-export-png" title="将当前页导出为高清 PNG 图片">${lucideIcon('image')} <span class="btn-text">导图</span></button>
         <button class="pg-btn" id="btn-print-pdf" title="打印 / 另存为 PDF 演示文稿">${lucideIcon('printer')} <span class="btn-text">PDF</span></button>
-        <button class="pg-btn" id="btn-download-md" title="下载 .deck.md 原稿">${lucideIcon('download')} <span class="btn-text">下载</span></button>
+        <button class="pg-btn" id="btn-download-md" title="下载可选 .deck.md 互换文件">${lucideIcon('download')} <span class="btn-text">下载</span></button>
         <button class="pg-btn pg-btn-icon" id="btn-fullscreen" title="全屏演示 (F)">${lucideIcon('maximize')}</button>
 
         <select class="pg-select-compat" id="sample-select" title="载入示范原稿">
@@ -2049,7 +2049,7 @@ export async function buildWebPlaygroundHtml(
       <div id="source-editor-wrap" class="hidden">
         <div class="editor-head">
           <div class="editor-head-left">
-            <span class="editor-head-title">${lucideIcon('code')} 原稿 (.deck.md)</span>
+            <span class="editor-head-title">${lucideIcon('code')} 可选源码 (.deck.md)</span>
             <span class="editor-line-indicator" id="cursor-pos-indicator">Ln 1, Col 1</span>
           </div>
           <div class="snippet-chips">
@@ -2065,7 +2065,7 @@ export async function buildWebPlaygroundHtml(
         <div class="editor-code-container">
           <div class="editor-gutter" id="editor-gutter" aria-hidden="true"></div>
           <div class="editor-textarea-wrapper">
-            <textarea id="md-input" wrap="off" spellcheck="false" placeholder="在此编写或粘贴 Markdown 原稿…"></textarea>
+            <textarea id="md-input" wrap="off" spellcheck="false" placeholder="可选：在此编辑或粘贴 .deck.md 互换源码…"></textarea>
           </div>
         </div>
       </div>
@@ -2105,7 +2105,7 @@ export async function buildWebPlaygroundHtml(
         <span class="status-sep">·</span>
         <span id="status-slide-text">第 01 / 03 页</span>
         <span class="status-sep">·</span>
-        <button class="context-moat-pill" id="btn-toggle-context-drawer" title="查看当前作品引用的知识库萃取、素材溯源与上下文壁垒 (⌘I)">
+        <button class="context-moat-pill" id="btn-toggle-context-drawer" title="查看当前作品引用的知识库整理、素材溯源与上下文壁垒 (⌘I)">
           ${lucideIcon('shield', 'ic ic-sm')}
           <span id="context-moat-text">资料与上下文壁垒</span>
         </button>
@@ -2254,8 +2254,8 @@ export async function buildWebPlaygroundHtml(
         <div class="export-option-left">
           ${lucideIcon('download', 'ic ic-lg')}
           <div>
-            <div class="export-option-title">下载 .deck.md 原稿</div>
-            <div class="export-option-desc">纯本地存储，可在任何终端使用 CLI 批量编译</div>
+            <div class="export-option-title">下载可选 .deck.md 互换文件</div>
+            <div class="export-option-desc">纯文本本地互换格式，便于在终端 CLI 或外部编辑器中复用</div>
           </div>
         </div>
         <button class="btn">下载</button>
@@ -2461,10 +2461,10 @@ export async function buildWebPlaygroundHtml(
       });
     });
 
-    // Stepper Navigation
+    // Stepper Navigation (采集 · 整理 · 创作 · 交付)
     const stepIntake = document.getElementById('step-intake');
-    const stepAuthor = document.getElementById('step-author');
-    const stepStage = document.getElementById('step-stage');
+    const stepOrganize = document.getElementById('step-organize');
+    const stepCreate = document.getElementById('step-create');
     const stepDeliver = document.getElementById('step-deliver');
 
     function triggerStageResize() {
@@ -2493,17 +2493,17 @@ export async function buildWebPlaygroundHtml(
     window.addEventListener('resize', triggerStageResize);
 
     function setLoopStep(step) {
-      [stepIntake, stepAuthor, stepStage, stepDeliver].forEach(s => s && s.classList.remove('active'));
+      [stepIntake, stepOrganize, stepCreate, stepDeliver].forEach(s => s && s.classList.remove('active'));
       if (step === 'intake') {
         stepIntake && stepIntake.classList.add('active');
         openRadarDrawer();
-      } else if (step === 'author') {
-        stepAuthor && stepAuthor.classList.add('active');
+      } else if (step === 'organize') {
+        stepOrganize && stepOrganize.classList.add('active');
         if (elEditorPane) elEditorPane.classList.remove('hidden-editor');
         switchEditorTab('card');
         triggerStageResize();
-      } else if (step === 'stage') {
-        stepStage && stepStage.classList.add('active');
+      } else if (step === 'create') {
+        stepCreate && stepCreate.classList.add('active');
         if (elEditorPane) elEditorPane.classList.add('hidden-editor');
         triggerStageResize();
       } else if (step === 'deliver') {
@@ -2513,8 +2513,8 @@ export async function buildWebPlaygroundHtml(
     }
 
     if (stepIntake) stepIntake.addEventListener('click', () => setLoopStep('intake'));
-    if (stepAuthor) stepAuthor.addEventListener('click', () => setLoopStep('author'));
-    if (stepStage) stepStage.addEventListener('click', () => setLoopStep('stage'));
+    if (stepOrganize) stepOrganize.addEventListener('click', () => setLoopStep('organize'));
+    if (stepCreate) stepCreate.addEventListener('click', () => setLoopStep('create'));
     if (stepDeliver) stepDeliver.addEventListener('click', () => setLoopStep('deliver'));
 
     // Dual-Mode Editor Tabs

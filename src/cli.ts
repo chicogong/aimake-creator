@@ -1147,7 +1147,8 @@ program
 program
   .command('studio [deckPath]')
   .description('Launch local zero-backend Aimake Studio Workbench')
-  .option('-p, --port <port>', 'Port to listen on (127.0.0.1)', '4310')
+  .option('-H, --host <host>', 'Host interface to bind on', process.env.HOST || '127.0.0.1')
+  .option('-p, --port <port>', 'Port to listen on', process.env.PORT || '4310')
   .option('--workspace <dir>', 'Workspace root directory')
   .option('--vault <dir>', 'Wiki vault directory')
   .option('--demo', 'Launch on the built-in showcase deck')
@@ -1156,7 +1157,7 @@ program
   .action(
     async (
       deckPath: string | undefined,
-      opts: { port: string; workspace?: string; vault?: string; demo?: boolean; json?: boolean }
+      opts: { host: string; port: string; workspace?: string; vault?: string; demo?: boolean; json?: boolean }
     ) => {
       let resolvedWorkspace = opts.workspace ? path.resolve(opts.workspace) : undefined;
       let resolvedDeck = deckPath ? path.resolve(deckPath) : undefined;
@@ -1176,6 +1177,7 @@ program
 
       const handle = await startStudioServer({
         deckPath: resolvedDeck,
+        host: opts.host,
         port: Number(opts.port) || 4310,
         workspaceDir: resolvedWorkspace,
         vaultDir: opts.vault ? path.resolve(opts.vault) : undefined,
@@ -1508,7 +1510,7 @@ program
 
 program
   .command('distill [sourceOrTopic]')
-  .description('Stage ② [萃取 Distill]: Distill sources into bounded Karpathy wiki cards (<=3000 tokens) & story briefs')
+  .description('Stage ② [整理 Organize]: Organize sources into bounded Karpathy wiki cards (<=3000 tokens) & story briefs')
   .option('-w, --workspace <dir>', 'Target workspace directory', '.')
   .option('-t, --template <id>', 'Target template for the brief', 'xhs-swiss-grid')
   .option('-l, --locale <loc>', 'Target locale (zh-CN, en, ja, ko)', 'zh-CN')
@@ -1578,7 +1580,7 @@ flywheelStage: "distill"
     }
 
     const outputLines = [
-      `🧪 Stage ② [萃取 Distill] Knowledge Distillation Complete:`,
+      `🧪 Stage ② [整理 Organize] Knowledge Organization Complete:`,
       `  • Topic: ${topic}`,
       `  • Brief Generated: ${relBrief}`,
       `  • Template Target: ${opts.template} (${opts.locale})`,
@@ -1604,7 +1606,7 @@ program
 
 program
   .command('pipeline [stage]')
-  .description('Inspect or advance the 4-stage creative flywheel: ① Intake -> ② Distill -> ③ Create -> ④ Publish')
+  .description('Inspect or advance the 4-stage workflow: ① Collect (采集) -> ② Organize (整理) -> ③ Create (创作) -> ④ Deliver (交付)')
   .option('-w, --workspace <dir>', 'Target workspace directory', '.')
   .option('--json', 'Emit machine-readable JSON')
   .action(async (_stage: string | undefined, opts: { workspace: string; json?: boolean }) => {
@@ -1614,30 +1616,30 @@ program
     const f = summary.pipeline;
     const lines = [
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
-      `🔄 Aimake 4-Stage Creative Flywheel Pipeline`,
+      `🔄 Aimake 4-Stage Creative Workflow`,
       `   Workspace: "${summary.config.name}" (${wsDir})`,
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
-      `① 抓取 Intake  : [${f.intake.status}] ${summary.sources.length} sources (sources/ & raw materials)`,
-      `② 萃取 Distill : [${f.distill?.status || (summary.wikiPages.length > 0 ? 'ready' : 'empty')}] ${summary.wikiPages.length} wiki cards · ${summary.briefs.length} briefs`,
-      `③ 创作 Create  : [${f.stage.status}] ${summary.decks.length} active deck(s) (decks/ & studio stage)`,
-      `④ 发布 Publish : [${f.deliver.status}] ${summary.exports.length} exported deliverables (exports/ & wiki/published.md)`,
+      `① 采集 Collect  : [${f.intake.status}] ${summary.sources.length} sources (sources/ & raw materials)`,
+      `② 整理 Organize : [${f.distill?.status || (summary.wikiPages.length > 0 ? 'ready' : 'empty')}] ${summary.wikiPages.length} wiki cards · ${summary.briefs.length} briefs`,
+      `③ 创作 Create   : [${f.stage.status}] ${summary.decks.length} active deck(s) (decks/ & studio visual stage)`,
+      `④ 交付 Deliver  : [${f.deliver.status}] ${summary.exports.length} exported deliverables (exports/, publish bundles & wiki/published.md)`,
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
       `Current Active Stage: ${
         f.currentStage === 'deliver'
-          ? '④ 发布 Publish'
+          ? '④ 交付 Deliver'
           : f.currentStage === 'stage'
             ? '③ 创作 Create'
             : f.currentStage === 'author'
-              ? '② 萃取 Distill'
-              : '① 抓取 Intake'
+              ? '② 整理 Organize'
+              : '① 采集 Collect'
       }`,
     ];
 
     let nextStep = 'aimake intake <url-or-file>';
     if (f.currentStage === 'deliver') {
-      nextStep = 'All stages complete! Run `aimake publish <file>` to cross-post or `aimake studio` to refine.';
+      nextStep = 'All stages complete! Export formats, run `aimake publish <file>` to package for platforms, or refine in `aimake studio`.';
     } else if (f.currentStage === 'stage') {
-      nextStep = `Run \`aimake publish ${summary.decks[0]?.relativePath || 'decks/*.deck.md'}\` or \`aimake studio\``;
+      nextStep = `Run \`aimake render ${summary.decks[0]?.relativePath || 'decks/*.deck.md'} -f png\`, \`aimake publish\`, or \`aimake studio\``;
     } else if (f.currentStage === 'author') {
       nextStep = 'Run `aimake create` to generate visual storyboard slides';
     } else {

@@ -49,10 +49,13 @@
     "README.ko.md"
   ],
   "scripts": {
+    "dev": "tsx src/cli.ts studio --demo --host 0.0.0.0 --port 3000 --no-open",
+    "start": "node dist/cli.js studio --demo --host 0.0.0.0 --port 3000 --no-open",
+    "lint": "tsc --noEmit",
     "aimake": "tsx src/cli.ts",
     "build": "tsc --noEmit && tsup src/cli.ts src/index.ts --format esm --dts --clean",
-    "desktop:build": "pnpm build && node scripts/build-macos-app.mjs",
-    "desktop:dmg": "pnpm build && node scripts/build-macos-dmg.mjs",
+    "desktop:build": "npm run build && node scripts/build-macos-app.mjs",
+    "desktop:dmg": "npm run build && node scripts/build-macos-dmg.mjs",
     "desktop:open": "open dist-desktop/Aimake.app",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -66,7 +69,7 @@
     "audit:secrets": "node scripts/audit-secrets.mjs",
     "pack:check": "node scripts/prepare-npm.mjs",
     "issue:create": "node scripts/issue-submit.mjs",
-    "verify": "pnpm typecheck && pnpm build && pnpm test:smoke && pnpm test && pnpm validate:skill && pnpm audit:skills && pnpm audit:secrets && pnpm pack:check && pnpm site:build && pnpm desktop:build && pnpm test:e2e"
+    "verify": "npm run typecheck && npm run build && npm run test:smoke && npm run test && npm run validate:skill && npm run audit:skills && npm run audit:secrets && npm run pack:check && npm run site:build && npm run desktop:build && npm run test:e2e"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",

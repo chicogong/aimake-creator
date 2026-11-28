@@ -149,15 +149,15 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     quickInstall: 'npm i -g aimake-studio',
     cliCopyNotice: '已复制终端命令至剪贴板',
     stageCaption: '高保真实时画板 · 切换标签预览多端交付物',
-    flywheelHeading: '极简创作飞轮 · 四步完成知识沉淀与全域直出',
+    flywheelHeading: '四步创作闭环 · 采集、整理、创作、交付',
     flywheelSub:
-      '告别在复杂排版软件与参数间的反复折腾。纯本地闭环，让创作重回思考本身。',
+      '从多来源采集与知识整理，到实时视觉舞台创作与多端成品交付，全程本地闭环运行。',
     bentoItems: [
       {
-        stage: 'STAGE 01 · 零损耗全域摄入',
-        title: 'X推文、微信长文、表格与音视频字幕，一键入库为纯净 Markdown',
-        desc: '支持零凭证提取 X (Twitter) 推文与互动指标、清洗微信公众号防盗链文章、解析 CSV/Excel 表格提炼 Bento 卡片指标，以及聚类带时间戳的音视频字幕，原汁原味留存事实论据至 sources/。',
-        tag: 'UNIVERSAL INTAKE',
+        stage: 'STAGE 01 · 采集',
+        title: '网页、推文、表格与音视频字幕，一键收入本地素材库',
+        desc: '支持零凭证采集 X (Twitter) 推文与互动指标、清洗微信公众号文章、解析 CSV/Excel 表格提炼指标，以及聚类带时间戳的音视频字幕，完整留存原始事实至 sources/。',
+        tag: 'COLLECT · INTAKE',
         badge: '0 凭证 · 格式全保真',
         type: 'wide',
         illustration: '/brand/illustrations/feature-visual-layout.svg',
@@ -169,38 +169,38 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         ],
       },
       {
-        stage: 'STAGE 02 · 知识复利',
-        title: '严格控限 <= 3,000 Token 的永久记忆网络',
-        desc: '基于 Karpathy LLM Wiki 架构，每篇笔记提炼为高密度概念卡，按索引预算常驻上下文，让 AI 越创作越懂你的领域黑话与深度认知。',
-        tag: 'WIKI COMPLIANCE',
+        stage: 'STAGE 02 · 整理',
+        title: '把零散素材整理为 <= 3,000 Token 的可溯源知识网络',
+        desc: '基于 Karpathy LLM Wiki 架构，将采集资料整理为高密度概念卡与创作简报，按索引预算常驻上下文，让每条论据均可回查出处。',
+        tag: 'ORGANIZE · WIKI',
         badge: '95% 上下文节省',
         type: 'tall',
         illustration: '/brand/illustrations/feature-ai-copilot.svg',
         details: ['index.md <= 3,000 Tokens 预算', '概念卡与实体关系图谱', '严格标注事实来源坐标 cite'],
       },
       {
-        stage: 'STAGE 03 · 确定性编译',
-        title: '写一份 .deck.md，同步直出五种原生商业交付物',
-        desc: '告别重复搬运排版：PPTX 是原生双击可编辑的微软 OOXML 文本框，公众号是 100% 纯内联样式无外部依赖，视频采用精准帧级语音字幕对齐。',
-        tag: 'PARAMETRIC COMPILER',
-        badge: '1 原稿 · 5 原生介质',
+        stage: 'STAGE 03 · 创作',
+        title: '在实时视觉舞台选用 36 套模板，自由编排与精修内容',
+        desc: '基于已整理的素材或个人灵感，在可视化画布中直接排版、去 AI 味精修与一键换肤；同时保留 `.deck.md` 作为可选的互换与高阶编辑格式。',
+        tag: 'CREATE · VISUAL STAGE',
+        badge: '36 套设计系统 · 可视化舞台',
         type: 'wide',
         illustration: '/brand/illustrations/feature-one-source-many-formats.svg',
         details: [
-          '3x 高清小红书社交套图',
-          '公众号 100% 内联富文本',
-          '微软 Office 双击可编辑 PPTX',
-          '60fps H.264 逐帧语音视频',
+          '实时视觉舞台点字即改',
+          '36 套参数化设计模板一键换肤',
+          '四语种去 AI 味精修与协作审校',
+          '可选 `.deck.md` 纯文本互换格式',
         ],
       },
       {
-        stage: 'STAGE 04 · 全渠道直达',
-        title: '一键发布至微信公众号、小红书、知乎与掘金',
-        desc: '内置微信草稿箱、小红书网页同步与开源跨平台发布适配器，发布记录自动写回 wiki/published.md，闭环创作者成长飞轮。',
-        tag: 'OMNI-CHANNEL PUBLISH',
-        badge: '多端协同',
+        stage: 'STAGE 04 · 交付',
+        title: '一键导出五种原生格式，并按需执行多平台发布',
+        desc: '同步交付 3x 高清图卡、公众号纯内联富文本、可编辑 PPTX、矢量 PDF 与 60fps 视频，并内置微信、小红书、知乎与掘金发布动作，结果回写 wiki/published.md。',
+        tag: 'DELIVER · EXPORT & PUBLISH',
+        badge: '多介质导出 · 含发布动作',
         type: 'normal',
-        details: ['WeChat 公众号草稿箱', '小红书社交图文矩阵', '知乎 / 掘金 Markdown 同步'],
+        details: ['图卡 / 公众号 / 可编辑 PPTX / 视频', '内置微信 / 小红书 / 知乎 / 掘金发布', '交付与发布记录回写 wiki/published.md'],
       },
       {
         stage: 'PRIVACY · 绝对安全',
@@ -231,7 +231,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         id: 'compose',
         label: '2. 创作与排版',
         cmd: 'aimake compose decks/growth.deck.md --template xhs-swiss-grid',
-        desc: '根据 Markdown 原稿与选定视觉风格，在 80ms 内极速编译出 3x Retina PNG、公众号富文本与可编辑 PPTX。',
+        desc: '在命令行或高阶工作流中通过可选 `.deck.md` 互换格式与选定模板，80ms 内编译出 3x Retina PNG、公众号富文本与可编辑 PPTX。',
         output: `✔ Parsed decks/growth.deck.md (4 slides, 16:9 aspect)
 ✔ Applied 4-locale Humanizer (0 AI clichés detected)
 ✔ Compiled Retina PNG: exports/growth-01.png ~ exports/growth-04.png
@@ -240,9 +240,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         id: 'publish',
-        label: '3. 全渠道分发',
+        label: '3. 交付与发布',
         cmd: 'aimake publish decks/growth.deck.md --channel all --dry-run',
-        desc: '一键将排版成品推送到微信公众号草稿箱、小红书与知乎，并把发布记录回写到 wiki/published.md。',
+        desc: '在交付阶段按需将作品打包并同步到微信公众号草稿箱、小红书与知乎，并把记录回写到 wiki/published.md。',
         output: `[WeChat] Rendering inline HTML & uploading covers... Done (MediaId: wx_8f912a)
 [Xiaohongshu] Packaging 4-card 3:4 carousel... Ready for browser sync
 [Zhihu] Formatted column article with citations... Synced
@@ -273,14 +273,14 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         desc: '从历史代表作提取 <= 800 tokens 句式与审美品味，内置中/英/日严格禁则（kinsoku）/韩 Pretendard 词组断行清洗器，彻底告别套路化 AI 腔。',
       },
       {
-        code: '03 · 1-TO-5 COMPILER',
-        title: '一套原稿，五种原生可交付成品',
-        desc: '拒绝截图凑数：PPTX 导出为真实可双击编辑的 OOXML 文本框，公众号导出为零外部样式表的纯内联 HTML，视频采用确定性逐帧步进与字幕编码。',
+        code: '03 · 1-TO-5 DELIVERY',
+        title: '一次创作，五种原生可交付成品',
+        desc: 'PPTX 导出为真实可双击编辑的 OOXML 文本框，公众号导出为零外部样式表的纯内联 HTML，视频采用确定性逐帧步进与字幕编码。',
       },
       {
         code: '04 · MARKET & REMIX',
         title: '36 套风格市场 + 一键做同款 + 原生桌面端',
-        desc: '内置 36 套四国多风格系统模板与 7 大版本化行业模板包，看到任意成品或模板一键套用到自己的 .deck.md，无缝联动 macOS 原生客户端与 16+ AI 宿主。',
+        desc: '内置 36 套四国多风格系统模板与 7 大版本化行业模板包，在视觉舞台一键套用到当前作品，也支持以可选 `.deck.md` 格式与 16+ AI 宿主互换协作。',
       },
     ],
     galleryHeading: '模板市场 · 36 套系统预置模板与 7 大行业包',
@@ -348,15 +348,15 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     quickInstall: 'npm i -g aimake-studio',
     cliCopyNotice: 'Command copied to clipboard',
     stageCaption: 'Live Deterministic Canvas · Real-time multi-channel preview',
-    flywheelHeading: 'End-to-End Creative Flywheel · 4 Steps to Omnichannel Publishing',
+    flywheelHeading: 'Four-Step Creative Loop · Collect, Organize, Create, Deliver',
     flywheelSub:
-      'Eliminate manual formatting and messy layout tools. 100% offline, private, and focused on pure thought.',
+      'Collect materials, organize grounded knowledge, create on the live visual stage, and deliver multi-format outputs locally.',
     bentoItems: [
       {
-        stage: 'STAGE 01 · LOSSLESS INTAKE',
-        title: 'Ingest X posts, articles, spreadsheets & transcripts into clean Markdown',
-        desc: 'Zero-auth ingestion for X (Twitter) status and engagement metrics, WeChat anti-hotlink normalization, CSV/Excel Bento metric extraction, and timestamp-cleaned VTT/SRT transcripts directly into sources/.',
-        tag: 'UNIVERSAL INTAKE',
+        stage: 'STAGE 01 · COLLECT',
+        title: 'Collect posts, articles, spreadsheets & transcripts into your workspace',
+        desc: 'Zero-auth collection for X (Twitter) status and engagement metrics, WeChat article cleanup, CSV/Excel metric extraction, and timestamp-cleaned VTT/SRT transcripts stored directly in sources/.',
+        tag: 'COLLECT · INTAKE',
         badge: 'Zero Clutter · Zero-Key',
         type: 'wide',
         illustration: '/brand/illustrations/feature-visual-layout.svg',
@@ -368,38 +368,38 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         ],
       },
       {
-        stage: 'STAGE 02 · KNOWLEDGE LEVERAGE',
-        title: 'Strictly bounded <= 3,000-token index memory network',
-        desc: 'Compacting your knowledge into dense Karpathy concept cards that stay inside the LLM prompt budget without forgetting past insights.',
-        tag: 'WIKI COMPLIANCE',
+        stage: 'STAGE 02 · ORGANIZE',
+        title: 'Organize sources into a bounded <= 3,000-token knowledge network',
+        desc: 'Structure collected materials into Karpathy LLM Wiki concept cards and grounded briefs that stay within prompt budgets with traceable citations.',
+        tag: 'ORGANIZE · WIKI',
         badge: '95% Context Saved',
         type: 'tall',
         illustration: '/brand/illustrations/feature-ai-copilot.svg',
         details: ['index.md <= 3,000 Token Cap', 'Concept & Entity Graph', 'Strict Source Citations (cite:)'],
       },
       {
-        stage: 'STAGE 03 · DETERMINISTIC COMPILE',
-        title: 'Write one .deck.md, generate five commercial native formats',
-        desc: 'No blurry screenshots: PowerPoint exports are genuine editable OOXML text boxes, newsletters are 100% inline HTML, and video is synced per frame.',
-        tag: 'PARAMETRIC COMPILER',
-        badge: '1 Source · 5 Formats',
+        stage: 'STAGE 03 · CREATE',
+        title: 'Create on the live visual stage with 36 parametric templates',
+        desc: 'Edit directly on the visual canvas, switch styles in one click, and refine copy with optional `.deck.md` interchange for CLI and agent workflows.',
+        tag: 'CREATE · VISUAL STAGE',
+        badge: '36 Design Systems · Live Stage',
         type: 'wide',
         illustration: '/brand/illustrations/feature-one-source-many-formats.svg',
         details: [
-          '3x Retina PNG Social Cards',
-          '100% Inline CSS Newsletter HTML',
-          'Native Editable PowerPoint (.pptx)',
-          '60fps H.264 Narrated Video',
+          'Click-to-Edit Live Visual Stage',
+          '36 Parametric Templates & Instant Remix',
+          '4-Locale Anti-Slop Copy Refinement',
+          'Optional .deck.md Interchange Format',
         ],
       },
       {
-        stage: 'STAGE 04 · OMNI-CHANNEL REACH',
-        title: 'One-click publish to social feeds, newsletters, and slides',
-        desc: 'Built-in multi-platform publishing adapters sync finished drafts and record publication milestones back into wiki/published.md.',
-        tag: 'OMNI-CHANNEL PUBLISH',
-        badge: 'Multi-Target',
+        stage: 'STAGE 04 · DELIVER',
+        title: 'Deliver five native formats and publish to target platforms',
+        desc: 'Export 3x Retina cards, inline HTML, editable PPTX, vector PDF, and 60fps video, with built-in publishing actions logged back to wiki/published.md.',
+        tag: 'DELIVER · EXPORT & PUBLISH',
+        badge: 'Multi-Format · Publish Action',
         type: 'normal',
-        details: ['Social Carousel Exports', 'Inline Newsletter Drafts', 'Compounded Publishing Log'],
+        details: ['Cards, Inline HTML, Editable PPTX & Video', 'Built-In Multi-Platform Publishing', 'Delivery Log in wiki/published.md'],
       },
       {
         stage: 'PRIVACY · ZERO-CLOUD',
@@ -428,9 +428,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         id: 'compose',
-        label: '2. Compose & Compile',
+        label: '2. Create & Compose',
         cmd: 'aimake compose decks/growth.deck.md --template xhs-swiss-grid',
-        desc: 'Compiles your Markdown deck into 3x Retina PNGs, newsletter HTML, and native PowerPoint in under 80ms.',
+        desc: 'Compiles an optional .deck.md interchange file into 3x Retina PNGs, newsletter HTML, and native PowerPoint in under 80ms.',
         output: `✔ Parsed decks/growth.deck.md (4 slides, 16:9 aspect)
 ✔ Applied 4-locale Humanizer (0 AI clichés detected)
 ✔ Compiled Retina PNG: exports/growth-01.png ~ exports/growth-04.png
@@ -439,9 +439,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         id: 'publish',
-        label: '3. Multi-Channel Publish',
+        label: '3. Deliver & Publish',
         cmd: 'aimake publish decks/growth.deck.md --channel all --dry-run',
-        desc: 'One-click multi-platform publisher that updates drafts and logs history back to wiki/published.md.',
+        desc: 'Runs the multi-platform publishing action inside Delivery and logs history back to wiki/published.md.',
         output: `[WeChat] Rendering inline HTML & uploading covers... Done
 [Xiaohongshu] Packaging 4-card 3:4 carousel... Ready for sync
 [Zhihu] Formatted column article with citations... Synced
@@ -479,7 +479,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       {
         code: '04 · MARKET & REMIX',
         title: '36 Preset Styles + One-Click Remix',
-        desc: 'Browse 36 built-in presets & 7 versioned packs, clone any winning deck style onto your .deck.md in one click, and run inside Aimake Desktop or 16+ AI hosts.',
+        desc: 'Browse 36 built-in presets & 7 versioned packs, apply any style on the visual stage in one click, and use optional .deck.md files across Aimake Desktop or 16+ AI hosts.',
       },
     ],
     galleryHeading: 'Template Marketplace · 36 Built-in Design Systems & 7 Packs',
@@ -547,50 +547,50 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     quickInstall: 'npm i -g aimake-studio',
     cliCopyNotice: 'コマンドをクリップボードにコピーしました',
     stageCaption: '確定性レイアウトコンパイラ · タブを切り替えて各メディアの描画を確認',
-    flywheelHeading: '4段階の制作フライホイール：知識蓄積からマルチメディア同時配信まで',
+    flywheelHeading: '4ステップの制作ループ：収集・整理・制作・納品',
     flywheelSub:
-      '素材の自動摂取から Karpathy 式 LLM Wiki での知識蒸留、パラメトリック組版、そして主要プラットフォームへの一括配信まで、すべてローカルで完結。',
+      '素材の収集から知識の整理、ビジュアルステージでの制作、マルチ形式での納品（配信アクションを含む）までローカルで完結します。',
     bentoItems: [
       {
-        stage: 'STAGE 01 · 劣化なし素材摂取',
-        title: '記事URL、PDF、Office文書をクリーンなMarkdownに構造化',
-        desc: 'ドラッグ＆ドロップでPDFや文書を即座に取り込み。広告やノイズをローカルで除去し、生の根拠をsources/に保存。',
-        tag: 'INTAKE & RESEARCH',
+        stage: 'STAGE 01 · 収集 (Collect)',
+        title: '記事URL、PDF、Office文書をクリーンに収集',
+        desc: 'ドラッグ＆ドロップでPDFや文書を取り込み、ノイズを除去して生の根拠を sources/ に保存します。',
+        tag: 'COLLECT · INTAKE',
         badge: 'ノイズゼロ',
         type: 'wide',
         details: ['PDF / DOCX / PPTX 抽出', 'Web 記事クレンジング', 'sources/ 自動アーカイブ'],
       },
       {
-        stage: 'STAGE 02 · 知識複利化',
-        title: 'index.md を 3,000 トークン以下に制限する永久記憶',
-        desc: 'Karpathy 式 LLM Wiki により、過去の洞察をコンパクトな概念カードとして保持。文脈を圧迫せず AI の理解を深めます。',
-        tag: 'WIKI COMPLIANCE',
+        stage: 'STAGE 02 · 整理 (Organize)',
+        title: 'index.md を 3,000 トークン以下に整理する知識ベース',
+        desc: 'Karpathy 式 LLM Wiki により、収集した事実をコンパクトな概念カードとブリーフに整理し、出典を保持します。',
+        tag: 'ORGANIZE · WIKI',
         badge: '95% トークン削減',
         type: 'tall',
         details: ['index.md <= 3,000 トークン', '概念・エンティティ図譜', '厳格な典拠タグ (cite:)'],
       },
       {
-        stage: 'STAGE 03 · 確定性組版',
-        title: '1つの原稿から、5形式のネイティブ成果物を同時生成',
-        desc: '画像キャプチャの手抜きなし：PowerPointはダブルクリックで編集可能なOOXMLテキストボックス、記事は100%インラインCSS、動画はフレーム同期。',
-        tag: 'PARAMETRIC COMPILER',
-        badge: '1原稿 · 5形式出力',
+        stage: 'STAGE 03 · 制作 (Create)',
+        title: 'ビジュアルステージ上で 36 種のテンプレートを自在に編集',
+        desc: 'リアルタイムのビジュアルステージで直接編集・テンプレート切替・文体調整を行い、必要に応じて `.deck.md` を互換フォーマットとして利用できます。',
+        tag: 'CREATE · VISUAL STAGE',
+        badge: '36種テンプレート · ステージ編集',
         type: 'wide',
         details: [
-          'Retina 3倍 X用図解カード',
-          '100% インライン記事 HTML',
-          '文字編集可能なネイティブ PPTX',
-          '60fps H.264 音声同期動画',
+          'ステージ上で直接クリック編集',
+          '36 種のデザインテンプレート切替',
+          '4言語の自然な文体調整',
+          '任意の `.deck.md` 互換フォーマット',
         ],
       },
       {
-        stage: 'STAGE 04 · マルチチャネル配信',
-        title: '主要プラットフォームへの一括配信と履歴蓄積',
-        desc: 'マルチ配信アダプターでワンクリック配信。公開実績は wiki/published.md に自動記録され、成長サイクルを完結。',
-        tag: 'OMNI-CHANNEL PUBLISH',
-        badge: 'マルチ配信',
+        stage: 'STAGE 04 · 納品 (Deliver)',
+        title: '5形式のネイティブ出力とプラットフォーム配信アクション',
+        desc: '高解像度図解・記事HTML・編集可能PPTX・PDF・動画を書き出し、納品ステップ内の配信アクションで主要プラットフォームへ同期します。',
+        tag: 'DELIVER · EXPORT & PUBLISH',
+        badge: '多形式出力・配信対応',
         type: 'normal',
-        details: ['SNS 用カルーセル出力', 'インライン記事下書き', 'wiki/published.md 連動'],
+        details: ['PNG / HTML / PPTX / PDF / 動画出力', '各プラットフォームへの配信アクション', 'wiki/published.md に履歴を記録'],
       },
       {
         stage: 'PRIVACY · 完全保護',
@@ -619,9 +619,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         id: 'compose',
-        label: '2. 原稿コンパイル',
+        label: '2. 制作・コンパイル',
         cmd: 'aimake compose decks/growth.deck.md --template x-zukai-quad',
-        desc: 'Markdown原稿から80ms以内で高解像度PNG、インラインHTML、編集可能PPTXを一括コンパイル。',
+        desc: '任意の `.deck.md` 互換ファイルから80ms以内で高解像度PNG、インラインHTML、編集可能PPTXを一括コンパイル。',
         output: `✔ Parsed decks/growth.deck.md (4 slides, 16:9 aspect)
 ✔ Applied 4-locale Humanizer (0 AI clichés detected)
 ✔ Compiled Retina PNG: exports/growth-01.png ~ exports/growth-04.png
@@ -630,9 +630,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         id: 'publish',
-        label: '3. マルチチャネル配信',
+        label: '3. 納品・配信アクション',
         cmd: 'aimake publish decks/growth.deck.md --channel all --dry-run',
-        desc: '各SNS・記事メディアへの一括配信をシミュレートし、wiki/published.md に記録を追記。',
+        desc: '納品ステップ内の配信アクションで各メディア向けパッケージを生成し、wiki/published.md に記録を追記。',
         output: `[WeChat] Rendering inline HTML & uploading covers... Done
 [Xiaohongshu] Packaging 4-card 3:4 carousel... Ready for sync
 [Zhihu] Formatted column article with citations... Synced
@@ -738,50 +738,50 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     quickInstall: 'npm i -g aimake-studio',
     cliCopyNotice: '명령어가 클립보드에 복사되었습니다',
     stageCaption: '결정론적 레이아웃 컴파일러 · 탭을 눌러 매체별 렌더링 결과를 확인하세요',
-    flywheelHeading: '4단계 크리에이티브 플라이휠: 지식 정리부터 멀티 플랫폼 배포까지',
+    flywheelHeading: '4단계 크리에이티브 루프: 수집 · 정리 · 제작 · 전달',
     flywheelSub:
-      '원문 수집부터 Karpathy 방식의 LLM 위키 구조화, 5종 네이티브 컴파일, 멀티 플랫폼 동시 발행까지 100% 로컬 프라이버시 환경에서 실행.',
+      '자료 수집과 지식 정리, 실시간 비주얼 스테이지 제작, 다중 포맷 전달(배포 액션 포함)까지 로컬에서 완결합니다.',
     bentoItems: [
       {
-        stage: 'STAGE 01 · 손실 없는 원문 수집',
-        title: '기사 URL, 리포트, 문서를 깔끔한 마크다운으로 변환',
-        desc: 'PDF나 문서를 드래그 앤 드롭하면 로컬 파서가 불필요한 서식을 제거하고 핵심 사실을 sources/에 안전하게 저장합니다.',
-        tag: 'INTAKE & RESEARCH',
+        stage: 'STAGE 01 · 수집 (Collect)',
+        title: '기사 URL, 리포트, 문서를 로컬 자료실로 손실 없이 수집',
+        desc: 'PDF나 문서를 드래그 앤 드롭하면 불필요한 서식을 제거하고 핵심 사실을 sources/에 안전하게 저장합니다.',
+        tag: 'COLLECT · INTAKE',
         badge: '무손실 수집',
         type: 'wide',
         details: ['PDF / DOCX / PPTX 텍스트 추출', '웹 기사 클리너', 'sources/ 자동 아카이빙'],
       },
       {
-        stage: 'STAGE 02 · 지식 복리화',
-        title: 'index.md 3,000 토큰 엄격 제한 영구 기억망',
-        desc: 'Karpathy LLM 위키 구조로 지식을 응축 카드화하여 컨텍스트 낭비 없이 AI가 나의 업무 맥락을 지속 학습합니다.',
-        tag: 'WIKI COMPLIANCE',
+        stage: 'STAGE 02 · 정리 (Organize)',
+        title: 'index.md 3,000 토큰 이내로 정리하는 지식 네트워크',
+        desc: 'Karpathy LLM 위키 구조로 수집 자료를 개념 카드와 브리프로 정리해 출처와 맥락을 유지합니다.',
+        tag: 'ORGANIZE · WIKI',
         badge: '95% 토큰 절약',
         type: 'tall',
         details: ['index.md <= 3,000 토큰 상한', '개념 및 개체 관계망', '명확한 출처 표기 (cite:)'],
       },
       {
-        stage: 'STAGE 03 · 결정론적 컴파일',
-        title: '원고 한 편으로 5종 네이티브 상업 포맷 동시 출력',
-        desc: '단순 캡처가 아닌 진짜 파워포인트 OOXML 텍스트 상자, 100% 인라인 HTML, 프레임 단위 음성 동기화 영상을 생성합니다.',
-        tag: 'PARAMETRIC COMPILER',
-        badge: '1원고 · 5종 포맷',
+        stage: 'STAGE 03 · 제작 (Create)',
+        title: '실시간 비주얼 스테이지에서 36종 템플릿으로 바로 편집',
+        desc: '비주얼 스테이지에서 텍스트와 레이아웃을 직접 편집하고 스타일을 전환하며, 필요 시 `.deck.md`를 선택적 교환 포맷으로 활용할 수 있습니다.',
+        tag: 'CREATE · VISUAL STAGE',
+        badge: '36종 템플릿 · 비주얼 스테이지',
         type: 'wide',
         details: [
-          '3x 고해상도 카드뉴스 PNG',
-          '100% 인라인 CSS 뉴스레터 HTML',
-          '텍스트 수정 가능한 네이티브 PPTX',
-          '60fps H.264 음성 합성 영상',
+          '스테이지에서 클릭 즉시 편집',
+          '36종 파라메트릭 템플릿 전환',
+          '4개 국어 문체 정돈 및 검토',
+          '선택적 `.deck.md` 교환 포맷',
         ],
       },
       {
-        stage: 'STAGE 04 · 멀티 채널 배포',
-        title: '카드뉴스, 블로그, 슬라이드 멀티 플랫폼 원클릭 발행',
-        desc: '멀티 플랫폼 발행 어댑터로 다양한 채널에 원클릭 전송하고, 발행 기록을 wiki/published.md에 누적합니다.',
-        tag: 'OMNI-CHANNEL PUBLISH',
-        badge: '멀티 발행',
+        stage: 'STAGE 04 · 전달 (Deliver)',
+        title: '5종 네이티브 포맷 출력과 플랫폼 발행 액션',
+        desc: '카드뉴스 PNG, 인라인 HTML, 편집형 PPTX, PDF, 영상을 내보내고 전달 단계 안의 발행 액션으로 채널에 동기화합니다.',
+        tag: 'DELIVER · EXPORT & PUBLISH',
+        badge: '다중 출력 · 발행 포함',
         type: 'normal',
-        details: ['SNS 카드뉴스 패키징', '인라인 에디터 초안 전송', 'wiki/published.md 기록'],
+        details: ['PNG / HTML / PPTX / PDF / 영상 출력', '멀티 플랫폼 발행 액션 내장', 'wiki/published.md 이력 기록'],
       },
       {
         stage: 'PRIVACY · 완벽 보호',
@@ -810,9 +810,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         id: 'compose',
-        label: '2. 원고 컴파일',
+        label: '2. 제작 및 컴파일',
         cmd: 'aimake compose decks/growth.deck.md --template ig-cardnews-kr',
-        desc: '마크다운 원고를 80ms 이내에 고해상도 PNG, 인라인 HTML, 수정 가능한 PPTX로 일괄 변환합니다.',
+        desc: '선택적 `.deck.md` 교환 파일을 80ms 이내에 고해상도 PNG, 인라인 HTML, 수정 가능한 PPTX로 일괄 변환합니다.',
         output: `✔ Parsed decks/growth.deck.md (4 slides, 16:9 aspect)
 ✔ Applied 4-locale Humanizer (0 AI clichés detected)
 ✔ Compiled Retina PNG: exports/growth-01.png ~ exports/growth-04.png
@@ -821,9 +821,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         id: 'publish',
-        label: '3. 멀티 채널 발행',
+        label: '3. 전달 및 발행',
         cmd: 'aimake publish decks/growth.deck.md --channel all --dry-run',
-        desc: '다양한 플랫폼으로의 전송을 시뮬레이션하고 wiki/published.md에 발행 이력을 보관합니다.',
+        desc: '전달 단계의 발행 액션으로 플랫폼 패키지를 준비하고 wiki/published.md에 이력을 보관합니다.',
         output: `[WeChat] Rendering inline HTML & uploading covers... Done
 [Xiaohongshu] Packaging 4-card 3:4 carousel... Ready for sync
 [Zhihu] Formatted column article with citations... Synced
@@ -913,10 +913,10 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
 function createSampleDeckForTemplate(tpl: TemplateManifest, lang: SiteLang): DeckDocument {
   const locale = UI_COPY[lang].deckLocale;
   const titles: Record<SiteLang, [string, string]> = {
-    zh: ['为什么纯本地 LLM Wiki 是超级个体的护城河', '一套原稿同时交付五种专业介质'],
-    en: ['Why Local-First LLM Wikis Compound Creator Leverage', 'One Parametric Deck, Five Native Deliverables'],
-    ja: ['ローカル LLM Wiki が個人の発信力を複利で伸ばす理由', '1つの原稿から図解・スライド・動画を同時出力'],
-    ko: ['로컬 퍼스트 LLM 위키가 크리에이터의 무기가 되는 이유', '하나의 원고로 카드뉴스·PPTX·영상 동시 완성'],
+    zh: ['为什么纯本地 LLM Wiki 是超级个体的护城河', '一次创作，同时交付五种专业介质'],
+    en: ['Why Local-First LLM Wikis Compound Creator Leverage', 'One Creation, Five Native Deliverables'],
+    ja: ['ローカル LLM Wiki が個人の発信力を複利で伸ばす理由', '一度の制作から図解・スライド・動画を同時納品'],
+    ko: ['로컬 퍼스트 LLM 위키가 크리에이터의 무기가 되는 이유', '한 번의 제작으로 카드뉴스·PPTX·영상 동시 전달'],
   };
 
   const bulletsByLang: Record<SiteLang, string[]> = {
@@ -999,12 +999,12 @@ function createSampleDeckForTemplate(tpl: TemplateManifest, lang: SiteLang): Dec
         quote: {
           text:
             lang === 'zh'
-              ? '“写一份纯文本 Markdown 原稿，同步直出小红书 3:4 社交图文、微信公众号 100% 内联富文本、微软原生双击可编辑 PPTX 与 60fps 动态视频。”'
+              ? '“从采集整理到视觉舞台创作，80ms 内同步交付小红书 3:4 社交图文、微信公众号 100% 内联富文本、微软原生双击可编辑 PPTX 与 60fps 动态视频。”'
               : lang === 'ja'
-              ? '「1つのMarkdown原稿から、X図解・インライン記事・編集可能PPTX・フレーム同期動画を同時出力。」'
+              ? '「収集・整理からビジュアルステージでの制作まで、X図解・インライン記事・編集可能PPTX・フレーム同期動画を同時納品。」'
               : lang === 'ko'
-              ? '「하나의 마크다운 원고로 카드뉴스, 뉴스레터 HTML, 편집형 PPTX, 60fps 영상을 완벽 컴파일.」'
-              : '"Author one plain-Markdown storyboard and output 3x Retina social cards, inline newsletter HTML, editable PPTX and 60fps MP4."',
+              ? '「수집·정리부터 비주얼 스테이지 제작까지, 카드뉴스, 뉴스레터 HTML, 편집형 PPTX, 60fps 영상을 한 번에 전달.」'
+              : '"From collecting and organizing to visual stage creation, deliver 3x Retina social cards, inline newsletter HTML, editable PPTX, and 60fps MP4 locally."',
           author: '@aimake-creator',
         },
         bullets: [],
@@ -4676,7 +4676,7 @@ function renderLandingHtml(
       <div class="section-head">
         <div class="eyebrow">2026 MULTIMODAL REAL-WORLD SHOWCASE</div>
         <h2>从前沿风向到全域出版 · 2026 代表作品全模态实战展廊</h2>
-        <p>告别跨平台低效重复搬运：同一份 Markdown 原稿，精准直出 8 种主流媒介的高定级商业交付物。</p>
+        <p>一次创作，按用途精准交付 8 种主流媒介的高定级商业成品。</p>
       </div>
       <div class="works-grid">
         ${worksCardsHtml}
@@ -4885,7 +4885,7 @@ function renderLandingHtml(
             <strong style="font-size:15px;color:var(--ink);">Aimake Studio</strong>
           </div>
           <p style="font-size:13px;line-height:1.6;color:var(--muted);margin:0 0 16px;">
-            超级个体的本地创作外脑：从灵感火花到全域多模态出版。素材吸纳、知识蒸馏、私有风格对齐、确定性美学排版。
+            本地优先的多模态创作工坊：围绕采集、整理、创作、交付四步闭环，沉淀知识并多端交付成品。
           </p>
           <div style="display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;padding:4px 9px;border-radius:6px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);color:var(--emerald);">
             <span class="pulse-dot"></span>

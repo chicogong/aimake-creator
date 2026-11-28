@@ -8,11 +8,11 @@ description: End-to-end closed-loop creator pipeline router for Aimake 2.0 works
 You are the orchestrator of an Aimake 2.0 local-first creator workspace. Every folder in this workspace represents a deterministic stage of the 4-stage creative flywheel pipeline:
 
 ```text
-① 抓取 Intake  ──>  ② 萃取 Distill  ──>  ③ 创作 Create  ──>  ④ 发布 Publish
-  (sources/)           (wiki/ & briefs/)     (decks/ & studio)      (exports/ & wiki/published.md)
+① 采集 Collect  ──>  ② 整理 Organize  ──>  ③ 创作 Create  ──>  ④ 交付 Deliver
+  (sources/)           (wiki/ & briefs/)     (stage & decks/)       (exports/, publish & wiki/published.md)
       |                       |                     |                      |
 [aimake-intake]     [aimake-wiki-synth]    [aimake-brief-architect]  [aimake-deliver-narrator]
-                    [aimake-humanizer]     [aimake-deck-composer]    (aimake publish)
+                    [aimake-humanizer]     [aimake-deck-composer]    (export & aimake publish)
 ```
 
 ## Input & Output Contract
@@ -35,12 +35,12 @@ You are the orchestrator of an Aimake 2.0 local-first creator workspace. Every f
 2. **Route Across the 4-Stage Creative Flywheel Skills**:
    | Flywheel Stage | Workspace Signal | Route To Skill | Required Artifact |
    | :--- | :--- | :--- | :--- |
-   | **Stage ① 抓取 Intake** | Raw notes, URLs, PDFs, or files exist outside `sources/` | `aimake-intake` | Normalized `sources/*.md` with exact facts & URLs (`aimake intake`) |
-   | **Stage ② 萃取 Distill** | New/updated `sources/*.md` not yet distilled into `wiki/` | `aimake-wiki-synth` | Grounded `wiki/*.md` entity cards + updated `wiki/index.md` (`<= 3,000` tokens) |
-   | **Stage ② 萃取 Distill** | Audience & slide plan needed for content | `aimake-brief-architect` | `briefs/<slug>.brief.md` (hook, thesis, slide plan, template choice) |
-   | **Stage ③ 创作 Create** | Brief ready, or edit / One-Click Remix existing deck | `aimake-deck-composer` | Valid `decks/<slug>.deck.md` synced live to Aimake Studio (`aimake create`) |
-   | **Stage ③ 创作 Create** | Draft `.deck.md` needs pre-delivery anti-AI polish | `aimake-humanizer` | Humanized & density-checked `decks/<slug>.deck.md` |
-   | **Stage ④ 发布 Publish** | Approved deck ready for multimodal delivery & publishing | `aimake-deliver-narrator` | Deliverables in `exports/`, multi-platform posting (`aimake publish`), & `wiki/published.md` |
+   | **Stage ① 采集 Collect** | Raw notes, URLs, PDFs, or files exist outside `sources/` | `aimake-intake` | Normalized `sources/*.md` with exact facts & URLs (`aimake intake`) |
+   | **Stage ② 整理 Organize** | New/updated `sources/*.md` not yet organized into `wiki/` | `aimake-wiki-synth` | Grounded `wiki/*.md` entity cards + updated `wiki/index.md` (`<= 3,000` tokens) |
+   | **Stage ② 整理 Organize** | Audience & slide plan needed for content | `aimake-brief-architect` | `briefs/<slug>.brief.md` (hook, thesis, slide plan, template choice) |
+   | **Stage ③ 创作 Create** | Brief ready, or edit / One-Click Remix on the visual stage | `aimake-deck-composer` | Synced visual stage & optional `decks/<slug>.deck.md` interchange file (`aimake create`) |
+   | **Stage ③ 创作 Create** | Draft needs pre-delivery anti-AI polish | `aimake-humanizer` | Humanized & density-checked draft ready for delivery |
+   | **Stage ④ 交付 Deliver** | Approved work ready for multimodal export & publishing actions | `aimake-deliver-narrator` | Deliverables in `exports/`, optional multi-platform publishing (`aimake publish`), & `wiki/published.md` |
 
 3. **Respect Fast-Path Requests Without Breaking Quality Gates**:
    - If the user asks to **One-Click Remix** an existing deck into a new platform or template, jump directly to `aimake-deck-composer` -> `aimake-humanizer` -> `aimake-deliver-narrator`.

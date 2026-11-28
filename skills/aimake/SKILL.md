@@ -27,18 +27,18 @@ Conforming to the **HKUDS/CLI-Anything CLI-Hub** (`clianything.cc`) specificatio
 Every high-leverage piece of content flows through four deterministic, local stages:
 
 ```text
-① 抓取 Intake  ──>  ② 萃取 Distill  ──>  ③ 创作 Create  ──>  ④ 交付 Publish & Render
- (sources/ & radar)   (wiki/ & briefs/)     (decks/ & studio)      (exports/ & CapCut drafts)
+① 采集 Collect  ──>  ② 整理 Organize  ──>  ③ 创作 Create  ──>  ④ 交付 Deliver
+ (sources/ & radar)   (wiki/ & briefs/)     (visual stage & decks/)  (exports/, publish & CapCut drafts)
 ```
 
-1. **Stage ① 抓取 Intake (`aimake intake` / `aimake radar`)**:
-   - Ingest live trends with anti-SEO authenticity scoring (Polymarket odds, Reddit comments, GitHub stars, HN points) and parse research URLs, audio transcripts, or CSV metrics.
-2. **Stage ② 萃取 Distill (`aimake distill` / `aimake wiki` / `aimake persona`)**:
-   - Distills raw facts into grounded Karpathy LLM Wiki cards ($\le 3,000$ tokens budget) and structured briefs in `briefs/` with strict `cite:` coordinates.
+1. **Stage ① 采集 Collect (`aimake intake` / `aimake radar`)**:
+   - Collect live trends with anti-SEO authenticity scoring (Polymarket odds, Reddit comments, GitHub stars, HN points) and parse research URLs, audio transcripts, or CSV metrics.
+2. **Stage ② 整理 Organize (`aimake distill` / `aimake wiki` / `aimake persona`)**:
+   - Organize raw facts into grounded Karpathy LLM Wiki cards ($\le 3,000$ tokens budget) and structured briefs in `briefs/` with strict `cite:` coordinates.
 3. **Stage ③ 创作 Create (`aimake create` / `aimake new` / `aimake studio`)**:
-   - Compiles distilled facts into 36 parametric design templates (Bento Grid, Swiss Grid, Risograph, Tech Keynote), with conversational diff iteration and real-time live preview in Studio.
-4. **Stage ④ 交付 Publish & Render (`aimake render` / `aimake publish` / `aimake share`)**:
-   - Compiles `.deck.md` into 6 native formats: **CapCut / 剪映 6-track video drafts**, 3x Retina PNG cards, WeChat inline rich articles, PDF carousels, native editable PPTX, and MP4 video.
+   - Create on the live visual stage across 36 parametric design templates (Bento Grid, Swiss Grid, Risograph, Tech Keynote), with conversational diff iteration and optional `.deck.md` interchange files.
+4. **Stage ④ 交付 Deliver (`aimake render` / `aimake publish` / `aimake share`)**:
+   - Deliver 6 native formats (**CapCut / 剪映 6-track video drafts**, 3x Retina PNG cards, WeChat inline rich articles, PDF carousels, native editable PPTX, and MP4 video) and run platform publishing actions (`aimake publish`).
 
 ---
 

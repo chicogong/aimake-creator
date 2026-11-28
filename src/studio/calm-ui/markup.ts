@@ -22,15 +22,15 @@ export const CALM_STUDIO_MARKUP = `
       </button>
     </div>
 
-    <!-- Center: Clean End-to-End Closed-Loop Progress Anchor -->
-    <nav class="loop-stepper" aria-label="端到端创作闭环">
-      <button class="loop-step" data-loop-step="intake" title="拖入或粘贴素材，自动沉淀到工作区知识库">素材</button>
+    <!-- Center: Clean 4-Step Workflow Progress Anchor (采集 · 整理 · 创作 · 交付) -->
+    <nav class="loop-stepper" aria-label="创作四步流程">
+      <button class="loop-step" data-loop-step="intake" title="采集网页、文档、热点或灵感笔记到工作区素材库">采集</button>
       <span class="loop-sep">·</span>
-      <button class="loop-step" data-loop-step="author" title="协同创作与大纲推演">创作</button>
+      <button class="loop-step" data-loop-step="organize" title="整理知识卡片、引用溯源与创作简报">整理</button>
       <span class="loop-sep">·</span>
-      <button class="loop-step active" data-loop-step="stage" title="实时视觉舞台与所见即所得微调">舞台</button>
+      <button class="loop-step active" data-loop-step="create" title="在实时视觉舞台排版微调，可选分镜助手协同创作">创作</button>
       <span class="loop-sep">·</span>
-      <button class="loop-step" data-loop-step="deliver" title="多模态成品交付与资产归档回流">交付</button>
+      <button class="loop-step" data-loop-step="deliver" title="多格式导出、平台发布包生成与知识库归档">交付</button>
     </nav>
 
     <!-- Right: 3 Tactile Primary Actions with Crisp Lucide Icons -->
@@ -624,7 +624,7 @@ export const CALM_STUDIO_MARKUP = `
     <div class="drawer-head">
       <div>
         <h3 class="drawer-title">多模态成品交付</h3>
-        <p class="drawer-sub">一份作品，一键输出全渠道原生平台格式并自动归档（PNG · PDF · PPTX · 微信 · 剪映 · HTML）</p>
+        <p class="drawer-sub">一份作品，一键导出多格式成品、生成平台发布包并归档复盘（PNG · PDF · PPTX · 微信 · 剪映 · HTML）</p>
       </div>
       <button class="icon-btn" data-close-drawer aria-label="关闭">
         <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
@@ -699,12 +699,12 @@ export const CALM_STUDIO_MARKUP = `
     </div>
   </section>
 
-  <!-- Drawer 3: Contextual Polish, Intake & Power-User Source Editor -->
-  <section class="drawer" id="drawer-polish" aria-label="微调、素材与源码">
+  <!-- Drawer 3: Contextual Intake, Organize, Polish & Optional Source Editor -->
+  <section class="drawer" id="drawer-polish" aria-label="采集、整理与精修">
     <div class="drawer-head">
       <div>
-        <h3 class="drawer-title" id="polish-drawer-title">微调与精修</h3>
-        <p class="drawer-sub" id="polish-drawer-sub">去 AI 味精修、素材入库与 Markdown 源码直改</p>
+        <h3 class="drawer-title" id="polish-drawer-title">采集、整理与精修</h3>
+        <p class="drawer-sub" id="polish-drawer-sub">素材采集、知识整理、去 AI 味精修与可选 .deck.md 互换源码</p>
       </div>
       <button class="icon-btn" data-close-drawer aria-label="关闭">
         <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
@@ -714,8 +714,8 @@ export const CALM_STUDIO_MARKUP = `
       <div class="chip-row" style="margin-bottom:14px;">
         <button class="filter-chip active" data-polish-tab="humanize">去 AI 味精修</button>
         <button class="filter-chip" data-polish-tab="intake">采集素材</button>
-        <button class="filter-chip" data-polish-tab="source">源码编辑器 (⌘E)</button>
-        <button class="filter-chip" data-polish-tab="wiki">知识库溯源</button>
+        <button class="filter-chip" data-polish-tab="wiki">整理知识</button>
+        <button class="filter-chip" data-polish-tab="source">可选源码 (⌘E)</button>
       </div>
 
       <div id="polish-panel-humanize">
@@ -786,7 +786,7 @@ export const CALM_STUDIO_MARKUP = `
       <div class="drawer-head">
         <div>
           <h3 class="drawer-title" id="title-new-deck">新建创作作品</h3>
-          <p class="drawer-sub">选一个顺手的起步风格，马上在舞台上直接微调与大纲推演</p>
+          <p class="drawer-sub">选一个顺手的起步风格，马上在创作舞台上直接微调与大纲推演</p>
         </div>
         <button class="icon-btn" data-close-modal aria-label="关闭">
           <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
@@ -826,7 +826,7 @@ export const CALM_STUDIO_MARKUP = `
 
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
           <button class="btn" data-close-modal>取消</button>
-          <button class="btn btn-primary" id="btn-confirm-new-deck">立即创建并打开舞台</button>
+          <button class="btn btn-primary" id="btn-confirm-new-deck">立即创建并开始创作</button>
         </div>
       </div>
     </div>

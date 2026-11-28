@@ -126,6 +126,7 @@ const PACKAGE_ROOT = findPackageRoot();
 
 export interface StudioServerOptions {
   deckPath: string;
+  host?: string;
   port?: number;
   exportBaseDir?: string;
   vaultDir?: string;
@@ -157,10 +158,12 @@ interface MediaItem {
   url: string;
 }
 
-function applySecurityHeaders(res: http.ServerResponse): void {
+function applySecurityHeaders(res: http.ServerResponse, allowRemoteHost = false): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  if (!allowRemoteHost) {
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  }
   res.setHeader('Cache-Control', 'no-store');
 }
 
@@ -658,6 +661,8 @@ export async function startStudioServer(
   const explicitVaultDir = Boolean(options.vaultDir);
   const registryPath = options.registryPath;
 
+  const bindHost = options.host?.trim() || '127.0.0.1';
+  const allowRemoteHost = bindHost === '0.0.0.0' || bindHost === '::';
   let actualPort = options.port ?? 0;
 
   // =========================================================================
@@ -860,11 +865,21 @@ export async function startStudioServer(
   }
 
   const server = http.createServer(async (req, res) => {
-    applySecurityHeaders(res);
+    applySecurityHeaders(res, allowRemoteHost);
 
     try {
+      const rawHost = Array.isArray(req.headers.host) ? req.headers.host[0] : req.headers.host;
+      const forwardedHost = Array.isArray(req.headers['x-forwarded-host'])
+        ? req.headers['x-forwarded-host'][0]
+        : req.headers['x-forwarded-host'];
+      const requestHost = (forwardedHost || rawHost || '').split(',')[0].trim().toLowerCase();
+
       // 1. Block DNS rebinding by validating Host header strictly against bound loopback port
-      if (!isAllowedHostHeader(req.headers.host, actualPort)) {
+      if (!allowRemoteHost && !isAllowedHostHeader(rawHost, actualPort)) {
+        sendJson(res, 400, { error: 'Invalid Host header' });
+        return;
+      }
+      if (allowRemoteHost && !requestHost) {
         sendJson(res, 400, { error: 'Invalid Host header' });
         return;
       }
@@ -879,27 +894,47 @@ export async function startStudioServer(
           return;
         }
 
+        const isAllowedForRequest = (headerValue: string, mode: 'origin' | 'referer'): boolean => {
+          const matchesLoopback =
+            mode === 'origin'
+              ? isAllowedOriginHeader(headerValue, actualPort)
+              : isAllowedRefererHeader(headerValue, actualPort);
+          if (matchesLoopback) return true;
+          if (!allowRemoteHost || !requestHost) return false;
+          try {
+            const parsed = new URL(headerValue.trim());
+            const hostWithPort = parsed.host.toLowerCase();
+            const normalizedRawHost = (rawHost || '').trim().toLowerCase();
+            return (
+              (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+              (hostWithPort === requestHost || (normalizedRawHost !== '' && hostWithPort === normalizedRawHost))
+            );
+          } catch {
+            return false;
+          }
+        };
+
         const origin = Array.isArray(req.headers.origin)
           ? req.headers.origin[0]
           : req.headers.origin;
         if (origin) {
-          if (!isAllowedOriginHeader(origin, actualPort)) {
+          if (!isAllowedForRequest(origin, 'origin')) {
             sendJson(res, 403, { error: 'Cross-site or invalid Origin forbidden' });
             return;
           }
         } else {
-          // If Origin is absent, validate Referer against loopback
+          // If Origin is absent, validate Referer against loopback or active host
           const referer = Array.isArray(req.headers.referer)
             ? req.headers.referer[0]
             : req.headers.referer;
-          if (referer && !isAllowedRefererHeader(referer, actualPort)) {
+          if (referer && !isAllowedForRequest(referer, 'referer')) {
             sendJson(res, 403, { error: 'Cross-site or invalid Referer forbidden' });
             return;
           }
         }
       }
 
-      const url = new URL(req.url || '/', `http://127.0.0.1:${actualPort}`);
+      const url = new URL(req.url || '/', `http://${rawHost || `127.0.0.1:${actualPort}`}`);
 
       // =======================================================================
       // LIVE SSE STREAM & EXTERNAL AI STAGE FOCUS NOTIFICATIONS
@@ -2423,7 +2458,7 @@ export async function startStudioServer(
   });
 
   await new Promise<void>((resolve) => {
-    server.listen(options.port ?? 0, '127.0.0.1', () => {
+    server.listen(options.port ?? 0, bindHost, () => {
       const addr = server.address();
       actualPort = typeof addr === 'object' && addr ? addr.port : options.port ?? 4310;
       resolve();

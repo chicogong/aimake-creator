@@ -23,7 +23,7 @@
 
 ### 核心主张
 **拒绝云端订阅绑架、拒绝千篇一律的 AI 腔调、拒绝不可编辑的拼贴死图。**  
-Aimake 是一套将**「素材抓取 (Intake) → 知识萃取 (Distill) → 参数化创作 (Create) → 全域分发 (Publish)」**闭环收敛于本地的创作者引擎。
+Aimake 是一套将**「采集 (Collect) → 整理 (Organize) → 创作 (Create) → 交付 (Deliver)」**闭环收敛于本地的创作者引擎。
 
 ### 一句话 Slogan
 - **中文（开发者/创作者视角）**：
@@ -53,10 +53,10 @@ Aimake started as an internal creative system used to distill over 100 Billion (
    - **Video/Voice Transcripts (VTT/SRT)**: Strip microsecond timestamp clutter and cluster speech into coherent paragraphs anchored by time coordinates (`[01:23]`).
 
 2. **The 4-Stage Creative Flywheel (`aimake pipeline`)**:
-   - `aimake intake <sources...>`: Stage ① Intake & Scrapers
-   - `aimake distill [topic]`: Stage ② Karpathy LLM Wiki Bounded Distillation (<= 3000 tokens)
-   - `aimake create [prompt]`: Stage ③ Storyboard Composition with 36 2026 Trending Templates
-   - `aimake publish <file>`: Stage ④ Omni-Channel Packaging (WeChat, Zhihu, Juejin, Xiaohongshu)
+   - `aimake intake <sources...>`: Stage ① Collect (Intake & Scrapers)
+   - `aimake distill [topic]`: Stage ② Organize (Karpathy LLM Wiki Bounded Notes <= 3000 tokens)
+   - `aimake studio` / `aimake create [prompt]`: Stage ③ Create (Live Visual Stage & 36 Templates, optional `.deck.md`)
+   - `aimake render` / `aimake publish <file>`: Stage ④ Deliver (Multi-Format Export & Platform Publishing Actions)
 
 3. **1-Source to 5-Native Deliverables Compiler**:
    - **WeChat HTML**: 100% inline CSS, text/html + text/plain dual-MIME clipboard.
@@ -113,11 +113,11 @@ Aimake 确立了三层解耦架构：
 
 ---
 
-### [Tweet 3: 零凭证素材摄入 (Stage 1 Intake) 📥]
+### [Tweet 3: 零凭证采集 (Stage 1 采集 Collect) 📥]
 创作源于严谨事实的重组与表达。
 传统的抓取痛点：X API 收费离谱、微信公众号图片防盗链、Excel 表格丢结构。
 
-Aimake 内置多源抓取引擎：
+Aimake 内置多源采集引擎：
 • **X (Twitter)**：利用边缘 API，零 Key / 零登录提取推文全文、高赞转推数据、超清配图与引用推文；
 • **微信公众号**：自动清洗 `data-src` 懒加载图片；
 • **CSV/Excel**：自动探测关键指标，秒级转为 Bento Grid 数值卡片；
@@ -129,7 +129,7 @@ aimake intake "https://x.com/karpathy/status/1753123456789012345"
 
 ---
 
-### [Tweet 4: 知识复利与去 AI 味 (Stage 2 Distill) 🧪]
+### [Tweet 4: 知识整理与去 AI 味 (Stage 2 整理 Organize) 🧪]
 持续积累让 AI 越发精准，同时保持紧凑的上下文。
 
 Aimake 深度复刻 Andrej Karpathy LLM Wiki 架构：
@@ -139,18 +139,18 @@ Aimake 深度复刻 Andrej Karpathy LLM Wiki 架构：
 
 ---
 
-### [Tweet 5: 2026 趋势美学与沉浸工坊 (Stage 3 Create) 🎨]
-告别千篇一律的模板：
+### [Tweet 5: 视觉舞台与 36 套模板 (Stage 3 创作 Create) 🎨]
+在实时视觉舞台中自由编排与精修：
 • 36 套参数化前沿模板（Apple 极简 Bento、瑞士网格排印、赛博霓虹、复古 Risograph）；
 • 1px 发丝微边框、`-0.035em` 负字距微排印、多层景深与深色暗夜拟态；
-• Studio 对话面板内置并排（Side-by-side）与内联（Inline）差异对比，修改一键应用，改坏一键秒级快照回滚。
+• Studio 对话面板内置并排（Side-by-side）与内联（Inline）差异对比，修改一键应用，改坏一键秒级快照回滚；同时支持 `.deck.md` 作为可选互换格式。
 
 ---
 
-### [Tweet 6: 一份原稿，五种原生交付物 (Stage 4 Publish) 🚀]
-写一份纯文本 `.deck.md`，80ms 内同步直出：
+### [Tweet 6: 一次创作，多端交付与发布 (Stage 4 交付 Deliver) 🚀]
+在视觉舞台完成创作后，80ms 内同步交付五种原生格式，并按需执行平台发布动作：
 1. **微信公众号**：100% 内嵌 CSS 富文本，剪贴板同时写入 `text/html` + `text/plain`，微信后台秒贴；
-2. **商业演示 PPTX**：使用 PptxGenJS，生成双击可编辑的微软原生 OOXML 矢量形状与文本框（拒绝截图拼贴！）；
+2. **商业演示 PPTX**：使用 PptxGenJS，生成双击可编辑的微软原生 OOXML 矢量形状与文本框；
 3. **小红书 / Instagram**：3x 视网膜高清图组（3:4 / 16:9 / 1:1）；
 4. **决策白皮书**：矢量超清 PDF；
 5. **动效短视频**：60fps 逐帧动画 H.264 MP4，自带口播旁白与字幕。
@@ -209,11 +209,11 @@ npx aimake wizard
    - 算力的归算力，推理的归推理；
    - 为什么让 LLM 算 CSS 像素是对 Token 最大的浪费？
    - Aimake 架构全景图展示（CLI + Skill + MCP）。
-3. **实录：四步走完一个爆款选题的生命周期**
-   - **Step 1：素材无感摄入**（展示抓取 X 推文、微信研报与 CSV 跑分表的截图）；
-   - **Step 2：Karpathy Wiki 蒸馏**（展示 $\le 3000$ Token 上下文控限与 `cite:` 溯源坐标）；
-   - **Step 3：Bento 风格交互排版**（展示 1px 发丝边框、负字距排版与 Diff 改稿对比）；
-   - **Step 4：全域一键分发**（展示微信后台秒贴效果、PPTX 双击编辑文字效果）。
+3. **实录：四步走完一个选题的完整生命周期（采集 → 整理 → 创作 → 交付）**
+   - **Step 1：采集**（展示采集 X 推文、微信研报与 CSV 跑分表的截图）；
+   - **Step 2：整理**（展示 $\le 3000$ Token 上下文控限与 `cite:` 溯源坐标）；
+   - **Step 3：创作**（展示实时视觉舞台、1px 发丝边框、负字距排版与 Diff 改稿对比）；
+   - **Step 4：交付**（展示微信后台秒贴效果、PPTX 双击编辑文字效果与内置平台发布动作）。
 4. **极客与商业的交集：100% 本地优先**
    - 离线可跑、私有模型兼容、零云端遥测；
    - 支持 Claude Code、Cursor、WorkBuddy 协同。
@@ -240,12 +240,12 @@ npx aimake wizard
     - 传统云端工具：死图导出不可改 / 每月高昂订阅 / 浓重 AI 腔调 / 数据上传云端
     - Aimake 本地飞轮：双击可编辑 PPTX / 纯本地免费开源 / 4 语种去 AI 味 / 断网亦可编译
 - **Slide 3 (第 3 张 · 飞轮四步法)**：
-  - 标题：**四步闭环：从碎片素材到全网发布**
+  - 标题：**四步闭环：采集、整理、创作、交付**
   - 四格 Bento 卡片：
-    - ① 零凭证抓取：X 动态 / 微信长文 / CSV 表格 / 语音字幕
-    - ② Karpathy 蒸馏：$\le 3000$ Token 预算，`cite:` 出处溯源
-    - ③ 2026 美学排版：36 套大厂模版，苹果 Bento 视觉，Diff 无损改稿
-    - ④ 1 稿 5 投：微信公众号 / 3x 超清图组 / 矢量 PPTX / 60fps 短视频
+    - ① 采集：X 动态 / 微信长文 / CSV 表格 / 语音字幕一键入库
+    - ② 整理：Karpathy Wiki $\le 3000$ Token 预算，`cite:` 出处溯源
+    - ③ 创作：实时视觉舞台 + 36 套模板，Diff 无损改稿
+    - ④ 交付：微信公众号 / 3x 超清图组 / 可编辑 PPTX / 60fps 短视频与平台发布动作
 - **Slide 4 (第 4 张 · 核心特性矩阵)**：
   - 标题：**极客细节：给创作者的极致尊重**
   - 列表项：
