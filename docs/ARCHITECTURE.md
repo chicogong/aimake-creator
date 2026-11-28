@@ -74,25 +74,25 @@ products/aimake/
 
 ```mermaid
 flowchart LR
-    A["① 抓取 Intake<br/><code>aimake intake</code>"] --> B["② 萃取 Distill<br/><code>aimake distill</code>"]
-    B --> C["③ 创作 Create<br/><code>aimake create</code>"]
-    C --> D["④ 发布 Publish<br/><code>aimake publish</code>"]
+    A["① 采集 Collect<br/><code>aimake intake</code>"] --> B["② 整理 Organize<br/><code>aimake distill</code>"]
+    B --> C["③ 创作 Create<br/><code>aimake studio</code> / <code>aimake create</code>"]
+    C --> D["④ 交付 Deliver<br/><code>aimake render</code> / <code>aimake publish</code>"]
 
     subgraph Inspection ["全流程进度状态机"]
       E["<code>aimake pipeline</code> / <code>aimake_pipeline_inspect</code>"]
     end
 ```
 
-1. **Stage ① 抓取 (Intake)**: 抓取外部 URL 或文档，转换为带元数据的标准 Markdown 并持久化至 `sources/`。
-2. **Stage ② 萃取 (Distill)**: 提炼形成 ≤3000 Tokens 的结构化知识卡片并生成 `briefs/<slug>.brief.md`。
-3. **Stage ③ 创作 (Create)**: 基于选题与模板，人机协作生成声明式故事板文件 `<slug>.deck.md`。
-4. **Stage ④ 发布 (Publish)**: 一键向全平台分发（支持 CDP 自动化及离线富文本导出），记录发布日志。
+1. **Stage ① 采集 (Collect)**: 采集外部 URL、本地文档与订阅源，转换为带元数据的标准记录并持久化至 `sources/`。
+2. **Stage ② 整理 (Organize)**: 整理形成 ≤3000 Tokens 的结构化知识卡片并生成 `briefs/<slug>.brief.md`。
+3. **Stage ③ 创作 (Create)**: 在实时视觉舞台选用模板进行可视化编辑与人机协作精修，并支持以可选 `.deck.md` 作为底层互换格式。
+4. **Stage ④ 交付 (Deliver)**: 确定性导出多介质成品，并在交付阶段按需执行多平台发布动作（`aimake publish`），将结果记录回写工作区。
 
 ---
 
 ## 4. 交付介质渲染管线 (7 Omnichannel Deliverables)
 
-从一份声明式的 `deck.md` 故事板文件，确定性编译为七种专业交付介质：
+围绕同一件作品（底层可导出或互换为 `.deck.md`），确定性编译为七种专业交付介质：
 
 | 介质格式 | 渲染核心 | 特性与保障 |
 | :--- | :--- | :--- |

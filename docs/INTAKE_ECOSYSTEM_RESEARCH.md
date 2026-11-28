@@ -1,10 +1,10 @@
 # 全生态多源素材抓取与各环节开源工具调研报告 (Intake & Pipeline Ecosystem Research)
 
-> **调研目标**：广泛梳理在 **抓取 (Intake) → 萃取 (Distill) → 创作 (Create) → 发布 (Publish)** 每一个环节中，业内现存最优秀、最稳定、可直接复用或深度集成的开源工具、API 与生态协议，并在 Aimake 中落地参考范例。
+> **调研目标**：广泛梳理在 **采集 (Collect) → 整理 (Organize) → 创作 (Create) → 交付 (Deliver)** 每一个环节中，业内现存最优秀、最稳定、可直接复用或深度集成的开源工具、API 与生态协议，并在 Aimake 中落地参考范例。
 
 ---
 
-## 阶段一：抓取与素材摄入 (Intake & Scrapers)
+## 阶段一：采集与素材摄入 (Collect & Intake)
 
 不同内容平台具备各异的反爬策略、数据格式与渲染逻辑。以下为各主流渠道的最佳现成开源方案与在 Aimake 中的落地架构：
 
@@ -78,7 +78,7 @@
 
 ---
 
-## 阶段二：萃取与知识库 (Distillation & Grounding)
+## 阶段二：整理与知识库 (Organize & Grounding)
 
 | 需求环节 | 现成优秀开源项目 | Aimake 架构实现与复用 |
 | :--- | :--- | :--- |
@@ -88,11 +88,11 @@
 
 ---
 
-## 阶段三：参数化创作与设计 (Composition & Studio)
+## 阶段三：创作与视觉舞台 (Create & Studio)
 
 | 需求环节 | 现成优秀开源项目 | Aimake 架构实现与复用 |
 | :--- | :--- | :--- |
-| **Markdown 幻灯片** | **Marp** / **Slidev** / **Reveal.js** | 继承 Markdown 源码作为唯一事实源，提供 `aimake import` 兼容 Marp/Slidev 历史幻灯片。 |
+| **可选互换格式与兼容** | **Marp** / **Slidev** / **Reveal.js** | 视觉舞台默认所见即所得创作，同时保留 `.deck.md` 作为可选互换格式，并提供 `aimake import` 兼容 Marp/Slidev 历史幻灯片。 |
 | **矢量流程图表** | **Mermaid.js** | 纯离线 SVG 编译，不依赖任何第三方 CDN 或云端图床。 |
 | **代码语法高亮** | **Highlight.js** / **Shiki** | 编译期完成多语言代码高亮，零前端额外请求。 |
 | **微交互与质感** | **Linear** / **Vercel Geist** / **Apple Bento** | 采用 1px 发丝边框、负字距排印（`-0.035em`）、多层景深与拟态毛玻璃。 |
@@ -100,7 +100,7 @@
 
 ---
 
-## 阶段四：全渠道多模态原生分发 (Omni-Channel Distribution)
+## 阶段四：多模态交付与平台发布 (Deliver & Publish Actions)
 
 | 交付介质 | 现成开源方案 / 行业标准 | Aimake 交付能力 |
 | :--- | :--- | :--- |

@@ -248,7 +248,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'aimake_pipeline_inspect',
-    description: 'Inspect the 4-stage creative flywheel pipeline (① 抓取 Intake -> ② 萃取 Distill -> ③ 创作 Create -> ④ 发布 Publish) for an Aimake workspace, returning stage metrics, completion status, and recommended next action.',
+    description: 'Inspect the 4-stage creative workflow (① 采集 Collect -> ② 整理 Organize -> ③ 创作 Create -> ④ 交付 Deliver) for an Aimake workspace, returning stage metrics, completion status, and recommended next action.',
     inputSchema: {
       type: 'object',
       required: ['workspaceDir'],

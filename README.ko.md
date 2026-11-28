@@ -2,7 +2,7 @@
 
 [English](./README.md) · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · **한국어**
 
-**36개 디자인 템플릿, 오프라인 Mermaid SVG 다이어그램, Highlight.js 코드 하이라이팅, 7개 워크스페이스 프리셋 AI 스킬 내장. 하나의 Markdown으로 인스타그램 카드뉴스(`keep-all`), 링크드인 PDF 캐러셀, 편집 가능한 `.pptx`, 60fps 영상(`MP4`)을 100% 로컬에서 생성합니다.**
+**수집 · 정리 · 제작 · 전달의 4단계를 100% 로컬에서 완결합니다. 36개 디자인 템플릿, 오프라인 Mermaid SVG 다이어그램, Highlight.js 코드 하이라이팅, 7개 워크스페이스 프리셋 AI 스킬을 내장해 비주얼 스테이지 제작부터 인스타그램 카드뉴스(`keep-all`), 링크드인 PDF 캐러셀, 편집 가능한 `.pptx`, 60fps 영상(`MP4`)까지 한 번에 전달합니다(`.deck.md`는 선택적 교환 포맷으로 지원).**
 
 웹 플레이그라운드: **[https://aimake.cc/playground/](https://aimake.cc/playground/)**
 

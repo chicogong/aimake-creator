@@ -250,26 +250,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         fileMenuItem.submenu = fileMenu
         mainMenu.addItem(fileMenuItem)
 
-        // 3. View menu (2.0 Calm Studio 4-Step Loop: Intake ⌘1, Author ⌘2, Stage ⌘3, Deliver ⌘4)
+        // 3. View menu (4-Step Workflow: Collect ⌘1, Organize ⌘2, Create ⌘3, Deliver ⌘4)
         let viewMenuItem = NSMenuItem(title: "View", action: nil, keyEquivalent: "")
         let viewMenu = NSMenu(title: "View")
 
-        let intakeItem = NSMenuItem(title: "Intake (素材摄入)", action: #selector(switchStepIntake(_:)), keyEquivalent: "1")
+        let intakeItem = NSMenuItem(title: "Collect (采集)", action: #selector(switchStepIntake(_:)), keyEquivalent: "1")
         intakeItem.keyEquivalentModifierMask = [.command]
         intakeItem.target = self
         viewMenu.addItem(intakeItem)
 
-        let authorItem = NSMenuItem(title: "Author (灵感创作)", action: #selector(switchStepAuthor(_:)), keyEquivalent: "2")
-        authorItem.keyEquivalentModifierMask = [.command]
-        authorItem.target = self
-        viewMenu.addItem(authorItem)
+        let organizeItem = NSMenuItem(title: "Organize (整理)", action: #selector(switchStepAuthor(_:)), keyEquivalent: "2")
+        organizeItem.keyEquivalentModifierMask = [.command]
+        organizeItem.target = self
+        viewMenu.addItem(organizeItem)
 
-        let stageItem = NSMenuItem(title: "Stage (编排舞台)", action: #selector(switchStepStage(_:)), keyEquivalent: "3")
-        stageItem.keyEquivalentModifierMask = [.command]
-        stageItem.target = self
-        viewMenu.addItem(stageItem)
+        let createItem = NSMenuItem(title: "Create (创作)", action: #selector(switchStepStage(_:)), keyEquivalent: "3")
+        createItem.keyEquivalentModifierMask = [.command]
+        createItem.target = self
+        viewMenu.addItem(createItem)
 
-        let deliverItem = NSMenuItem(title: "Deliver (导出交付)", action: #selector(switchStepDeliver(_:)), keyEquivalent: "4")
+        let deliverItem = NSMenuItem(title: "Deliver (交付)", action: #selector(switchStepDeliver(_:)), keyEquivalent: "4")
         deliverItem.keyEquivalentModifierMask = [.command]
         deliverItem.target = self
         viewMenu.addItem(deliverItem)
@@ -1069,11 +1069,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     @objc private func switchStepAuthor(_ sender: Any?) {
-        dispatchDeepLink("aimake://step/author")
+        dispatchDeepLink("aimake://step/organize")
     }
 
     @objc private func switchStepStage(_ sender: Any?) {
-        dispatchDeepLink("aimake://step/stage")
+        dispatchDeepLink("aimake://step/create")
     }
 
     @objc private func switchStepDeliver(_ sender: Any?) {

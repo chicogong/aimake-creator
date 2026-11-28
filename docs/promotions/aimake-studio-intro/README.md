@@ -9,7 +9,7 @@
 | 文件 | 尺寸 | 用途 |
 | :--- | :--- | :--- |
 | [cover-16x9.png](./cover-16x9.png) | 3840×2160 | 16:9 封面 |
-| [flow-diagram.png](./flow-diagram.png) | 3840×2160 | 一份 Markdown 原稿 → 五种导出 |
+| [flow-diagram.png](./flow-diagram.png) | 3840×2160 | 一次 Studio 创作 → 五种交付格式 |
 | [share-star-cocreate.png](./share-star-cocreate.png) | 2160×2160 | Star / 共创分享卡 |
 
 ## 视觉规则

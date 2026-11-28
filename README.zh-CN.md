@@ -1,6 +1,6 @@
 # Aimake Studio 爱创工坊
 
-把调研资料、笔记和 Markdown 做成演示文稿、社交卡片和可交付的文件。在 macOS 桌面端或熟悉的编辑器里修改同一份 `.deck.md`，再按用途导出。
+把调研资料、笔记与灵感做成演示文稿、社交卡片和可交付的文件。在 macOS 桌面端或本地 Studio 的视觉舞台中直接创作与按用途交付，同时保留 `.deck.md` 作为可选的纯文本互换与高阶编辑格式。
 
 [English](./README.md) · **简体中文** · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
@@ -12,7 +12,7 @@
 
 ## 开始使用
 
-**macOS 桌面端。** 从 [Releases](https://github.com/chicogong/aimake-creator/releases/latest) 下载 DMG 或 ZIP 后打开 Aimake。桌面端使用本机 Node.js 22 或更高版本。先选择有写入权限的文件夹作为工作区，再创建或打开 `.deck.md` 作品。遇到导出失败，可以查看[导出依赖](#导出格式)和[安装包问题](https://github.com/chicogong/aimake-creator/issues/53)。
+**macOS 桌面端。** 从 [Releases](https://github.com/chicogong/aimake-creator/releases/latest) 下载 DMG 或 ZIP 后打开 Aimake。桌面端使用本机 Node.js 22 或更高版本。先选择有写入权限的文件夹作为工作区，即可收集素材、新建作品或在视觉舞台中打开现有项目（支持可选 `.deck.md` 互换文件）。遇到导出失败，可以查看[导出依赖](#导出格式)和[安装包问题](https://github.com/chicogong/aimake-creator/issues/53)。
 
 **命令行。** 有 Node.js 22 或更高版本后，从 [npm](https://www.npmjs.com/package/aimake-studio) 安装并打开内置演示。
 
@@ -30,10 +30,10 @@ aimake studio --demo
 
 | 阶段 | 现在可以做什么 |
 | --- | --- |
-| 采集 | 用 `aimake intake` 把本地文件和受支持的链接收进工作区。用 `aimake radar` 按需查询 Hacker News、GitHub、RSS 等来源，实时数据可靠性见 [#28](https://github.com/chicogong/aimake-creator/issues/28)。 |
-| 萃取 | 用 `aimake distill` 整理资料和简报，写作前可以回查原始来源。 |
-| 创作 | 从 36 套模板选版式，在舞台或 Markdown 中修改内容，加入指标、表格、代码和 Mermaid 图解。AI 改稿可选，接入你配置的模型服务或本机代理。 |
-| 交付 | 从桌面端导出，或用 `aimake publish` 为微信、知乎、掘金和小红书生成本地交付包。平台草稿回执和定时采集进度见[采集与分发方案](https://github.com/chicogong/aimake-creator/discussions/58)。 |
+| 采集 | 用 `aimake intake` 或 Studio 采集入口把本地文件、网页和受支持的链接收进工作区。用 `aimake radar` 按需查询 Hacker News、GitHub、RSS 等来源，实时数据可靠性见 [#28](https://github.com/chicogong/aimake-creator/issues/28)。 |
+| 整理 | 用 `aimake distill` 或知识库面板整理资料、概念卡和创作简报，创作前可随时回查原始来源。 |
+| 创作 | 从 36 套模板选版式，在创作内的实时视觉舞台直接编辑内容、加入指标、表格、代码和 Mermaid 图解（也支持通过可选的 `.deck.md` 源码互换）。AI 改稿可选，接入你配置的模型服务或本机代理。 |
+| 交付 | 从桌面端导出成品，或在交付中执行发布动作（如 `aimake publish` 为微信、知乎、掘金和小红书生成本地交付包）。平台草稿回执和定时采集进度见[采集与分发方案](https://github.com/chicogong/aimake-creator/discussions/58)。 |
 
 [从科技新闻做成社交帖](./examples/news-ai-shopping/)包含四张竖版图、可复制的平台文案和可导出 HTML 的正文。
 
