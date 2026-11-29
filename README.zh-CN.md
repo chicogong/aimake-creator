@@ -1,14 +1,14 @@
 # Aimake Studio 爱创工坊
 
-把调研资料、笔记和 Markdown 做成演示文稿、社交卡片和可交付的文件。在 macOS 桌面端或熟悉的编辑器里修改同一份 `.deck.md`，再按用途导出。
+把多份资料和一个想法带进 Studio，做成图文、短视频和演示文稿。同一份稿件可以在 macOS 桌面端、编辑器或 AI 工具里继续修改。
 
 [English](./README.md) · **简体中文** · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
 [下载 macOS 版](https://github.com/chicogong/aimake-creator/releases/latest) · [在线工坊](https://aimake.cc/playground/) · [文档](./docs/DOCS_INDEX.md) · [讨论区](https://github.com/chicogong/aimake-creator/discussions)
 
-![Aimake macOS 原生窗口中的黑五 AI 比价图文](./docs/assets/desktop-ai-shopping.jpg)
+![左为双子座流星雨观测海报，右为元旦铁路购票时间表。](./examples/chinese-public-stories/art-direction/preview.jpg)
 
-*黑五 AI 比价图文在 macOS 原生 App 中的实际画面。[打开竖版图文和发帖文案](./examples/news-ai-shopping/)。*
+[观星海报与假期购票日历](./examples/chinese-public-stories/art-direction/README.md)展示两种独立设计稿。[试做 iCloud 图卡、故宫提醒或满月短片](./examples/chinese-public-stories/desktop-session/README.md)可直接在 Studio 打开、编辑并导出。
 
 ## 开始使用
 
@@ -22,9 +22,11 @@ aimake doctor
 aimake studio --demo
 ```
 
-**Open Bench 样稿。** 仓库里有四页报告、3:4 借用卡、引用笔记和原创封面图。要复现上图的 Bento 插图版式，可从源码构建并打开样稿。[样稿与复用说明](./examples/open-bench/README.md)。
+[更多可以改的作品](./examples/chinese-public-stories/README.md) · [PowerPoint 和讲解图样稿](./examples/open-bench/README.md) · [桌面端实际界面](./docs/assets/desktop-ai-shopping.jpg)
 
-[台灯布光创作包](./examples/desk-lighting/)包含视频封面与分镜、3:4 小红书图文、4:5 LinkedIn 文档和可替换图片素材。
+## 用 AI 工具一起改稿
+
+AI 工具可以直接编辑工作区里的 `.deck.md`，使用 `aimake render --json` 拿到成品文件列表。桌面端打开同一工作区，作者可以检查改动和实际画面。[可复制的 AI 改稿流程](./examples/chinese-public-stories/desktop-session/README.md#用-ai-工具一起改稿)
 
 ## 从资料到成品
 

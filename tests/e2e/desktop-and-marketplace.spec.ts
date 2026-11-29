@@ -44,6 +44,9 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
     await page.goto(studio.url);
     await expect(page.locator('#workspace-name-label')).toContainText('2026 新品发布工作区');
     await expect(page.locator('#preset-skill-summary')).toContainText('7/7 预设 Skill 就绪');
+    await expect(page.locator('#exports-count')).toHaveText('(0)');
+    await expect(page.locator('#export-list')).toContainText('暂无导出文件');
+    await expect(page.locator('#export-list [data-preview-media]')).toHaveCount(0);
 
     // 1. Inspect Preset Skills Modal -> verify zero symlinks & all 7 closed-loop skills!
     await page.locator('#btn-open-skills').click();
@@ -89,6 +92,10 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
     const pngDownload = await page.request.head(`${studio.url}${pngExport.publishedUrl}`);
     expect(pngDownload.ok()).toBeTruthy();
     expect(pngDownload.headers()['content-type']).toContain('image/png');
+    await page.locator('#btn-refresh-exports').click();
+    await expect(page.locator('#exports-count')).toHaveText(`(${pngExport.artifacts.length})`);
+    await expect(page.locator('#export-list [data-media-format="png"]')).toHaveCount(pngExport.artifacts.length);
+    await expect(page.locator('#export-list')).not.toContainText('karpathy-vibe-coding.mp4');
 
     // 4. Export Narrated MP4 (offline-fixture) and verify HTTP 206 Range streaming!
     const mp4Res = await page.request.post(`${studio.url}/api/export`, {

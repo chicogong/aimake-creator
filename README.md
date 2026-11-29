@@ -26,6 +26,10 @@ aimake studio --demo
 
 The [desk-lighting creator kit](./examples/desk-lighting/) includes a video cover and storyboard, a 3:4 social guide, a 4:5 document carousel, and reusable image assets.
 
+## Edit a draft with an AI agent
+
+Codex, OpenCode, Claude Code and other file-capable agents can edit the same `.deck.md` you open in Studio. Use `aimake render --json` to get the actual output paths and inspect the resulting files. [Try the agent handoff on a sourced draft](./examples/chinese-public-stories/desktop-session/README.md#edit-with-an-agent) · [Chinese creator examples](./examples/chinese-public-stories/README.md)
+
 ## From source material to a deliverable
 
 | Stage | What you can do |
