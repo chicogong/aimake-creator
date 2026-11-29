@@ -20,9 +20,9 @@
 [英国国家统计局](https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/internationalmigration/bulletins/longterminternationalmigrationprovisional/yearendingjune2026)
 其余两条见本页后面的 FIDE 和 NASA 链接。净移民数据为初步估计，可能修订。
 
-## 薅羊毛 · 促销比价手记
-[美国 FTC 的比价指引](https://consumer.ftc.gov/articles/online-shopping)
-商品和价格是演算示例，无在售优惠。数据用斤或毫升时，先换成同一单位。
+## 出行日历 · 元旦和春节车票
+[国务院办公厅放假通知](https://www.gov.cn/zhengce/content/202611/content_7085101.htm) · [12306 预售规则](https://help.12306.cn/cms/answer/h5/001531826595438842083440b580b2e0)
+15 天含乘车当天，开售日期按乘车日减 14 个自然日推算。起售时刻因站而异，可能临时调整。
 
 ## 开源好物 · 手机给 Windows 传照片
 [LocalSend 官方仓库](https://github.com/localsend/localsend)

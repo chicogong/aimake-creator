@@ -1,8 +1,8 @@
-# 两张单独设计的发布首图
+# 两组单独设计的发布首图
 
-![左侧是双子座流星雨海报，右侧是两种洗衣液包装的并排小票。](./preview.jpg)
+![双子座流星雨海报和元旦车票日历。](./preview.jpg)
 
-- [双子座流星雨](./night-sky.html)以真实观测图为主体，日期与出门前的动作信息分开放。影像是 2014 年合成图，日期是 2026 年预计峰值。来源为 [NASA Science](https://science.nasa.gov/solar-system/meteors-meteorites/geminids/)，影像署名 NASA/MSFC/Danielle Moser, NASA’s Meteoroid Environment Office。
-- [两桶洗衣液怎么比](./shopping-receipt.html)把标价、运费、到手价和单价放进并排小票。价格为算账示例。保留同款、同浓度、能用完三个判断条件。
+- [元旦和春节车票日历](./holiday-trains.html)把乘车日期和预计开售日期排成两张车站时刻牌。放假日期采用[国务院办公厅通知](https://www.gov.cn/zhengce/content/202611/content_7085101.htm)，开售日按 [12306 的 15 天预售规则](https://help.12306.cn/cms/answer/h5/001531826595438842083440b580b2e0)推算。具体时刻以各出发站实际公告为准。
+- [双子座流星雨海报](./night-sky.html)以真实观测图为主体。影像是 2014 年合成图，日期是 2026 年预计峰值。来源为 [NASA Science](https://science.nasa.gov/solar-system/meteors-meteorites/geminids/)，影像署名 NASA/MSFC/Danielle Moser, NASA’s Meteoroid Environment Office。
 
-浏览器打开 HTML 可以检查全图和链接。它们是独立设计稿，分享文案和来源记录可沿用 [可编辑观星稿](../geminids.deck.md) 与 [可编辑购物稿](../deals.deck.md)。
+浏览器可打开 HTML 源稿。需要在 Aimake 改文案时，打开[购票日历](../train-tickets.deck.md)或[观星稿](../geminids.deck.md)。
