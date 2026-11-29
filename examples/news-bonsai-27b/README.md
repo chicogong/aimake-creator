@@ -23,3 +23,7 @@ aimake render ./examples/news-bonsai-27b/xiaohongshu.deck.md -f png -o ./exports
 ```
 
 封面小图由 Codex 内置 imagegen 制作后压缩为 JPEG。提示词描述黑色台面上的钴蓝叠层玻璃和一道琥珀色高光。它用来表达压缩，标题、数字和图解由 Aimake 编辑。[小图素材](./assets/compression.jpg)
+
+## 一份事实，两种渠道稿
+
+[英文共用事实样稿](./shared-evidence/README.md)提供 LinkedIn 图文和 Shorts 竖屏稿。可以更正一次模型权重数值，再对照两端输出。

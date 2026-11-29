@@ -1,0 +1,28 @@
+---
+title: "Before you download a 27B model"
+locale: en
+template: xhs-swiss-grid
+aspect: "4:5"
+watermark: false
+---
+
+<!-- scene: comparison | layout: bullets | eyebrow: LOCAL AI / MODEL FILES | cite: sources/file-size.md#L3-L7 -->
+
+# How much space do the weights take?
+
+```chart {type: bar, title: "Published weight sizes (GB)"}
+- PTQ1_0: {{compressedWeightGb}}
+- FP16: {{fp16WeightGb}}
+```
+
+- Bonsai 2.5 PTQ1_0 vs. Qwen3.8 FP16. Source: model card.
+
+---
+
+<!-- scene: next-step | layout: bullets | eyebrow: BEFORE YOU DOWNLOAD -->
+
+# Measure memory on your machine
+
+- Check the weight format and inference engine.
+- Run one representative request with your intended context length.
+- Record peak memory separately from download size.
