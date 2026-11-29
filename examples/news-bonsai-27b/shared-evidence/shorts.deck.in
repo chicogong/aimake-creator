@@ -1,36 +1,33 @@
 ---
-title: "Will it fit in memory?"
+title: "Bonsai 2.5 download notes"
 locale: en
-template: video-kinetic-reel
+template: en-substack-digest
 aspect: "9:16"
-accentColor: "#68DABD"
+accentColor: "#315C4C"
 watermark: false
 fps: 24
-secondsPerSlide: 3
+secondsPerSlide: 5
 ---
 
-<!-- scene: hook | layout: cover | eyebrow: LOCAL AI -->
+<!-- scene: comparison | layout: bullets | eyebrow: BONSAI 2.5 | cite: sources/file-size.md#L3-L7 -->
 
-# Small file. Will it run?
-
-## A 27B model can be small on disk. Measure what happens when it runs.
-
----
-
-<!-- scene: evidence | layout: metrics | eyebrow: PUBLISHED WEIGHT SIZES | cite: sources/file-size.md#L3-L7 -->
-
-# Compare the downloads
+# What’s on disk?
 
 ```metric
-- Bonsai 2.5 PTQ1_0: {{compressedWeightGb}} GB
-- Qwen3.8 FP16: {{fp16WeightGb}} GB
+- Bonsai 2.5 · PTQ1_0: {{compressedWeightGb}} GB
+- Qwen3.8 · FP16: {{fp16WeightGb}} GB
 ```
+
+Source: PrismML’s model card.
 
 ---
 
-<!-- scene: measurement | layout: bullets | eyebrow: YOUR MACHINE -->
+<!-- scene: measurement | layout: bullets | eyebrow: LOCAL TEST PLAN -->
 
-# Run one real request
+# What I’d test on my laptop
 
-- Keep your intended context length.
-- Note your engine version and peak memory.
+Run one normal request.
+
+Write down the engine version, context length and peak memory.
+
+Repeat at the longest context I expect to use.

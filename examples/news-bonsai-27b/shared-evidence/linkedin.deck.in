@@ -1,41 +1,31 @@
 ---
-title: "Can your laptop run a 27B model?"
+title: "Bonsai 2.5 download notes"
 locale: en
-template: linkedin-exec-carousel
+template: en-substack-digest
 aspect: "4:5"
-accentColor: "#68DABD"
+accentColor: "#315C4C"
 watermark: false
 ---
 
-<!-- scene: cover | layout: cover | eyebrow: LOCAL AI / FIELD NOTES -->
+<!-- scene: comparison | layout: bullets | eyebrow: BONSAI 2.5 / NOV. 24, 2026 | cite: sources/file-size.md#L3-L7 -->
 
-# Will it run on your laptop?
-
-## A 27B model, two file sizes, and one test to run before you commit.
-
-![Concept illustration of layered glass representing compressed weights](./assets/compression.jpg)
-
----
-
-<!-- scene: comparison | layout: metrics | eyebrow: 01 / DOWNLOAD | cite: sources/file-size.md#L3-L7 -->
-
-# What takes up disk space?
-
-## Published download sizes for two 27B weight files
+# Two weight files, two sizes
 
 ```metric
 - Bonsai 2.5 · PTQ1_0: {{compressedWeightGb}} GB
 - Qwen3.8 · FP16: {{fp16WeightGb}} GB
 ```
 
-A smaller file saves download space. Budget runtime memory separately.
+Both figures are from PrismML’s model card. They tell me how much disk space to set aside. I still need to measure memory while the model runs.
 
 ---
 
-<!-- scene: next-step | layout: bullets | eyebrow: 02 / RUNTIME -->
+<!-- scene: measurement | layout: bullets | eyebrow: LOCAL TEST PLAN -->
 
-# Measure the workload you’ll actually run
+# What I’d measure next
 
-- **Set up.** Note your machine, engine version and weight format.
-- **Run.** Keep your planned context length and send one representative request.
-- **Record.** Write down peak memory next to download size.
+Use the engine and model file I plan to keep, then run one request from my usual workload.
+
+- Write down the machine, engine version and context length.
+- Record peak memory for that run. Keep the file size in its own column.
+- Repeat at the longer context I expect to use and compare both runs.

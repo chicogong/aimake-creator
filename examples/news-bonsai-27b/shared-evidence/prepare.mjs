@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const [workspace, evidenceFile] = process.argv.slice(2);
@@ -43,11 +43,6 @@ const drafts = await Promise.all(
 // Require a new workspace so that the specimen cannot overwrite a hand-edited draft.
 await mkdir(workspace);
 await Promise.all(['decks', 'sources'].map((dir) => mkdir(join(workspace, dir))));
-await mkdir(join(workspace, 'decks', 'assets'));
-await copyFile(
-  new URL('../assets/compression.jpg', import.meta.url),
-  join(workspace, 'decks', 'assets', 'compression.jpg'),
-);
 await Promise.all(
   drafts.map(([destination, text]) => writeFile(join(workspace, destination), text, { flag: 'wx' })),
 );

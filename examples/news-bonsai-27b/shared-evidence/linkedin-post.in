@@ -1,7 +1,7 @@
-# Before you download a 27B model
+# Bonsai 2.5 download notes
 
-The Bonsai 2.5 27B model card lists {{compressedWeightGb}} GB for its PTQ1_0 weight file and {{fp16WeightGb}} GB for the Qwen3.8 FP16 reference. Those are published weight sizes.
+I checked the model card for Bonsai 2.5 27B. It lists {{compressedWeightGb}} GB for PTQ1_0 and {{fp16WeightGb}} GB for the Qwen3.8 FP16 reference. That answers my disk-space question. I still need to measure memory use.
 
-My takeaway: check engine and format compatibility first. Run one representative request at the context length you expect to use, and record peak memory separately. A useful comparison includes the machine, engine version, weight format and context length.
+Here’s the test I’d run: take one request from my usual workload, record the machine, inference engine version, weight format and context length, then note peak memory. I’d repeat it at the longest context I expect to use.
 
 [Release announcement]({{releaseUrl}}) · [Model card]({{modelCardUrl}})
