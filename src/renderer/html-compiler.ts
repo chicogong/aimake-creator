@@ -272,6 +272,40 @@ export async function compileDeckToHtml(
   const portraitOverrideCss = isPortrait
     ? `\n  .compare-grid { grid-template-columns: 1fr !important; }`
     : '';
+  const contentAlignmentCss = doc.frontmatter.contentAlign === 'top'
+    ? `
+  .aimake-slide:not(.cover-with-photo) .content-zone {
+    justify-content: flex-start;
+  }
+  .aimake-slide:not(.cover-with-photo) .content-zone > .bullet-list {
+    flex-grow: 1;
+  }
+  .aimake-slide:not(.cover-with-photo) .content-zone > .bullet-list > li {
+    flex: 1 0 auto;
+    align-items: center;
+    border: 0;
+    border-top: 1px solid var(--border, #D6D0C4);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: calc(36px * var(--content-scale, 1));
+  }
+  .aimake-slide:not(.cover-with-photo) .content-zone > .metrics-grid {
+    flex-grow: 1;
+    max-height: 40%;
+  }
+  .aimake-slide:not(.cover-with-photo) .metrics-grid > .metric-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-width: 0 0 2px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .aimake-slide:not(.cover-with-photo) .metrics-grid .metric-val {
+    font-size: calc(64px * var(--content-scale, 1));
+  }`
+    : '';
 
   const localeCss = `
 <style id="aimake-locale-typography">
@@ -516,7 +550,7 @@ export async function compileDeckToHtml(
   }
   html, body {
     background: transparent !important;
-  }${aspectOverrideCss}${portraitOverrideCss}
+  }${aspectOverrideCss}${portraitOverrideCss}${contentAlignmentCss}
 </style>`;
 
   const bootstrapScript = `

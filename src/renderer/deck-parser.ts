@@ -507,6 +507,7 @@ export function parseDeckMarkdown(markdown: string, sourcePath?: string): DeckDo
     author: typeof data.author === 'string' ? data.author : undefined,
     handle: typeof data.handle === 'string' ? data.handle : undefined,
     accentColor: typeof data.accentColor === 'string' ? data.accentColor : undefined,
+    contentAlign: data.contentAlign === 'top' ? 'top' : undefined,
     watermark: typeof data.watermark === 'boolean' ? data.watermark : true,
     fps: typeof data.fps === 'number' ? data.fps : 30,
     secondsPerSlide: typeof data.secondsPerSlide === 'number' ? data.secondsPerSlide : 4,
@@ -546,6 +547,7 @@ export function serializeDeckMarkdown(doc: DeckDocument): string {
   if (doc.frontmatter.author) fmObj.author = doc.frontmatter.author;
   if (doc.frontmatter.handle) fmObj.handle = doc.frontmatter.handle;
   if (doc.frontmatter.accentColor) fmObj.accentColor = doc.frontmatter.accentColor;
+  if (doc.frontmatter.contentAlign) fmObj.contentAlign = doc.frontmatter.contentAlign;
   fmObj.watermark = doc.frontmatter.watermark;
   if (doc.frontmatter.fps !== 30) fmObj.fps = doc.frontmatter.fps;
   if (doc.frontmatter.secondsPerSlide !== 4) fmObj.secondsPerSlide = doc.frontmatter.secondsPerSlide;
