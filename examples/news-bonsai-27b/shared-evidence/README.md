@@ -1,4 +1,6 @@
-# One technical comparison, two channel drafts
+# One technical comparison, four channel drafts
+
+[中文使用说明](./README.zh-CN.md)
 
 This English example reuses the Bonsai news story and Aimake's existing editorial template, editable metrics, citations and rendering features. The vendor's announcement provides context and its model card supplies the comparison. The recommendation to measure memory is the author's takeaway. Both source pages are published by the vendor.
 
@@ -14,7 +16,7 @@ node dist/cli.js render "$trial/current/decks/linkedin.deck.md" -f pdf -o "$tria
 node dist/cli.js render "$trial/current/decks/shorts.deck.md" -f mp4 -o "$trial/shorts.mp4"
 ```
 
-The workspace contains both editable decks, a cited source note and `linkedin-post.md`. Open it in desktop Studio to edit either deck. The rendered MP4 is silent. PNG and video rendering require a supported browser; video also requires FFmpeg.
+The workspace contains four editable decks, a cited source note and `linkedin-post.md`. Open it in desktop Studio to edit either deck. The rendered MP4 is silent. PNG and video rendering require a supported browser; video also requires FFmpeg.
 
 ## Try a correction
 

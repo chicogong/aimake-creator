@@ -25,6 +25,9 @@ const draftFiles = [
   ['linkedin.deck.in', 'decks/linkedin.deck.md'],
   ['shorts.deck.in', 'decks/shorts.deck.md'],
   ['linkedin-post.in', 'linkedin-post.md'],
+  ['xiaohongshu.deck.in', 'decks/xiaohongshu.deck.md'],
+  ['vertical.zh-CN.deck.in', 'decks/vertical.zh-CN.deck.md'],
+  ['chinese-post.in', 'chinese-post.md'],
   ['file-size.in', 'sources/file-size.md'],
 ];
 const drafts = await Promise.all(
