@@ -2054,12 +2054,15 @@ export async function startStudioServer(
           fps,
           secondsPerSlide,
         });
+        const firstArtifact = artifacts[0];
         sendJson(res, 200, {
           ok: true,
           artifacts,
           exportBaseDir: exportBase,
           target,
-          publishedUrl: `/api/media/file?rel=${encodeURIComponent(toRelPosix(exportBase, target))}`,
+          publishedUrl: firstArtifact
+            ? `/api/media/file?rel=${encodeURIComponent(toRelPosix(exportBase, firstArtifact))}`
+            : undefined,
         });
         return;
       }

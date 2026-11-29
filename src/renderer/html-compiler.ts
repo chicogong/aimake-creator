@@ -270,7 +270,17 @@ export async function compileDeckToHtml(
     ? `\n  .aimake-slide { width: ${effectiveW}px !important; height: ${effectiveH}px !important; }`
     : '';
   const portraitOverrideCss = isPortrait
-    ? `\n  .compare-grid { grid-template-columns: 1fr !important; }`
+    ? `
+  .compare-grid { grid-template-columns: 1fr !important; }
+  .aimake-slide.cover-with-photo .content-zone {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
+    gap: 36px;
+  }
+  .aimake-slide.cover-with-photo .cover-photo {
+    object-fit: contain;
+  }`
     : '';
   const contentAlignmentCss = doc.frontmatter.contentAlign === 'top'
     ? `

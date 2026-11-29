@@ -107,7 +107,15 @@ test('imports a local cover photo into an editable portrait deck', async ({ page
     await page.locator('#cover-image-file').setInputFiles(photo);
     await expect(editor).toHaveValue(/!\[lit-page\]\(\.\/assets\/cover-[\da-f]+\.jpg\)/);
     await page.locator('#btn-save-source').click();
-    await expect(frame.locator('img.cover-photo')).toBeVisible();
+    const cover = frame.locator('img.cover-photo');
+    await expect(cover).toBeVisible();
+    await expect(cover).toHaveCSS('object-fit', 'contain');
+    const titleBounds = await frame.locator('h1').boundingBox();
+    const photoBounds = await cover.boundingBox();
+    expect(
+      photoBounds!.y >= titleBounds!.y + titleBounds!.height ||
+      titleBounds!.y >= photoBounds!.y + photoBounds!.height
+    ).toBeTruthy();
     const savedAssets = await fs.readdir(path.join(workspaceDir, 'assets'));
     expect(savedAssets).toHaveLength(1);
     expect(await fs.readFile(path.join(workspaceDir, 'assets', savedAssets[0]!))).toEqual(await fs.readFile(photo));

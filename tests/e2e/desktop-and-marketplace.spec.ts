@@ -83,6 +83,13 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
     expect(remixedRaw).toContain('template: xhs-warm-magazine');
     expect(remixedRaw).toContain('为什么纯本地 LLM Wiki'); // User content preserved!
 
+    const pngRes = await page.request.post(`${studio.url}/api/export`, { data: { format: 'png' } });
+    expect(pngRes.ok()).toBeTruthy();
+    const pngExport = await pngRes.json();
+    const pngDownload = await page.request.head(`${studio.url}${pngExport.publishedUrl}`);
+    expect(pngDownload.ok()).toBeTruthy();
+    expect(pngDownload.headers()['content-type']).toContain('image/png');
+
     // 4. Export Narrated MP4 (offline-fixture) and verify HTTP 206 Range streaming!
     const mp4Res = await page.request.post(`${studio.url}/api/export`, {
       data: { format: 'mp4', narrate: 'offline-fixture' },
