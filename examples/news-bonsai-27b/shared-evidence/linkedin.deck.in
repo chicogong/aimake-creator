@@ -1,28 +1,41 @@
 ---
-title: "Before you download a 27B model"
+title: "Can your laptop run a 27B model?"
 locale: en
-template: xhs-swiss-grid
+template: linkedin-exec-carousel
 aspect: "4:5"
+accentColor: "#68DABD"
 watermark: false
 ---
 
-<!-- scene: comparison | layout: bullets | eyebrow: LOCAL AI / MODEL FILES | cite: sources/file-size.md#L3-L7 -->
+<!-- scene: cover | layout: cover | eyebrow: LOCAL AI / FIELD NOTES -->
 
-# How much space do the weights take?
+# Will it run on your laptop?
 
-```chart {type: bar, title: "Published weight sizes (GB)"}
-- PTQ1_0: {{compressedWeightGb}}
-- FP16: {{fp16WeightGb}}
-```
+## A 27B model, two file sizes, and one test to run before you commit.
 
-- Bonsai 2.5 PTQ1_0 vs. Qwen3.8 FP16. Source: model card.
+![Concept illustration of layered glass representing compressed weights](./assets/compression.jpg)
 
 ---
 
-<!-- scene: next-step | layout: bullets | eyebrow: BEFORE YOU DOWNLOAD -->
+<!-- scene: comparison | layout: metrics | eyebrow: 01 / DOWNLOAD | cite: sources/file-size.md#L3-L7 -->
 
-# Measure memory on your machine
+# What takes up disk space?
 
-- Check the weight format and inference engine.
-- Run one representative request with your intended context length.
-- Record peak memory separately from download size.
+## Published download sizes for two 27B weight files
+
+```metric
+- Bonsai 2.5 · PTQ1_0: {{compressedWeightGb}} GB
+- Qwen3.8 · FP16: {{fp16WeightGb}} GB
+```
+
+A smaller file saves download space. Budget runtime memory separately.
+
+---
+
+<!-- scene: next-step | layout: bullets | eyebrow: 02 / RUNTIME -->
+
+# Measure the workload you’ll actually run
+
+- **Set up.** Note your machine, engine version and weight format.
+- **Run.** Keep your planned context length and send one representative request.
+- **Record.** Write down peak memory next to download size.

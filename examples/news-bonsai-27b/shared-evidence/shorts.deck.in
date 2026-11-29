@@ -3,6 +3,7 @@ title: "Will it fit in memory?"
 locale: en
 template: video-kinetic-reel
 aspect: "9:16"
+accentColor: "#68DABD"
 watermark: false
 fps: 24
 secondsPerSlide: 3
@@ -10,15 +11,15 @@ secondsPerSlide: 3
 
 <!-- scene: hook | layout: cover | eyebrow: LOCAL AI -->
 
-# Small download. How much memory?
+# Small file. Will it run?
 
-## Check two numbers before you choose a model.
+## A 27B model can be small on disk. Measure what happens when it runs.
 
 ---
 
 <!-- scene: evidence | layout: metrics | eyebrow: PUBLISHED WEIGHT SIZES | cite: sources/file-size.md#L3-L7 -->
 
-# First, compare the files
+# Compare the downloads
 
 ```metric
 - Bonsai 2.5 PTQ1_0: {{compressedWeightGb}} GB
@@ -29,7 +30,7 @@ secondsPerSlide: 3
 
 <!-- scene: measurement | layout: bullets | eyebrow: YOUR MACHINE -->
 
-# Then measure peak memory
+# Run one real request
 
-- Use your engine and context length.
-- Run one representative request.
+- Keep your intended context length.
+- Note your engine version and peak memory.
