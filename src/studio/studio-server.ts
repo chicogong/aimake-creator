@@ -20,7 +20,7 @@ import {
 } from '../renderer/deck-parser.js';
 import { compileDeckToHtml, listTemplates } from '../renderer/html-compiler.js';
 import { renderWeChatInlineHtml } from '../renderer/wechat-inliner.js';
-import { exportDeckBundle, exportDeckToPngs } from '../renderer/exporter-media.js';
+import { checkExportBrowser, exportDeckBundle, exportDeckToPngs } from '../renderer/exporter-media.js';
 import {
   compoundOutputToWiki,
   ingestSource,
@@ -858,6 +858,8 @@ export async function startStudioServer(
       ts: Date.now(),
     });
   }
+
+  let exportBrowserProbe: ReturnType<typeof checkExportBrowser> | undefined;
 
   const server = http.createServer(async (req, res) => {
     applySecurityHeaders(res);
@@ -1915,18 +1917,9 @@ export async function startStudioServer(
         const hasJianying = Boolean(localPaths.jianying && fsSync.existsSync(localPaths.jianying));
         const hasCapcut = Boolean(localPaths.capcut && fsSync.existsSync(localPaths.capcut));
 
-        // Check browser availability
-        const chromeApp = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-        const edgeApp = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge';
-        const hasSystemBrowser = fsSync.existsSync(chromeApp) || fsSync.existsSync(edgeApp);
-
-        let hasPlaywright = false;
-        try {
-          require.resolve('playwright');
-          hasPlaywright = true;
-        } catch {
-          hasPlaywright = false;
-        }
+        const browser = await (exportBrowserProbe ??= checkExportBrowser().finally(() => {
+          exportBrowserProbe = undefined;
+        }));
 
         // Check ffmpeg availability
         let hasFfmpeg = false;
@@ -1942,9 +1935,7 @@ export async function startStudioServer(
           wechat: { ready: true, zeroDependency: true },
           pptx: { ready: true, zeroDependency: true },
           browser: {
-            ready: hasPlaywright || hasSystemBrowser,
-            hasPlaywright,
-            hasSystemBrowser,
+            ...browser,
             installHint: 'npm i -g playwright && npx playwright install chromium',
           },
           ffmpeg: {

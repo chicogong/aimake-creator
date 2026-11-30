@@ -249,38 +249,62 @@ export async function waitForAssetsAndFonts(
   );
 }
 
+type Chromium = typeof import('playwright')['chromium'];
+
+async function launchAvailableBrowser(
+  chromium: Chromium,
+  timeout?: number
+): Promise<{ browser: Browser; usesSystemBrowser: boolean }> {
+  const options = { headless: true, timeout };
+  try {
+    const defaultExec = chromium.executablePath();
+    if (defaultExec && fsSync.existsSync(defaultExec)) {
+      return { browser: await chromium.launch(options), usesSystemBrowser: false };
+    }
+  } catch {
+    // Fall through to system browser channels.
+  }
+
+  for (const channel of ['chrome', 'msedge'] as const) {
+    try {
+      return { browser: await chromium.launch({ ...options, channel }), usesSystemBrowser: true };
+    } catch {
+      // Try the next channel.
+    }
+  }
+
+  return { browser: await chromium.launch(options), usesSystemBrowser: false };
+}
+
 /**
  * Zero-download browser resolver: dynamically loads optional Playwright so slim npm
  * installs stay fast, reusing Chrome/Edge or Playwright Chromium when exporting PNG/PDF/MP4.
  */
 export async function launchSmartBrowser(): Promise<Browser> {
-  let chromium: typeof import('playwright')['chromium'];
-  try {
-    ({ chromium } = await import('playwright'));
-  } catch {
+  const playwright = await import('playwright').catch(() => null);
+  if (!playwright) {
     throw new Error(
       'PNG/PDF/MP4 export requires Playwright. Install it with: npm i -g playwright (or pnpm add -D playwright)'
     );
   }
 
-  try {
-    const defaultExec = chromium.executablePath();
-    if (defaultExec && fsSync.existsSync(defaultExec)) {
-      return await chromium.launch({ headless: true });
-    }
-  } catch {
-    // fall through to system browser channels
-  }
+  const { browser } = await launchAvailableBrowser(playwright.chromium);
+  return browser;
+}
 
-  for (const channel of ['chrome', 'msedge'] as const) {
-    try {
-      return await chromium.launch({ channel, headless: true });
-    } catch {
-      // try next channel
-    }
-  }
+export async function checkExportBrowser(): Promise<{
+  ready: boolean;
+  hasPlaywright: boolean;
+  hasSystemBrowser: boolean;
+}> {
+  const playwright = await import('playwright').catch(() => null);
+  if (!playwright) return { ready: false, hasPlaywright: false, hasSystemBrowser: false };
 
-  return chromium.launch({ headless: true });
+  const launched = await launchAvailableBrowser(playwright.chromium, 3000).catch(() => null);
+  if (!launched) return { ready: false, hasPlaywright: true, hasSystemBrowser: false };
+
+  await launched.browser.close();
+  return { ready: true, hasPlaywright: true, hasSystemBrowser: launched.usesSystemBrowser };
 }
 
 export async function resolveWorkingFfmpegBinary(): Promise<string> {

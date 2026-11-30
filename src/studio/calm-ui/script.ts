@@ -3122,7 +3122,6 @@ export const CALM_STUDIO_SCRIPT = `
     ) {
       openDrawer('drawer-export', 'deliver');
       if (rawUrl.indexOf('capcut') >= 0) {
-        checkCapCutStatus();
         const btn = $('btn-export-capcut-inject') || $('btn-export-capcut-folder');
         if (btn) btn.click();
       } else if (rawUrl.indexOf('png') >= 0) {
@@ -3153,7 +3152,6 @@ export const CALM_STUDIO_SCRIPT = `
   Promise.all([
     refreshState(true),
     refreshWorkspaceAndEcosystem(),
-    checkCapCutStatus(),
   ])
     .then(() => connectLiveEvents())
     .catch((err) => showToast('初始化失败：' + err.message));

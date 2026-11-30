@@ -24,6 +24,10 @@ test('Aimake 2.0 Calm Studio E2E: renders calm stage, switches template via Visu
     registryPath: path.join(tmpDir, 'recent-workspaces.json'),
   });
   try {
+    let doctorRequests = 0;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/api/export/doctor')) doctorRequests++;
+    });
     await page.goto(studio.url);
     await expect(page.locator('#workspace-name-label')).toBeVisible();
     await expect(page.locator('.loop-stepper .loop-step')).toHaveCount(4);
@@ -42,6 +46,20 @@ test('Aimake 2.0 Calm Studio E2E: renders calm stage, switches template via Visu
 
     const savedMd = await fs.readFile(deckPath, 'utf8');
     expect(savedMd).toContain('本地优先架构：真机 E2E 内联编辑验证通过');
+
+    const pngRes = await page.request.post(`${studio.url}/api/export`, { data: { format: 'png' } });
+    expect(pngRes.ok()).toBe(true);
+
+    // Check export readiness only when opening the export drawer.
+    expect(doctorRequests).toBe(0);
+    const [doctorRes] = await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/api/export/doctor')),
+      page.locator('[data-loop-step="deliver"]').click(),
+    ]);
+    expect(doctorRes.ok()).toBe(true);
+    expect((await doctorRes.json()).browser).toMatchObject({ ready: true, hasPlaywright: true });
+    await expect(page.locator('#export-doctor-badge')).toHaveText(/环境就绪|图文\/PPT就绪/);
+    await page.keyboard.press('Escape');
 
     // Open Visual Template Gallery Drawer -> verify 36 real visual template cards + switch template
     await page.locator('#btn-open-gallery').click();
