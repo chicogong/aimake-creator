@@ -100,7 +100,7 @@ test('reads real Markdown and opens delivery in the workspace instead of overlay
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto(studio.url);
     const root = page.locator('html');
-    const appearance = page.getByRole('button', { name: '外观设置' });
+    const appearance = page.getByRole('button', { name: '设置', exact: true });
     await expect(root).toHaveCSS('color-scheme', 'light');
     await appearance.click();
     await page.getByRole('radio', { name: '深色', exact: true }).check();
@@ -116,7 +116,21 @@ test('reads real Markdown and opens delivery in the workspace instead of overlay
     await expect(root).toHaveCSS('color-scheme', 'dark');
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(root).toHaveCSS('color-scheme', 'light');
+    const settings = page.locator('#studio-settings');
+    await settings.getByRole('button', { name: '创作工具', exact: true }).click();
+    await expect(settings.getByRole('heading', { name: '默认终端' })).toBeVisible();
+    await settings.getByRole('button', { name: '交付偏好', exact: true }).click();
+    await settings.getByLabel('帧率').selectOption('30');
+    await settings.getByLabel('每页时长（秒）').fill('5');
+    await settings.getByLabel('每页时长（秒）').blur();
+    await settings.getByRole('button', { name: '工作区', exact: true }).click();
+    await expect(settings.locator('#settings-workspace-path')).toHaveText(workspaceDir);
+    await settings.getByRole('button', { name: '模型', exact: true }).click();
+    await expect(settings.getByLabel('API 地址')).toBeVisible();
+    await settings.getByRole('button', { name: '素材与订阅', exact: true }).click();
+    await expect(settings.getByLabel('RSS 或 Atom 地址')).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(settings).toBeHidden();
     await expect(page.locator('#export-list')).toContainText('导出后的文件会出现在这里。');
     await expect(page.locator('[data-preview-media]')).toHaveCount(0);
     await page.locator('[data-source-rel="sources/test.md"]').click();
@@ -133,18 +147,38 @@ test('reads real Markdown and opens delivery in the workspace instead of overlay
     await expect(reader.getByRole('heading', { name: 'Knowledge note' })).toBeVisible();
     await page.locator('#wiki-inspection summary').click();
     await expect(page.locator('#wiki-summary-box')).toContainText(/\d+ \/ \d+ .*已核验/);
+    await appearance.click();
+    await expect(settings.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
     await page.locator('[data-loop-step="deliver"]').click();
+    await expect(settings).toBeHidden();
     await expect(page.locator('.stage-wrap > #drawer-export')).toBeVisible();
     await expect(page.getByRole('heading', { name: '成品预览' })).toBeVisible();
     await expect(page.getByRole('link', { name: '在 X 撰写' })).toHaveAttribute('href', /^https:\/\/x\.com\/intent\/tweet\?text=/);
     await expect(page.locator('#export-fps')).toBeHidden();
     await page.getByText('视频参数', { exact: true }).click();
-    await expect(page.locator('#export-fps')).toBeVisible();
+    await expect(page.locator('#export-fps')).toHaveValue('30');
+    await expect(page.locator('#export-sps')).toHaveValue('5');
     await expect(page.locator('#drawer-backdrop')).not.toHaveClass(/open/);
     await page.locator('[data-loop-step="stage"]').click();
     await expect(page.locator('#preview-frame')).toBeVisible();
 
-    await page.locator('#btn-workspace-switcher').click();
+    await page.route('**/api/radar?*', (route) => route.fulfill({
+      json: { items: [], checkedAt: new Date().toISOString() },
+    }));
+    await page.locator('#btn-sidebar-radar').click();
+    await expect(page.getByRole('heading', { name: '灵感雷达', exact: true })).toBeVisible();
+    await expect(page.locator('#gallery-radar-grid')).toHaveText('暂未获取到近 3 天有发布日期的新闻。');
+    await page.keyboard.press('Escape');
+
+    const tabs = page.getByRole('tablist', { name: '已打开的工作区' });
+    const firstTab = tabs.getByRole('tab');
+    const firstName = await firstTab.innerText();
+    await page.locator('#btn-next-slide').click();
+    await expect(page.locator('#status-slide-text')).toContainText('2');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+e' : 'Control+e');
+    const source = page.getByRole('textbox', { name: 'Markdown 源码' });
+    await source.fill((await fs.readFile(deckPath, 'utf8')) + '\n未保存的标签切换测试\n');
+    await page.getByRole('button', { name: '打开更多工作区' }).click();
     const switchResponse = page.waitForResponse((response) =>
       new URL(response.url()).pathname === '/api/workspace/switch' && response.request().method() === 'POST'
     );
@@ -153,6 +187,18 @@ test('reads real Markdown and opens delivery in the workspace instead of overlay
     expect(switched.ok(), await switched.text()).toBe(true);
     await expect(page.frameLocator('#preview-frame').getByRole('heading', { name: 'Second workspace' })).toBeVisible();
     await expect(page.locator('[data-source-rel="wiki/note.md"]')).toHaveCount(0);
+    const nextTab = tabs.getByRole('tab', { name: 'Another workspace' });
+    await expect(nextTab).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.getByRole('tab')).toHaveCount(2);
+    await tabs.getByRole('tab', { name: firstName, exact: true }).click();
+    await expect(source).toBeVisible();
+    await expect(source).toHaveValue(/未保存的标签切换测试/);
+    expect(await fs.readFile(deckPath, 'utf8')).not.toMatch(/未保存的标签切换测试/);
+    await expect(page.locator('[data-source-rel="wiki/note.md"]')).toHaveCount(1);
+    await page.locator('[data-loop-step="stage"]').click();
+    await expect(page.locator('#status-slide-text')).toContainText('2');
+    await tabs.getByRole('button', { name: '关闭 Another workspace' }).click();
+    await expect(tabs.getByRole('tab')).toHaveCount(1);
     expect(page.context().pages()).toHaveLength(1);
   } finally {
     await studio.close();

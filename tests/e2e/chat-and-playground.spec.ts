@@ -74,7 +74,8 @@ test('Aimake Studio: Real AI API Chat Config, Live Diff/Rollback, Non-Overlappin
     await expect(page.locator('#chat-active-slide-badge')).toContainText('当前页 01');
 
     await page.locator('#btn-chat-settings').click();
-    await expect(page.locator('#chat-settings-box')).toHaveClass(/open/);
+    await expect(page.locator('#chat-settings-box')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
     await page.locator('#cfg-ai-baseurl').fill(mockBaseUrl);
     await page.locator('#cfg-ai-model').fill('deepseek-chat');
     await page.locator('#cfg-ai-apikey').fill('mock-e2e-token-123');

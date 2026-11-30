@@ -107,13 +107,15 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
     await page.locator('#btn-open-ai').click();
     await expect(page.locator('#popover-ai')).toHaveClass(/open/);
     await expect(page.locator('#ai-recipe-grid .recipe-chip')).toHaveCount(5);
-    await expect(page.locator('#terminal-picker-strip .term-pill')).toHaveCount(7);
     await expect(page.locator('#agent-gui-list .agent-row')).toHaveCount(4);
     await expect(page.locator('#agent-cli-list .agent-row')).toHaveCount(3);
 
-    // Click a beginner recipe & pick Terminal
+    // Choose a recipe from the launcher and set the terminal in app settings.
     await page.locator('#ai-recipe-grid .recipe-chip').first().click();
     await expect(page.locator('#ai-recipe-grid .recipe-chip').first()).toHaveClass(/active/);
+    await page.locator('#btn-launcher-settings').click();
+    await page.locator('#studio-settings').getByRole('button', { name: '创作工具', exact: true }).click();
+    await expect(page.locator('#terminal-picker-strip .term-pill')).toHaveCount(7);
     await page.locator('[data-pick-terminal="ghostty"]').click();
     await expect(page.locator('[data-pick-terminal="ghostty"]')).toHaveClass(/active/);
 
@@ -204,6 +206,7 @@ test('Native macOS Aimake.app binary E2E: codesign verification, system-synced a
     expect(report.menuCount).toBeGreaterThanOrEqual(4);
     expect(report.nativeBridgeVerified).toBe(true);
     expect(report.deepLinkTested).toBe(true);
+    expect(report.settingsVisible).toBe(true);
     expect(report.snapshotBytes).toBeGreaterThan(10_000);
 
     const exportDir = path.join(tmpDir, 'exports');

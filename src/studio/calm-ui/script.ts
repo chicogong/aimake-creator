@@ -17,6 +17,19 @@ export const CALM_STUDIO_SCRIPT = `
   const markdownEditor = $('markdown-editor');
   const devSession = new URLSearchParams(location.search).get('dev') === '1';
   let devServerInstance;
+  const defaultChatMessages = $('chat-messages-list').innerHTML;
+  const tabs = new Map();
+  let workspaceEpoch = 0;
+  let workspaceTransition = false;
+  let pendingWrites = 0;
+  let settingsTab = 'general';
+  let settingsReturnFocus;
+  let modelFormDirty = false;
+  let preferencesChanged = false;
+  let studioPreferences = {};
+  try {
+    studioPreferences = JSON.parse(localStorage.getItem('aimake-preferences') || '{}') || {};
+  } catch (_) {}
   const emptyExportPreview = $('export-preview-stage').innerHTML;
   const LOCALE_LABELS = { 'zh-CN': '中文', en: 'EN', ja: '日本語', ko: '한국어' };
 
@@ -45,7 +58,7 @@ export const CALM_STUDIO_SCRIPT = `
     selectedScenario: 'creator-growth',
     selectedNewDeckTpl: 'xhs-bold-headline',
     selectedRecipeId: '',
-    selectedTerminal: localStorage.getItem('aimake-terminal') || '',
+    selectedTerminal: studioPreferences.terminal || localStorage.getItem('aimake-terminal') || '',
     appearance: localStorage.getItem('aimake-theme') || window.__AIMAKE_DESKTOP__?.appearance || 'light',
     activeSlideIndex: 0,
     zoomMode: 'fit',
@@ -84,16 +97,174 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   async function apiJson(url, opts) {
-    const res = await fetch(url, {
-      headers: { 'Content-Type': 'application/json' },
-      ...opts,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.error || data.message || '请求失败 (' + res.status + ')');
+    const writesWorkspace = Boolean(opts?.method && opts.method !== 'GET');
+    if (writesWorkspace) {
+      if (workspaceTransition && url !== '/api/workspace/switch' && url !== '/api/workspace/create') {
+        throw new Error('正在切换工作区，请稍后重试');
+      }
+      pendingWrites++;
     }
-    return data;
+    try {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || '请求失败 (' + res.status + ')');
+      return data;
+    } finally {
+      if (writesWorkspace) pendingWrites--;
+    }
   }
+
+  function renderWorkspaceTabs() {
+    const list = $('workspace-tabs-list');
+    const focused = document.activeElement?.getAttribute('data-workspace-tab') || '';
+    list.innerHTML = [...tabs.values()].map((tab) => {
+      const active = tab.dir === state.workspaceDir;
+      const label = esc(tab.name);
+      const path = esc(tab.dir);
+      return '<div class="workspace-tab-item" role="presentation">' +
+        '<button class="workspace-tab-button" role="tab" aria-selected="' + active + '" tabindex="' + (active ? 0 : -1) +
+        '" data-workspace-tab="' + path + '" title="' + path + '">' + label + '</button>' +
+        (tabs.size > 1 ? '<button class="workspace-tab-close" aria-label="关闭 ' + label + '" data-close-workspace-tab="' + path + '">×</button>' : '') +
+        '</div>';
+    }).join('');
+    if (focused) [...list.querySelectorAll('[role="tab"]')].find((tab) => tab.dataset.workspaceTab === focused)?.focus();
+  }
+
+  function registerWorkspaceTab() {
+    if (!state.workspaceDir) return;
+    const name = state.workspace?.config?.name || state.workspaceDir.split('/').pop();
+    const tab = tabs.get(state.workspaceDir) || { dir: state.workspaceDir, slide: 0 };
+    tab.name = name;
+    tabs.set(tab.dir, tab);
+    renderWorkspaceTabs();
+    $('settings-workspace-name').textContent = name;
+    $('settings-workspace-path').textContent = state.workspaceDir;
+    $('settings-export-path').textContent = state.exportBaseDir || '正在读取输出目录…';
+  }
+
+  function rememberWorkspaceTab() {
+    const tab = tabs.get(state.workspaceDir);
+    if (!tab) return;
+    tab.deck = state.activeDeckRel;
+    tab.slide = state.activeSlideIndex;
+    tab.zoom = state.zoomMode;
+    tab.source = state.previewSourceRel;
+    tab.step = document.querySelector('.loop-step.active')?.dataset.loopStep || 'stage';
+    tab.view = document.querySelector('.stage-wrap > .workspace-view.open')?.id;
+    tab.polish = document.querySelector('[data-polish-tab].active')?.dataset.polishTab;
+    tab.chat = !$('chat-panel').classList.contains('collapsed');
+    tab.messages = $('chat-messages-list').innerHTML;
+    tab.history = state.chatHistory;
+    tab.chatDraft = $('chat-input').value;
+    tab.draft = markdownEditor.value !== state.editorInitialContent ?
+      { value: markdownEditor.value, baseline: state.editorInitialContent, hash: state.editorBaseHash } : null;
+  }
+
+  async function changeWorkspace(endpoint, payload, resume, closingDir) {
+    if (workspaceTransition || pendingWrites || $('btn-save-source').disabled) {
+      showToast('操作仍在进行，完成后再切换工作区');
+      return false;
+    }
+    if (endpoint === '/api/workspace/switch' && payload.workspaceDir === state.workspaceDir) {
+      closeAllPopovers();
+      closeAllModals();
+      return true;
+    }
+    if (modelFormDirty && !confirm('模型设置尚未保存。继续切换并放弃这次修改？')) return false;
+    rememberWorkspaceTab();
+    const previousDir = state.workspaceDir;
+    workspaceTransition = true;
+    workspaceEpoch++;
+    try {
+      await apiJson(endpoint, { method: 'POST', body: JSON.stringify(payload) });
+      closeAllPopovers();
+      closeAllModals();
+      closeAllDrawers();
+      setActiveLoopStep('stage');
+      toggleChatPanel(false);
+      if (closingDir) tabs.delete(closingDir);
+      state.activeSlideIndex = resume?.slide || 0;
+      state.zoomMode = resume?.zoom || 'fit';
+      syncPreferences(true);
+      $('btn-dock-zoom').textContent = state.zoomMode === 'fit' ? '自适应' : '100%';
+      await refreshState(true);
+      if (previousDir !== state.workspaceDir) {
+        state.chatHistory = resume?.history || [];
+        $('chat-messages-list').innerHTML = resume?.messages || defaultChatMessages;
+        $('chat-input').value = resume?.chatDraft || '';
+        $('ai-custom-goal').value = '';
+        $('intake-title').value = '';
+        $('intake-source-url').value = '';
+        $('intake-content').value = '';
+        $('settings-feed-form').reset();
+        if (resume?.draft && resume.deck === state.activeDeckRel) {
+          markdownEditor.value = resume.draft.value;
+          state.editorInitialContent = resume.draft.baseline;
+          state.editorBaseHash = resume.draft.hash;
+        }
+      }
+      await refreshWorkspaceAndEcosystem();
+      if (resume?.view === 'drawer-export') openDrawer('drawer-export', 'deliver');
+      else if (resume?.view === 'drawer-polish') {
+        openPolishTab(resume.polish || 'wiki');
+        openDrawer('drawer-polish', resume.step || 'intake');
+        if (resume.source && resume.polish === 'wiki') showSourcePreview(resume.source);
+      } else if (resume?.chat) {
+        setActiveLoopStep(resume.step || 'author');
+        toggleChatPanel(true);
+      }
+      if (!$('studio-settings').hidden && settingsTab === 'sources') refreshFeedSettings();
+      return true;
+    } catch (err) {
+      showToast('打开工作区失败：' + err.message);
+      return false;
+    } finally {
+      workspaceTransition = false;
+    }
+  }
+
+  function selectWorkspaceTab(dir, closingDir) {
+    const tab = tabs.get(dir);
+    return changeWorkspace('/api/workspace/switch', { workspaceDir: dir, activeDeckRel: tab?.deck }, tab, closingDir);
+  }
+
+  $('workspace-tabs-list').addEventListener('click', async (event) => {
+    const close = event.target.closest('[data-close-workspace-tab]');
+    if (close) {
+      const dir = close.dataset.closeWorkspaceTab;
+      if (tabs.size <= 1) return;
+      const tab = tabs.get(dir);
+      const dirty = dir === state.workspaceDir ? markdownEditor.value !== state.editorInitialContent : Boolean(tab?.draft);
+      if (dirty && !confirm('这个工作区有未保存的 Markdown。关闭标签并丢弃这次编辑？')) return;
+      if (dir === state.workspaceDir) {
+        const dirs = [...tabs.keys()];
+        const index = dirs.indexOf(dir);
+        await selectWorkspaceTab(dirs[index + 1] || dirs[index - 1], dir);
+      } else {
+        tabs.delete(dir);
+        renderWorkspaceTabs();
+      }
+      $('workspace-tabs-list').querySelector('[aria-selected="true"]')?.focus();
+      return;
+    }
+    const tab = event.target.closest('[data-workspace-tab]');
+    if (tab && await selectWorkspaceTab(tab.dataset.workspaceTab)) {
+      $('workspace-tabs-list').querySelector('[aria-selected="true"]')?.focus();
+    }
+  });
+  $('workspace-tabs-list').addEventListener('keydown', async (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || !event.target.closest('[role="tab"]')) return;
+    const dirs = [...tabs.keys()];
+    const index = dirs.indexOf(state.workspaceDir);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? dirs.length - 1 :
+      (index + (event.key === 'ArrowLeft' ? -1 : 1) + dirs.length) % dirs.length;
+    event.preventDefault();
+    await selectWorkspaceTab(dirs[next]);
+    $('workspace-tabs-list').querySelector('[aria-selected="true"]')?.focus();
+  });
 
   let appearanceChanged = false;
 
@@ -117,12 +288,17 @@ export const CALM_STUDIO_SCRIPT = `
     if (typeof window.__aimakeInvokeNative !== 'function') return;
     window.__aimakeInvokeNative('getNativeState').then((native) => {
       if (native?.ok && !appearanceChanged) applyAppearance(native.appearance, false);
+      if (native?.studioPreferences && !preferencesChanged) {
+        studioPreferences = { ...studioPreferences, ...native.studioPreferences };
+        state.selectedTerminal = studioPreferences.terminal || state.selectedTerminal;
+        syncPreferences(true);
+        renderAgentsPopover();
+      }
     }).catch(() => {});
   }
 
   function closeAllPopovers() {
     document.querySelectorAll('.popover.open').forEach((el) => el.classList.remove('open'));
-    $('btn-open-appearance').setAttribute('aria-expanded', 'false');
   }
 
   function closeAllDrawers() {
@@ -169,10 +345,7 @@ export const CALM_STUDIO_SCRIPT = `
     const wasOpen = target.classList.contains('open');
     closeAllPopovers();
     if (!wasOpen) target.classList.add('open');
-    if (popId === 'popover-appearance') {
-      $('btn-open-appearance').setAttribute('aria-expanded', String(!wasOpen));
-      if (!wasOpen) target.querySelector('input:checked')?.focus();
-    }
+
   }
 
   function setActiveLoopStep(step) {
@@ -557,7 +730,9 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   function switchGalleryTab(tabName) {
+    const galleryTitles = { templates: '风格与模板', trending: '示例作品', packs: '行业套件', radar: '灵感雷达' };
     state.galleryTab = tabName;
+    $('gallery-title').textContent = galleryTitles[tabName];
     document.querySelectorAll('#gallery-mode-tabs .seg-tab').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-gallery-tab') === tabName);
     });
@@ -612,7 +787,11 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   $('btn-refresh-radar').addEventListener('click', () => fetchAndRenderRadar(state.radarCategory));
-  $('radar-language').addEventListener('change', () => fetchAndRenderRadar(state.radarCategory));
+  $('radar-language').addEventListener('change', (event) => {
+    setStudioPreference('radarLanguage', event.target.value);
+    syncPreferences();
+    fetchAndRenderRadar(state.radarCategory);
+  });
   setInterval(() => {
     if (!document.hidden && state.galleryTab === 'radar' && $('drawer-gallery').classList.contains('open')) {
       fetchAndRenderRadar(state.radarCategory);
@@ -754,7 +933,9 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   async function refreshState(reloadFrame) {
+    const epoch = workspaceEpoch;
     const data = await apiJson('/api/state');
+    if (epoch !== workspaceEpoch) return;
     state.deck = data.deck;
     state.rawMarkdown = data.rawMarkdown;
     state.rawMarkdownHash = data.rawMarkdownHash;
@@ -763,6 +944,18 @@ export const CALM_STUDIO_SCRIPT = `
     if (state.workspaceDir !== (data.workspaceDir || '')) {
       resetSourcePreview();
       $('export-preview-stage').innerHTML = emptyExportPreview;
+      state.workspace = undefined;
+      state.skills = null;
+      state.media = [];
+      state.exportBaseDir = '';
+      state.radar = [];
+      radarRequest++;
+      modelFormDirty = false;
+      state.chatConfig = null;
+      ['cfg-ai-baseurl', 'cfg-ai-model', 'cfg-ai-apikey'].forEach((id) => { $(id).value = ''; });
+      $('cfg-ai-apikey').placeholder = 'API Key';
+      $('cfg-ai-status').textContent = '正在读取当前工作区的模型…';
+      document.querySelectorAll('.chat-preset-pill.active').forEach((pill) => pill.classList.remove('active'));
     }
     state.workspaceDir = data.workspaceDir || '';
     state.activeDeckRel = data.activeDeckRel || '';
@@ -775,18 +968,21 @@ export const CALM_STUDIO_SCRIPT = `
       if (markdownEditor.value !== state.editorInitialContent) markdownEditor.value = state.editorInitialContent;
     }
     if (data.workspace) state.workspace = data.workspace;
+    registerWorkspaceTab();
     renderDockMeta();
     renderSidebar();
     if (reloadFrame !== false) reloadPreviewFrame();
   }
 
   async function refreshWorkspaceAndEcosystem() {
+    const epoch = workspaceEpoch;
     const [wsRes, marketRes, mediaRes, trendingRes] = await Promise.all([
       apiJson('/api/workspace').catch(() => null),
       apiJson('/api/market').catch(() => null),
       apiJson('/api/media').catch(() => null),
       apiJson('/api/trending').catch(() => null),
     ]);
+    if (epoch !== workspaceEpoch) return;
     if (wsRes) {
       state.workspace = wsRes.workspace || state.workspace;
       state.recentWorkspaces = wsRes.recentWorkspaces || [];
@@ -804,10 +1000,12 @@ export const CALM_STUDIO_SCRIPT = `
     }
     if (mediaRes) {
       state.media = mediaRes.items || [];
+      state.exportBaseDir = mediaRes.exportBaseDir || '';
     }
     if (trendingRes) {
       state.trending = trendingRes.items || [];
     }
+    registerWorkspaceTab();
     renderSidebar();
     renderAgentsPopover();
     renderGallery();
@@ -876,14 +1074,16 @@ export const CALM_STUDIO_SCRIPT = `
           const serverChanged = devServerInstance && devServerInstance !== msg.instance;
           devServerInstance = msg.instance;
           if (devSession && serverChanged) {
-            if (markdownEditor.value === state.editorInitialContent) {
-              location.reload();
+            const otherDraft = [...tabs.values()].some((tab) => tab.dir !== state.workspaceDir && tab.draft);
+            if (markdownEditor.value !== state.editorInitialContent || otherDraft) {
+              showToast('界面代码已更新。保存各标签的源码后刷新窗口。');
             } else {
-              showToast('界面代码已更新。保存当前源码后刷新窗口。');
+              location.reload();
             }
           }
           return;
         }
+        if (workspaceTransition) return;
         if (msg.type === 'deck-changed' || msg.type === 'stage-focus') {
           await refreshState(true);
           await refreshWorkspaceAndEcosystem();
@@ -1204,12 +1404,15 @@ export const CALM_STUDIO_SCRIPT = `
   $('btn-toggle-sidebar').addEventListener('click', () => {
     $('shell-body').classList.toggle('sidebar-collapsed');
   });
-  $('btn-workspace-switcher').addEventListener('click', (e) => {
-    e.stopPropagation();
-    togglePopover('popover-workspace');
+  ['btn-workspace-switcher', 'btn-add-workspace-tab'].forEach((id) => {
+    $(id).addEventListener('click', (event) => {
+      event.stopPropagation();
+      togglePopover('popover-workspace');
+    });
   });
   $('btn-open-ai').addEventListener('click', (e) => {
     e.stopPropagation();
+    closeSettings(false);
     togglePopover('popover-ai');
   });
   const btnPopChat = $('btn-popover-open-chat');
@@ -1222,11 +1425,13 @@ export const CALM_STUDIO_SCRIPT = `
   const btnRadar = $('btn-open-radar');
   if (btnRadar) {
     btnRadar.addEventListener('click', () => {
+      closeSettings(false);
       switchGalleryTab('radar');
       openDrawer('drawer-gallery', 'stage');
     });
   }
   $('btn-open-gallery').addEventListener('click', () => {
+    closeSettings(false);
     switchGalleryTab('templates');
     openDrawer('drawer-gallery', 'stage');
   });
@@ -1249,12 +1454,24 @@ export const CALM_STUDIO_SCRIPT = `
     e.stopPropagation();
     togglePopover('popover-locale');
   });
-  $('btn-open-export').addEventListener('click', () => openDrawer('drawer-export', 'deliver'));
-  $('btn-open-appearance').addEventListener('click', (event) => {
-    event.stopPropagation();
-    togglePopover('popover-appearance');
+  $('btn-open-export').addEventListener('click', () => {
+    closeSettings(false);
+    openDrawer('drawer-export', 'deliver');
   });
-  $('popover-appearance').addEventListener('change', (event) => applyAppearance(event.target.value));
+  $('btn-open-settings').addEventListener('click', () => {
+    if ($('studio-settings').hidden) openSettings();
+    else closeSettings();
+  });
+  $('btn-close-settings').addEventListener('click', () => closeSettings());
+  $('btn-launcher-settings').addEventListener('click', () => openSettings('models'));
+  $('btn-settings-skills').addEventListener('click', () => $('btn-open-skills').click());
+  $('settings-general').addEventListener('change', (event) => {
+    if (event.target.name === 'studio-appearance') applyAppearance(event.target.value);
+  });
+  document.querySelector('.settings-nav').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-settings-tab]');
+    if (button) openSettings(button.dataset.settingsTab);
+  });
 
   $('btn-open-polish').addEventListener('click', () => {
     openPolishTab('humanize');
@@ -1393,6 +1610,7 @@ export const CALM_STUDIO_SCRIPT = `
   document.querySelectorAll('.loop-step').forEach((btn) => {
     btn.addEventListener('click', () => {
       const step = btn.getAttribute('data-loop-step');
+      closeSettings(false);
       if (step === 'intake') {
         openPolishTab('wiki');
         openDrawer('drawer-polish', 'intake');
@@ -1545,19 +1763,141 @@ export const CALM_STUDIO_SCRIPT = `
     }
   }
 
-  function openChatSettings(forceOpen) {
-    const box = $('chat-settings-box');
-    if (!box) return;
-    if (typeof forceOpen === 'boolean') {
-      box.classList.toggle('open', forceOpen);
-    } else {
-      box.classList.toggle('open');
+  function syncPreferences(resetDelivery = false) {
+    const lang = studioPreferences.radarLanguage === 'all' ? 'all' : 'zh-CN';
+    const fps = ['24', '30', '60'].includes(studioPreferences.videoFps) ? studioPreferences.videoFps : '24';
+    const seconds = Math.min(15, Math.max(1, Number(studioPreferences.videoSeconds) || 2));
+    $('settings-radar-language').value = lang;
+    $('radar-language').value = lang;
+    $('settings-video-fps').value = fps;
+    $('settings-video-seconds').value = seconds;
+    if (resetDelivery) {
+      $('export-fps').value = fps;
+      $('export-sps').value = seconds;
     }
   }
 
+  function setStudioPreference(key, value) {
+    studioPreferences[key] = String(value);
+    preferencesChanged = true;
+    localStorage.setItem('aimake-preferences', JSON.stringify(studioPreferences));
+    if (typeof window.__aimakeInvokeNative === 'function') {
+      window.__aimakeInvokeNative('setStudioPreference', { key, value: studioPreferences[key] });
+    }
+  }
+
+  function openSettings(section) {
+    const page = $('studio-settings');
+    const wasClosed = page.hidden;
+    if (wasClosed) settingsReturnFocus = document.activeElement;
+    settingsTab = section || settingsTab;
+    closeAllModals();
+    closeAllPopovers();
+    page.hidden = false;
+    $('btn-open-settings').setAttribute('aria-expanded', 'true');
+    $('shell-body').classList.add('settings-open');
+    document.querySelectorAll('[data-settings-panel]').forEach((panel) => {
+      panel.hidden = panel.dataset.settingsPanel !== settingsTab;
+    });
+    document.querySelectorAll('[data-settings-tab]').forEach((button) => {
+      if (button.dataset.settingsTab === settingsTab) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    });
+    if (settingsTab === 'sources') refreshFeedSettings();
+    if (wasClosed) document.querySelector('[data-settings-tab][aria-current="true"]')?.focus();
+  }
+
+  function closeSettings(restoreFocus = true) {
+    if ($('studio-settings').hidden) return;
+    $('studio-settings').hidden = true;
+    $('btn-open-settings').setAttribute('aria-expanded', 'false');
+    $('shell-body').classList.remove('settings-open');
+    if (!restoreFocus) return;
+    if (settingsReturnFocus?.isConnected) settingsReturnFocus.focus();
+    else $('btn-open-settings').focus();
+  }
+
+  function openChatSettings(forceOpen = true) {
+    if (forceOpen) openSettings('models');
+    else closeSettings();
+  }
+
+  async function refreshFeedSettings() {
+    const epoch = workspaceEpoch;
+    const list = $('settings-feed-list');
+    list.textContent = '正在读取订阅…';
+    try {
+      const { subscriptions } = await apiJson('/api/radar/feeds');
+      if (epoch !== workspaceEpoch) return;
+      list.innerHTML = (subscriptions || []).map((feed) =>
+        '<div class="settings-feed-row"><div><strong>' + esc(feed.name) + '</strong><p class="settings-description">' +
+        esc(feed.intervalMinutes) + ' 分钟 · ' + (feed.lastError ? esc(feed.lastError) :
+          feed.lastSuccessAt ? '上次更新 ' + esc(new Date(feed.lastSuccessAt).toLocaleString()) : '等待首次更新') +
+        '</p></div><button class="btn btn-sm" type="button" data-refresh-subscription="' + esc(feed.id) + '">刷新</button></div>'
+      ).join('') || '暂无订阅';
+    } catch (error) {
+      if (epoch === workspaceEpoch) list.textContent = '读取订阅失败：' + error.message;
+    }
+  }
+
+  $('settings-feed-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const url = $('settings-feed-url').value.trim();
+    if (!/^https?:\\/\\//i.test(url)) {
+      showToast('请输入 HTTP 或 HTTPS 订阅地址');
+      return;
+    }
+    try {
+      await apiJson('/api/radar/feeds/subscribe', { method: 'POST', body: JSON.stringify({
+        name: $('settings-feed-name').value.trim(),
+        url,
+        intervalMinutes: Number($('settings-feed-interval').value),
+      }) });
+      form.reset();
+      await refreshFeedSettings();
+      showToast('已添加工作区订阅');
+    } catch (error) {
+      showToast('添加订阅失败：' + error.message);
+    }
+  });
+
+  $('settings-feed-list').addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-refresh-subscription]');
+    if (!button) return;
+    button.disabled = true;
+    try {
+      const { result } = await apiJson('/api/radar/feeds/refresh', { method: 'POST', body: JSON.stringify({
+        subId: button.dataset.refreshSubscription,
+      }) });
+      await refreshFeedSettings();
+      showToast(result?.success ? '订阅已刷新' : (result?.error || '订阅刷新失败'));
+    } catch (error) {
+      showToast('订阅刷新失败：' + error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('settings-radar-language').addEventListener('change', (event) => {
+    setStudioPreference('radarLanguage', event.target.value);
+    syncPreferences();
+  });
+  $('settings-video-fps').addEventListener('change', (event) => {
+    setStudioPreference('videoFps', event.target.value);
+    syncPreferences(true);
+  });
+  $('settings-video-seconds').addEventListener('change', (event) => {
+    setStudioPreference('videoSeconds', Math.min(15, Math.max(1, Math.round(Number(event.target.value) || 2))));
+    syncPreferences(true);
+  });
+  $('chat-settings-box').addEventListener('input', () => { modelFormDirty = true; });
+
   async function loadChatConfig() {
+    const epoch = workspaceEpoch;
     try {
       const cfg = await apiJson('/api/chat/config');
+      if (epoch !== workspaceEpoch) return;
       state.chatConfig = cfg;
 
       const select = $('chat-mode-selector');
@@ -1584,7 +1924,7 @@ export const CALM_STUDIO_SCRIPT = `
         select.value = hasOption ? desired : 'auto';
       }
 
-      if (cfg.api) {
+      if (cfg.api && !modelFormDirty) {
         if ($('cfg-ai-baseurl')) $('cfg-ai-baseurl').value = cfg.api.baseUrl || '';
         if ($('cfg-ai-model')) $('cfg-ai-model').value = cfg.api.model || '';
         const keyInput = $('cfg-ai-apikey');
@@ -1603,7 +1943,9 @@ export const CALM_STUDIO_SCRIPT = `
             ? 'var(--live)'
             : 'var(--ink-muted)';
       }
-    } catch (_) {}
+    } catch (_) {
+      if (epoch === workspaceEpoch) $('cfg-ai-status').textContent = '模型设置读取失败';
+    }
   }
 
   const btnToggleChat = $('btn-toggle-chat');
@@ -1612,8 +1954,6 @@ export const CALM_STUDIO_SCRIPT = `
   if (btnCloseChat) btnCloseChat.addEventListener('click', () => toggleChatPanel(false));
   const btnChatSettings = $('btn-chat-settings');
   if (btnChatSettings) btnChatSettings.addEventListener('click', () => openChatSettings());
-  const btnCloseAiCfg = $('btn-close-ai-cfg');
-  if (btnCloseAiCfg) btnChatSettings && btnCloseAiCfg.addEventListener('click', () => openChatSettings(false));
 
   const presetRow = $('chat-preset-row');
   if (presetRow) {
@@ -1623,6 +1963,7 @@ export const CALM_STUDIO_SCRIPT = `
       const pid = pill.getAttribute('data-ai-preset');
       const preset = state.chatConfig.presets.find((p) => p.id === pid);
       if (!preset) return;
+      modelFormDirty = true;
       if ($('cfg-ai-baseurl')) $('cfg-ai-baseurl').value = preset.baseUrl;
       if ($('cfg-ai-model')) $('cfg-ai-model').value = preset.defaultModel;
       document.querySelectorAll('.chat-preset-pill').forEach((el) => {
@@ -1650,8 +1991,9 @@ export const CALM_STUDIO_SCRIPT = `
             preferredBackend: baseUrl && model ? 'api' : 'auto',
           }),
         });
+        modelFormDirty = false;
         await loadChatConfig();
-        openChatSettings(false);
+        if (settingsReturnFocus?.id === 'btn-chat-settings') closeSettings();
         showToast('模型配置已加密保存至当前工作区');
       } catch (err) {
         showToast('保存配置失败：' + err.message);
@@ -1667,6 +2009,7 @@ export const CALM_STUDIO_SCRIPT = `
           method: 'POST',
           body: JSON.stringify({ clearApiKey: true, preferredBackend: 'auto' }),
         });
+        modelFormDirty = false;
         await loadChatConfig();
         showToast('已清除保存的 API Key');
       } catch (err) {
@@ -2051,6 +2394,18 @@ export const CALM_STUDIO_SCRIPT = `
         target.getAttribute('role') === 'listbox');
     const mod = e.metaKey || e.ctrlKey;
 
+    if (mod && e.key === ',') {
+      e.preventDefault();
+      openSettings();
+      return;
+    }
+    if (!$('studio-settings').hidden && e.key === 'Escape') {
+      if (!document.querySelector('.modal-backdrop.open')) {
+        closeSettings();
+        return;
+      }
+    }
+    if (!$('studio-settings').hidden && e.key !== 'Escape') return;
     if (mod && e.key.toLowerCase() === 'j') {
       e.preventDefault();
       toggleChatPanel();
@@ -2078,11 +2433,6 @@ export const CALM_STUDIO_SCRIPT = `
       return;
     }
     if (e.key === 'Escape') {
-      if ($('popover-appearance').classList.contains('open')) {
-        closeAllPopovers();
-        $('btn-open-appearance').focus();
-        return;
-      }
       closeAllModals();
       closeAllDrawers();
       closeAllPopovers();
@@ -2223,22 +2573,9 @@ export const CALM_STUDIO_SCRIPT = `
   });
 
   // Workspace Switcher & Custom Modals (Zero window.prompt!)
-  $('recent-workspace-list').addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-switch-workspace]');
-    if (!btn) return;
-    const dir = btn.getAttribute('data-switch-workspace');
-    closeAllPopovers();
-    try {
-      await apiJson('/api/workspace/switch', {
-        method: 'POST',
-        body: JSON.stringify({ workspaceDir: dir }),
-      });
-      await refreshState(true);
-      await refreshWorkspaceAndEcosystem();
-      showToast('已切换工作区');
-    } catch (err) {
-      showToast('切换工作区失败：' + err.message);
-    }
+  $('recent-workspace-list').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-switch-workspace]');
+    if (button) selectWorkspaceTab(button.dataset.switchWorkspace);
   });
 
   $('btn-create-workspace-modal').addEventListener('click', () => {
@@ -2303,42 +2640,20 @@ export const CALM_STUDIO_SCRIPT = `
       showToast('请输入工作区名称');
       return;
     }
-    try {
-      await apiJson('/api/workspace/create', {
-        method: 'POST',
-        body: JSON.stringify({
-          name,
-          workspaceDir: workspaceDir || undefined,
-          scenario: state.selectedScenario,
-        }),
-      });
-      closeAllModals();
-      await refreshState(true);
-      await refreshWorkspaceAndEcosystem();
-      showToast('已创建工作区「' + name + '」并实体预设 7 大闭环 Skill');
-    } catch (err) {
-      showToast('创建工作区失败：' + err.message);
-    }
+    await changeWorkspace('/api/workspace/create', {
+      name,
+      workspaceDir: workspaceDir || undefined,
+      scenario: state.selectedScenario,
+    });
   });
 
-  $('btn-confirm-open-workspace').addEventListener('click', async () => {
-    const dir = ($('open-ws-dir').value || '').trim();
+  $('btn-confirm-open-workspace').addEventListener('click', () => {
+    const dir = $('open-ws-dir').value.trim();
     if (!dir) {
       showToast('请输入或选择本地文件夹路径');
       return;
     }
-    try {
-      await apiJson('/api/workspace/switch', {
-        method: 'POST',
-        body: JSON.stringify({ workspaceDir: dir, initIfMissing: true }),
-      });
-      closeAllModals();
-      await refreshState(true);
-      await refreshWorkspaceAndEcosystem();
-      showToast('已打开工作区');
-    } catch (err) {
-      showToast('打开失败：' + err.message);
-    }
+    selectWorkspaceTab(dir);
   });
 
   // Beginner-Friendly AI Studio Launcher (Recipes + Terminal Picker + GUI/CLI Launch)
@@ -2354,7 +2669,7 @@ export const CALM_STUDIO_SCRIPT = `
     const btn = e.target.closest('[data-pick-terminal]');
     if (!btn) return;
     state.selectedTerminal = btn.getAttribute('data-pick-terminal');
-    localStorage.setItem('aimake-terminal', state.selectedTerminal);
+    setStudioPreference('terminal', state.selectedTerminal);
     renderAgentsPopover();
     showToast('已将默认终端设为 ' + btn.textContent.trim());
   });
@@ -2445,16 +2760,6 @@ export const CALM_STUDIO_SCRIPT = `
       }
     });
   }
-
-  $('btn-sync-workspace-agents').addEventListener('click', async () => {
-    try {
-      await apiJson('/api/workspace/agents/configure', { method: 'POST', body: JSON.stringify({}) });
-      await refreshWorkspaceAndEcosystem();
-      showToast('已在本工作区写入实体预设 Skill 与 MCP 配置（零全局污染）');
-    } catch (err) {
-      showToast('写入失败：' + err.message);
-    }
-  });
 
   $('btn-resync-skills').addEventListener('click', async () => {
     try {
@@ -2915,6 +3220,10 @@ export const CALM_STUDIO_SCRIPT = `
   // Deep link handler exposed for native macOS AimakeApp.swift
   window.__aimakeHandleDeepLink = (rawUrl) => {
     if (!rawUrl) return;
+    if (rawUrl === 'aimake://pane/settings') {
+      openSettings();
+      return;
+    }
     if (rawUrl.indexOf('remix') >= 0 || rawUrl.indexOf('market') >= 0) {
       switchGalleryTab('templates');
       openDrawer('drawer-gallery', 'stage');
@@ -2976,6 +3285,7 @@ export const CALM_STUDIO_SCRIPT = `
   });
 
   // Boot
+  syncPreferences(true);
   initAppearance();
   Promise.all([
     refreshState(true),

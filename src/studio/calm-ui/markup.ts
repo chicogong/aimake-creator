@@ -42,7 +42,7 @@ export const CALM_STUDIO_MARKUP = `
         ${lucideIcon('chevronDown', 'ic ic-sm')}
       </button>
 
-      <button class="btn btn-radar-trigger" id="btn-open-radar" title="浏览全网实时热点（X/Twitter、GitHub Trending、知乎、36Kr），一键生成作品">
+      <button class="btn btn-radar-trigger" id="btn-open-radar" title="浏览近期消息和原文">
         ${lucideIcon('flame')}
         <span>灵感雷达</span>
       </button>
@@ -52,7 +52,7 @@ export const CALM_STUDIO_MARKUP = `
         <span>风格与同款</span>
       </button>
 
-      <button class="icon-btn" id="btn-open-appearance" aria-label="外观设置" title="外观设置" aria-controls="popover-appearance" aria-expanded="false">
+      <button class="icon-btn" id="btn-open-settings" aria-label="设置" title="设置（⌘,）" aria-controls="studio-settings" aria-expanded="false">
         ${lucideIcon('settings')}
       </button>
 
@@ -62,6 +62,13 @@ export const CALM_STUDIO_MARKUP = `
       </button>
     </div>
   </header>
+
+  <nav class="workspace-tabs-bar" aria-label="工作区标签">
+    <div class="workspace-tab-list" id="workspace-tabs-list" role="tablist" aria-label="已打开的工作区"></div>
+    <button class="icon-btn workspace-tab-add" id="btn-add-workspace-tab" aria-label="打开更多工作区" title="打开更多工作区" aria-controls="popover-workspace">
+      ${lucideIcon('plus', 'ic ic-sm')}
+    </button>
+  </nav>
 
   <!-- Main Workspace Shell -->
   <div class="shell-body" id="shell-body">
@@ -450,6 +457,127 @@ export const CALM_STUDIO_MARKUP = `
         </div>
       </section>
 
+      <section class="settings-page" id="studio-settings" aria-labelledby="settings-title" hidden>
+        <header class="settings-header">
+          <h2 id="settings-title">设置</h2>
+          <button id="btn-close-settings" class="btn" type="button">返回工作台</button>
+        </header>
+        <div class="settings-layout">
+          <nav class="settings-nav" aria-label="设置分类">
+            <span>应用</span>
+            <button data-settings-tab="general" aria-controls="settings-general" aria-current="true">外观与快捷键</button>
+            <button data-settings-tab="tools" aria-controls="settings-tools">创作工具</button>
+            <button data-settings-tab="delivery" aria-controls="settings-delivery">交付偏好</button>
+            <span>当前工作区</span>
+            <button data-settings-tab="workspace" aria-controls="settings-workspace">工作区</button>
+            <button data-settings-tab="models" aria-controls="settings-models">模型</button>
+            <button data-settings-tab="sources" aria-controls="settings-sources">素材与订阅</button>
+          </nav>
+          <div class="settings-content">
+            <section id="settings-general" data-settings-panel="general" aria-labelledby="settings-general-title">
+              <h3 id="settings-general-title">外观与快捷键</h3>
+              <div class="settings-group">
+    <fieldset>
+      <legend>外观</legend>
+      <label><input type="radio" name="studio-appearance" value="light" />浅色</label>
+      <label><input type="radio" name="studio-appearance" value="paper" />暖纸色</label>
+      <label><input type="radio" name="studio-appearance" value="dark" />深色</label>
+      <label><input type="radio" name="studio-appearance" value="system" />跟随系统</label>
+    </fieldset>
+              </div>
+              <section class="settings-group">
+                <h4>快捷键</h4>
+                <dl class="settings-shortcuts">
+                  <div><dt>打开设置</dt><dd><kbd>⌘ ,</kbd></dd></div>
+                  <div><dt>命令面板</dt><dd><kbd>⌘ K</kbd></dd></div>
+                  <div><dt>Markdown 源码</dt><dd><kbd>⌘ E</kbd></dd></div>
+                  <div><dt>分镜助手</dt><dd><kbd>⌘ J</kbd></dd></div>
+                </dl>
+              </section>
+            </section>
+            <section id="settings-tools" data-settings-panel="tools" aria-labelledby="settings-tools-title" hidden>
+              <h3 id="settings-tools-title">创作工具</h3>
+              <div class="settings-group">
+                <h4>默认终端</h4>
+    <div class="terminal-strip" id="terminal-picker-strip" aria-label="选择偏好的终端"></div>
+              </div>
+            </section>
+            <section id="settings-delivery" data-settings-panel="delivery" aria-labelledby="settings-delivery-title" hidden>
+              <h3 id="settings-delivery-title">交付偏好</h3>
+              <div class="settings-group">
+                <h4>视频默认参数</h4>
+                <div class="settings-fields">
+                  <label>帧率<select id="settings-video-fps" class="search-input">
+                    <option value="24">24 fps</option><option value="30">30 fps</option><option value="60">60 fps</option>
+                  </select></label>
+                  <label>每页时长（秒）<input id="settings-video-seconds" class="search-input" type="number" value="2" min="1" max="15" /></label>
+                </div>
+              </div>
+              <div class="settings-group">
+                <h4>当前工作区的输出目录</h4>
+                <p class="settings-path" id="settings-export-path"></p>
+              </div>
+            </section>
+            <section id="settings-workspace" data-settings-panel="workspace" aria-labelledby="settings-workspace-title" hidden>
+              <h3 id="settings-workspace-title">工作区</h3>
+              <div class="settings-group">
+                <h4 id="settings-workspace-name"></h4>
+                <p class="settings-path" id="settings-workspace-path"></p>
+              </div>
+              <div class="settings-group">
+                <h4>预设 Skill</h4>
+                <button class="btn btn-sm" id="btn-settings-skills">查看已安装的 Skill</button>
+              </div>
+            </section>
+            <section id="settings-models" data-settings-panel="models" aria-labelledby="settings-models-title" hidden>
+              <h3 id="settings-models-title">模型</h3>
+              <p class="settings-description">连接仅用于当前工作区。</p>
+      <div class="settings-form" id="chat-settings-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--ink-secondary);font-weight:600;">
+          <span>OpenAI 兼容模型</span>
+          <span id="cfg-ai-status" style="font-size:10.5px;color:var(--ink-muted);">未配置</span>
+        </div>
+        <div class="chat-preset-row" id="chat-preset-row">
+          <button type="button" class="chat-preset-pill" data-ai-preset="deepseek">DeepSeek</button>
+          <button type="button" class="chat-preset-pill" data-ai-preset="hunyuan">腾讯混元</button>
+          <button type="button" class="chat-preset-pill" data-ai-preset="openai">OpenAI</button>
+          <button type="button" class="chat-preset-pill" data-ai-preset="ollama">Ollama 本地</button>
+        </div>
+        <div class="chat-cfg-row">
+          <label>API 地址<input class="chat-cfg-input" id="cfg-ai-baseurl" placeholder="https://api.deepseek.com/v1" /></label>
+          <label>模型名<input class="chat-cfg-input" id="cfg-ai-model" placeholder="模型 ID" /></label>
+        </div>
+        <label>API Key<input class="chat-cfg-input" id="cfg-ai-apikey" type="password" placeholder="本地模型可留空" /></label>
+        <div class="chat-cfg-actions">
+          <button type="button" class="btn btn-xs btn-ghost" id="btn-clear-ai-cfg">清除 Key</button>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-xs btn-primary" id="btn-save-ai-cfg">保存并启用</button>
+          </div>
+        </div>
+      </div>
+            </section>
+            <section id="settings-sources" data-settings-panel="sources" aria-labelledby="settings-sources-title" hidden>
+              <h3 id="settings-sources-title">素材与订阅</h3>
+              <div class="settings-group">
+                <label>雷达语言<select id="settings-radar-language" class="search-input">
+                  <option value="zh-CN">中文优先</option><option value="all">全部语言</option>
+                </select></label>
+              </div>
+              <div class="settings-group">
+                <h4>工作区订阅</h4>
+                <div id="settings-feed-list" aria-live="polite"></div>
+                <form id="settings-feed-form" class="settings-fields">
+                  <label>名称<input id="settings-feed-name" class="search-input" placeholder="例如：科技新闻" /></label>
+                  <label>RSS 或 Atom 地址<input id="settings-feed-url" class="search-input" type="url" required /></label>
+                  <label>检查间隔（分钟）<input id="settings-feed-interval" class="search-input" type="number" min="5" value="30" required /></label>
+                  <button class="btn btn-primary" type="submit">添加订阅</button>
+                </form>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
     </main>
 
     <!-- Right Collapsible AI Chat Co-Pilot Drawer ("1+1" Real AI + CLI) -->
@@ -473,32 +601,6 @@ export const CALM_STUDIO_MARKUP = `
         </div>
       </div>
 
-      <!-- Collapsible "1+1" AI API Configuration Box (Stored only in workspace .aimake/ai-config.json) -->
-      <div class="chat-settings-drawer" id="chat-settings-box">
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--ink-secondary);font-weight:600;">
-          <span>OpenAI 兼容模型（仅存于当前工作区）</span>
-          <span id="cfg-ai-status" style="font-size:10.5px;color:var(--ink-muted);">未配置</span>
-        </div>
-        <div class="chat-preset-row" id="chat-preset-row">
-          <button type="button" class="chat-preset-pill" data-ai-preset="deepseek">DeepSeek</button>
-          <button type="button" class="chat-preset-pill" data-ai-preset="hunyuan">腾讯混元</button>
-          <button type="button" class="chat-preset-pill" data-ai-preset="openai">OpenAI</button>
-          <button type="button" class="chat-preset-pill" data-ai-preset="ollama">Ollama 本地</button>
-        </div>
-        <div class="chat-cfg-row">
-          <input class="chat-cfg-input" id="cfg-ai-baseurl" placeholder="Base URL（如 https://api.deepseek.com/v1）" />
-          <input class="chat-cfg-input" id="cfg-ai-model" placeholder="模型名" />
-        </div>
-        <input class="chat-cfg-input" id="cfg-ai-apikey" type="password" placeholder="API Key（sk-...，本地 Ollama 可留空）" />
-        <div class="chat-cfg-actions">
-          <button type="button" class="btn btn-xs btn-ghost" id="btn-clear-ai-cfg">清除 Key</button>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-xs" id="btn-close-ai-cfg">收起</button>
-            <button type="button" class="btn btn-xs btn-primary" id="btn-save-ai-cfg">保存并启用</button>
-          </div>
-        </div>
-      </div>
-
       <!-- Quick Action Pills Strip (wrapped cleanly with Lucide icons, never clipped) -->
       <div class="chat-pills-strip" id="chat-quick-pills">
         <button class="chat-action-chip" data-chat-intent="extract_quote">${lucideIcon('quote', 'ic ic-sm')} 提炼金句卡片</button>
@@ -517,7 +619,7 @@ export const CALM_STUDIO_MARKUP = `
         <div class="chat-msg ai">
           <strong>Aimake 对话创作副驾驶</strong>
           <p style="margin:4px 0 0;color:var(--ink-secondary);">
-            支持 <strong>OpenAI 兼容 API</strong>（右上角设置）或自动调用本机 <strong>CodeBuddy / Claude / OpenCode / Codex / AGY</strong>。所有改稿无损写回当前页，支持跨重启一键撤销。
+            支持 <strong>OpenAI 兼容 API</strong>（设置 → 模型）或自动调用本机 <strong>CodeBuddy / Claude / OpenCode / Codex / AGY</strong>。所有改稿无损写回当前页，支持跨重启一键撤销。
           </p>
         </div>
       </div>
@@ -540,16 +642,6 @@ export const CALM_STUDIO_MARKUP = `
   </div>
 
   <!-- Popover 1: Workspace Switcher -->
-  <div class="popover appearance-popover" id="popover-appearance">
-    <fieldset>
-      <legend>外观</legend>
-      <label><input type="radio" name="studio-appearance" value="light" />浅色</label>
-      <label><input type="radio" name="studio-appearance" value="paper" />暖纸色</label>
-      <label><input type="radio" name="studio-appearance" value="dark" />深色</label>
-      <label><input type="radio" name="studio-appearance" value="system" />跟随系统</label>
-    </fieldset>
-  </div>
-
   <div class="popover" id="popover-workspace" style="left: 48px; width: 326px;">
     <div class="popover-section-title">当前工作区</div>
     <div style="padding: 2px 8px 8px;">
@@ -561,7 +653,7 @@ export const CALM_STUDIO_MARKUP = `
     <div id="recent-workspace-list"></div>
     <div class="popover-sep"></div>
     <button class="nav-item" id="btn-create-workspace-modal">
-      <span class="nav-item-title" style="color:var(--accent);font-weight:600;">+ 新建创作工作区（自动预设 7 大闭环 Skill）</span>
+      <span class="nav-item-title" style="color:var(--accent);font-weight:600;">+ 新建创作工作区</span>
     </button>
     <button class="nav-item" id="btn-open-folder-workspace">
       <span class="nav-item-title">打开本地文件夹作为工作区…</span>
@@ -589,7 +681,7 @@ export const CALM_STUDIO_MARKUP = `
     <div class="popover-section-title">
       <span>③ 终端创作会话（自动用所选终端打开）</span>
     </div>
-    <div class="terminal-strip" id="terminal-picker-strip" aria-label="选择偏好的终端"></div>
+
     <div id="agent-cli-list"></div>
 
     <div class="popover-sep"></div>
@@ -598,7 +690,7 @@ export const CALM_STUDIO_MARKUP = `
         <button class="btn btn-sm btn-primary" style="flex:1;justify-content:center;" id="btn-copy-ready-cmd" title="复制包含富上下文 prompt 的完整 CLI 运行命令">1-Click 运行命令</button>
         <button class="btn btn-sm btn-ghost" style="flex:1;justify-content:center;" id="btn-copy-ai-prompt" title="仅复制结构化 Prompt">仅复制创作指令</button>
       </div>
-      <button class="btn btn-xs btn-ghost" style="width:100%;justify-content:center;" id="btn-sync-workspace-agents">更新本工作区预设 Skill</button>
+      <button class="btn btn-xs btn-ghost" id="btn-launcher-settings">模型与工具设置</button>
     </div>
   </div>
 
@@ -627,8 +719,7 @@ export const CALM_STUDIO_MARKUP = `
   <section class="drawer wide" id="drawer-gallery" aria-label="视觉风格画廊与设计系统">
     <div class="drawer-head">
       <div>
-        <h3 class="drawer-title">视觉风格画廊 · 36 套设计模板</h3>
-        <p class="drawer-sub">严格遵循 CJK 排版美学与双色主题契约，一键为当前文稿换装</p>
+        <h3 class="drawer-title" id="gallery-title">风格与模板</h3>
       </div>
       <div style="display:flex;align-items:center;gap:12px;">
         <button class="icon-btn" data-close-drawer aria-label="关闭" title="关闭画廊 (ESC)">
@@ -639,7 +730,7 @@ export const CALM_STUDIO_MARKUP = `
     <div class="drawer-body">
       <div class="segmented-tabs" id="gallery-mode-tabs">
         <button class="seg-tab active" data-gallery-tab="templates">全部模板（<span id="gallery-total-badge">36</span>）</button>
-        <button class="seg-tab" data-gallery-tab="radar">实时灵感雷达（<span id="radar-total-badge">16</span>）</button>
+        <button class="seg-tab" data-gallery-tab="radar">近期新闻（<span id="radar-total-badge">0</span>）</button>
         <button class="seg-tab" data-gallery-tab="trending">示例作品（<span id="trending-total-badge">6</span>）</button>
         <button class="seg-tab" data-gallery-tab="packs">行业套件（<span id="packs-total-badge">7</span>）</button>
       </div>

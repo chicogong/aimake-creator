@@ -170,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var selfTestWatchdog: DispatchWorkItem?
     private var appearanceMode = "light"
     private static let appearanceKey = "studioAppearance"
+    private static let studioPreferencesKey = "studioPreferences"
 
     private var isDevelopmentBuild: Bool {
         Bundle.main.bundleIdentifier == "cc.aimake.desktop.dev"
@@ -230,6 +231,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let appMenuItem = NSMenuItem(title: appName, action: nil, keyEquivalent: "")
         let appMenu = NSMenu(title: appName)
         appMenu.addItem(withTitle: "About \(appName)", action: #selector(orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let settingsItem = NSMenuItem(title: "设置…", action: #selector(openStudioSettings(_:)), keyEquivalent: ",")
+        settingsItem.target = self
+        appMenu.addItem(settingsItem)
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide \(appName)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         let hideOthers = appMenu.addItem(
@@ -1100,6 +1104,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         dispatchDeepLink("aimake://pane/radar")
     }
 
+    @objc private func openStudioSettings(_ sender: Any?) {
+        showMainWindow(sender)
+        dispatchDeepLink("aimake://pane/settings")
+    }
+
     @objc private func switchStepIntake(_ sender: Any?) {
         dispatchDeepLink("aimake://step/intake")
     }
@@ -1217,7 +1226,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 "menuCount": menuCount,
                 "windowTitle": window.title,
                 "appearance": appearanceMode,
+                "studioPreferences": UserDefaults.standard.dictionary(forKey: Self.studioPreferencesKey) ?? [:],
             ])
+
+        case "setStudioPreference":
+            let key = payload["key"] as? String ?? ""
+            let value = payload["value"] as? String ?? ""
+            let valid: Bool
+            switch key {
+            case "terminal":
+                valid = value.utf8.count <= 64 && value.range(of: #"^[a-zA-Z0-9_-]*$"#, options: .regularExpression) != nil
+            case "radarLanguage":
+                valid = ["zh-CN", "all"].contains(value)
+            case "videoFps":
+                valid = ["24", "30", "60"].contains(value)
+            case "videoSeconds":
+                valid = Int(value).map { (1...15).contains($0) } ?? false
+            default:
+                valid = false
+            }
+            if valid {
+                var preferences = UserDefaults.standard.dictionary(forKey: Self.studioPreferencesKey) ?? [:]
+                preferences[key] = value
+                if !isSelfTestMode {
+                    UserDefaults.standard.set(preferences, forKey: Self.studioPreferencesKey)
+                }
+            }
+            replyToWeb(id: requestId, payload: ["ok": valid])
 
         case "setWindowTitle":
             let nextTitle = (payload["title"] as? String)
@@ -2036,6 +2071,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 try? await Task.sleep(nanoseconds: 50_000_000)
             }
 
+            openStudioSettings(nil)
+            var settingsVisible = false
+            for _ in 0..<40 {
+                settingsVisible = (try? await evalJS("""
+                Boolean(document.getElementById('settings-title')?.offsetHeight &&
+                  document.querySelector('#workspace-tabs-list [aria-selected="true"]'))
+                """)) as? Bool ?? false
+                if settingsVisible { break }
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+
             // Allow WebKit compositor to settle before PNG snapshot
             try? await Task.sleep(nanoseconds: 100_000_000)
             let pngData = try await takeWebViewPNGSnapshot()
@@ -2052,6 +2098,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 detectedShell == Self.desktopShellId &&
                 nativeReplyOk &&
                 deepLinkTested &&
+                settingsVisible &&
                 hasStatus &&
                 menuCount >= 4 &&
                 pngData.count > 1000
@@ -2067,6 +2114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 "desktopShell": detectedShell,
                 "nativeBridgeVerified": nativeReplyOk,
                 "deepLinkTested": deepLinkTested,
+                "settingsVisible": settingsVisible,
                 "snapshotBytes": pngData.count,
                 "snapshotPath": pngPath,
             ]

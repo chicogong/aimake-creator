@@ -256,6 +256,257 @@ export const CALM_STUDIO_CSS = `
     user-select: none;
   }
 
+  .workspace-tabs-bar {
+    height: 36px;
+    padding: 3px 10px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+    background: var(--sidebar-bg);
+    position: relative;
+    z-index: 52;
+  }
+  .workspace-tab-list {
+    display: flex;
+    min-width: 0;
+    overflow-x: auto;
+    gap: 4px;
+    scrollbar-width: thin;
+  }
+  .workspace-tab-item {
+    flex: none;
+    max-width: min(220px, 58vw);
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid transparent;
+    border-radius: 7px;
+  }
+  .workspace-tab-item:has([aria-selected="true"]) {
+    border-color: var(--border);
+    background: var(--surface);
+  }
+  .workspace-tab-button, .workspace-tab-close {
+    color: var(--ink-secondary);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    border-radius: 5px;
+  }
+  .workspace-tab-button {
+    min-width: 0;
+    height: 26px;
+    padding: 0 9px;
+    font: inherit;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .workspace-tab-button[aria-selected="true"] {
+    font-weight: 650;
+    color: var(--ink);
+  }
+  .workspace-tab-close {
+    flex: none;
+    width: 23px;
+    height: 23px;
+    margin-right: 2px;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .workspace-tab-close:hover, .workspace-tab-button:hover {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+  .workspace-tab-add {
+    flex: none;
+    width: 26px;
+    height: 26px;
+  }
+  #popover-workspace {
+    top: 86px;
+    max-height: min(440px, calc(100vh - 92px));
+    overflow: auto;
+  }
+  .settings-page[hidden], .settings-page [hidden] {
+    display: none;
+  }
+  .settings-open > .sidebar, .settings-open > .chat-panel,
+  #shell-body.settings-open .stage-wrap > :not(.settings-page) {
+    display: none;
+  }
+  .settings-page {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    background: var(--surface);
+    padding: 24px clamp(16px, 4vw, 44px);
+  }
+  .settings-header, .settings-layout {
+    width: min(100%, 1000px);
+    margin-inline: auto;
+  }
+  .settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-header h2 {
+    margin: 0;
+    font-size: 23px;
+    letter-spacing: -0.02em;
+  }
+  .settings-layout {
+    display: grid;
+    grid-template-columns: minmax(140px, 178px) minmax(0, 1fr);
+    gap: clamp(20px, 3vw, 42px);
+    margin-top: 20px;
+  }
+  .settings-nav {
+    align-self: start;
+    display: grid;
+    gap: 3px;
+  }
+  .settings-nav span {
+    margin: 12px 9px 3px;
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+  .settings-nav span:first-child {
+    margin-top: 5px;
+  }
+  .settings-nav button {
+    text-align: left;
+    min-height: 34px;
+    width: 100%;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    padding: 7px 9px;
+    cursor: pointer;
+  }
+  .settings-nav button:hover {
+    background: var(--surface-hover);
+  }
+  .settings-nav button[aria-current="true"] {
+    background: var(--surface-subtle);
+    font-weight: 650;
+  }
+  .settings-content {
+    min-width: 0;
+    max-width: 660px;
+  }
+  .settings-content h3 {
+    font-size: 18px;
+    margin: 2px 0 10px;
+  }
+  .settings-group, .settings-form {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-group h4, .settings-group legend {
+    font-weight: 650;
+    margin: 0 0 8px;
+  }
+  .settings-group label, .settings-form label {
+    display: grid;
+    gap: 5px;
+    color: var(--ink-secondary);
+    font-size: 12px;
+  }
+  .settings-group fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .settings-group fieldset label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px 7px 0;
+  }
+  .settings-group input[type="radio"] {
+    accent-color: var(--accent);
+  }
+  .settings-fields {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .settings-fields label {
+    min-width: 110px;
+    flex: 1;
+  }
+  .settings-fields .search-input, #settings-radar-language {
+    height: 32px;
+    margin: 0;
+  }
+  #settings-feed-url {
+    min-width: 170px;
+  }
+  .settings-path, .settings-description {
+    color: var(--ink-secondary);
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    margin: 6px 0 0;
+  }
+  .settings-shortcuts {
+    margin: 0;
+    font-size: 12px;
+  }
+  .settings-shortcuts div, .settings-feed-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 0;
+  }
+  .settings-shortcuts dd {
+    margin: 0;
+    color: var(--ink-secondary);
+  }
+  .settings-feed-row span {
+    overflow-wrap: anywhere;
+  }
+  #settings-feed-list {
+    margin-bottom: 8px;
+    min-height: 22px;
+  }
+  .settings-form {
+    display: grid;
+    gap: 14px;
+  }
+  .settings-form .chat-cfg-input {
+    height: 34px;
+  }
+  .settings-form .chat-cfg-row {
+    grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr);
+  }
+  @media (max-width: 640px) {
+    .settings-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 15px;
+    }
+    .settings-nav {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .settings-nav span {
+      display: none;
+    }
+    .settings-nav button {
+      width: auto;
+    }
+  }
+
   .topbar-left {
     display: flex;
     align-items: center;
@@ -479,7 +730,7 @@ export const CALM_STUDIO_CSS = `
      MAIN BODY: COLLAPSIBLE LEFT RAIL + 85%+ IMMERSIVE STAGE
      ========================================================================= */
   .shell-body {
-    height: calc(100vh - 46px);
+    height: calc(100vh - 82px);
     display: flex;
     position: relative;
     overflow: hidden;
@@ -1311,35 +1562,6 @@ export const CALM_STUDIO_CSS = `
     from { opacity: 0; transform: translateY(-5px) scale(0.98); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
-  .appearance-popover {
-    right: 54px;
-    min-width: 156px;
-    padding: 8px;
-  }
-  .appearance-popover fieldset {
-    border: 0;
-    margin: 0;
-    padding: 0;
-  }
-  .appearance-popover legend {
-    padding: 4px 8px 6px;
-    font-weight: 650;
-  }
-  .appearance-popover label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    border-radius: 6px;
-    cursor: pointer;
-  }
-  .appearance-popover label:hover {
-    background: var(--surface-hover);
-  }
-  .appearance-popover input {
-    margin: 0;
-    accent-color: var(--accent);
-  }
   .popover-section-title {
     font-size: 11px;
     font-weight: 650;
@@ -1599,7 +1821,7 @@ export const CALM_STUDIO_CSS = `
   .stage-wrap.has-workspace-view {
     background: var(--surface);
   }
-  .stage-wrap.has-workspace-view > :not(.workspace-view) {
+  .stage-wrap.has-workspace-view > :not(.workspace-view, .settings-page) {
     display: none;
   }
   .stage-wrap > .workspace-view {
@@ -2440,18 +2662,6 @@ export const CALM_STUDIO_CSS = `
     color: var(--accent);
     font-weight: 600;
     white-space: nowrap;
-  }
-  .chat-settings-drawer {
-    display: none;
-    flex-direction: column;
-    gap: 7px;
-    padding: 10px 12px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border-strong);
-    flex-shrink: 0;
-  }
-  .chat-settings-drawer.open {
-    display: flex;
   }
   .chat-preset-row {
     display: flex;

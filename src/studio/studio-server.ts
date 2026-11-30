@@ -824,10 +824,22 @@ export async function startStudioServer(
   ): Promise<void> {
     const prevDir = workspaceDir;
     const resolvedWs = path.resolve(nextWorkspaceDir);
-    if (prevDir !== resolvedWs) {
-      await removeRuntimeDiscoveryFile(prevDir);
+    let nextAbsDeckPath = nextDeckPath ? path.resolve(nextDeckPath) : undefined;
+    if (!nextAbsDeckPath) {
+      const summary = await readWorkspaceState(resolvedWs);
+      nextAbsDeckPath = summary.decks[0]?.absolutePath;
+      if (!nextAbsDeckPath) {
+        const created = await createWorkspaceDeck(resolvedWs, {
+          title: `${summary.config.name} · 首发分镜`,
+          template: summary.config.defaultTemplate,
+          locale: summary.config.locale,
+        });
+        nextAbsDeckPath = created.deckPath;
+      }
     }
+    if (prevDir !== resolvedWs) await removeRuntimeDiscoveryFile(prevDir);
     workspaceDir = resolvedWs;
+    absDeckPath = nextAbsDeckPath;
     if (!explicitExportBase || isInsideAppBundle(exportBase)) {
       exportBase = resolveSafeExportBase(workspaceDir);
       try {
@@ -838,22 +850,6 @@ export async function startStudioServer(
       vaultDir = fsSync.existsSync(path.join(workspaceDir, 'wiki'))
         ? path.join(workspaceDir, 'wiki')
         : path.join(workspaceDir, 'vault');
-    }
-
-    if (nextDeckPath) {
-      absDeckPath = path.resolve(nextDeckPath);
-    } else {
-      const summary = await readWorkspaceState(workspaceDir);
-      if (summary.decks.length > 0) {
-        absDeckPath = summary.decks[0].absolutePath;
-      } else {
-        const created = await createWorkspaceDeck(workspaceDir, {
-          title: `${summary.config.name} · 首发分镜`,
-          template: summary.config.defaultTemplate,
-          locale: summary.config.locale,
-        });
-        absDeckPath = created.deckPath;
-      }
     }
 
     setupWatchers();
@@ -1568,7 +1564,12 @@ export async function startStudioServer(
             () => {}
           );
         }
-        await switchActiveWorkspace(resolved);
+        const requestedDeck = typeof body.activeDeckRel === 'string' ? body.activeDeckRel : '';
+        const validDeck = requestedDeck.endsWith('.deck.md')
+          ? await resolveContainedExistingFile(resolved, requestedDeck).catch(() => undefined)
+          : undefined;
+        const rememberedDeck = validDeck ? path.resolve(resolved, requestedDeck) : undefined;
+        await switchActiveWorkspace(resolved, rememberedDeck);
         sendJson(res, 200, {
           ok: true,
           workspaceDir: resolved,
