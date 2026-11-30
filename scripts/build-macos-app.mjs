@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
@@ -475,6 +476,14 @@ async function main() {
 
   // 1c. Bundle standalone assets into Contents/Resources for zero-dependency portability
   await fs.cp(path.join(repoRoot, 'dist'), path.join(resourcesDir, 'dist'), { recursive: true });
+
+  // The Finder-launched CLI resolves packages from the bundle. Reuse an installed
+  // browser via Playwright without relying on a global npm install.
+  const resolveFromRepo = createRequire(import.meta.url);
+  const playwrightManifest = resolveFromRepo.resolve('playwright/package.json');
+  const coreManifest = createRequire(playwrightManifest).resolve('playwright-core/package.json');
+  await fs.cp(path.dirname(playwrightManifest), path.join(resourcesDir, 'node_modules', 'playwright'), { recursive: true });
+  await fs.cp(path.dirname(coreManifest), path.join(resourcesDir, 'node_modules', 'playwright-core'), { recursive: true });
   await fs.cp(path.join(repoRoot, 'templates'), path.join(resourcesDir, 'templates'), { recursive: true });
   await fs.cp(path.join(repoRoot, 'skills'), path.join(resourcesDir, 'skills'), { recursive: true });
   await fs.cp(path.join(repoRoot, 'assets'), path.join(resourcesDir, 'assets'), { recursive: true });

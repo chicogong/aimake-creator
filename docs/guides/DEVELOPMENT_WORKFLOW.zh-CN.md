@@ -222,4 +222,4 @@ open "$HOME/Applications/Aimake Dev.app"
 | 风格与灵感 | 风格画廊保持居中选择，关闭后继续当前作品；素材阅读、作品引用和交付都留在主区域。 | 继续验证小窗口的导航密度，以及示例和已保存作品的区分。 |
 | 交付 | 切换到「交付」或点击「导出」都显示同一主区域，关闭返回原画布。检查真实输出及预览。 | 已有[交付文件修复 PR #102](https://github.com/chicogong/aimake-creator/pull/102)与[真实导出诊断 PR #107](https://github.com/chicogong/aimake-creator/pull/107)，平台草稿按渠道验收。 |
 
-正式包走 `pnpm verify` 后再执行 `pnpm desktop:dmg`。检查 DMG、ZIP 签名，并用独立测试工作区复验同一套流程。公开交付还需要 Developer ID 签名和公证。已打开的正式工作区和云端测试安装包分别验收。
+正式包走 `pnpm verify` 后再执行 `pnpm desktop:dmg`。检查 DMG 与 ZIP 的完整性、应用签名，并用隔离工作区从包内 CLI 真实导出一张 PNG。桌面包内含 Playwright 运行库，可使用本机 Chrome、Edge 或已安装的 Playwright Chromium。公开交付还需要 Developer ID 签名和公证。已打开的正式工作区和云端测试安装包分别验收。

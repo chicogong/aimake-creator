@@ -169,28 +169,24 @@ test('Native macOS Aimake.app binary E2E: codesign verification, system-synced a
     return;
   }
 
-  const appDir = path.resolve(process.cwd(), 'dist-desktop', 'Aimake.app');
-  const appBin = path.join(appDir, 'Contents', 'MacOS', 'Aimake');
-  const cliPath = path.resolve(process.cwd(), 'dist', 'cli.js');
-
-  await fs.access(appBin);
-  await execFileAsync('/usr/bin/codesign', ['--verify', '--deep', '--strict', appDir]);
-  await execFileAsync('/usr/bin/plutil', ['-lint', path.join(appDir, 'Contents', 'Info.plist')]);
-
+  const builtApp = path.resolve(process.cwd(), 'dist-desktop', 'Aimake.app');
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-native-app-e2e-'));
+  const appDir = path.join(tmpDir, 'Aimake.app');
+  const appBin = path.join(appDir, 'Contents', 'MacOS', 'Aimake');
+  const cliPath = path.join(appDir, 'Contents', 'Resources', 'dist', 'cli.js');
   const deckPath = path.join(tmpDir, 'native.deck.md');
   const reportPath = path.join(tmpDir, 'native-report.json');
-  await fs.copyFile(
-    path.resolve(process.cwd(), 'examples/zh-creator-flywheel.deck.md'),
-    deckPath
-  );
 
   try {
+    // Copy outside the checkout so resolution cannot fall back to its node_modules.
+    await fs.cp(builtApp, appDir, { recursive: true, verbatimSymlinks: true });
+    await execFileAsync('/usr/bin/codesign', ['--verify', '--deep', '--strict', appDir]);
+    await execFileAsync('/usr/bin/plutil', ['-lint', path.join(appDir, 'Contents', 'Info.plist')]);
+    await fs.copyFile(path.resolve(process.cwd(), 'examples/zh-creator-flywheel.deck.md'), deckPath);
+
     await execFileAsync(
       appBin,
       [
-        '--cli',
-        cliPath,
         '--deck',
         deckPath,
         '--workspace',
@@ -209,6 +205,15 @@ test('Native macOS Aimake.app binary E2E: codesign verification, system-synced a
     expect(report.nativeBridgeVerified).toBe(true);
     expect(report.deepLinkTested).toBe(true);
     expect(report.snapshotBytes).toBeGreaterThan(10_000);
+
+    const exportDir = path.join(tmpDir, 'exports');
+    await execFileAsync(
+      process.execPath,
+      [cliPath, 'render', deckPath, '-f', 'png', '-o', exportDir],
+      { timeout: 30_000, cwd: tmpDir }
+    );
+    const firstImage = await fs.readFile(path.join(exportDir, 'slide-01.png'));
+    expect(firstImage.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
