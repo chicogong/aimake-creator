@@ -807,7 +807,7 @@ export const CALM_STUDIO_SCRIPT = `
             '</div></div></article>'
           );
         })
-        .join('');
+        .join('') || '<p class="search-empty" role="status">没有匹配的模板。试试其他关键词或切换到「全部」。</p>';
     }
 
     // 2. Timely 2026 Current-News Showcase Works Grid
@@ -1060,7 +1060,7 @@ export const CALM_STUDIO_SCRIPT = `
         '<span class="cmdk-kbd">' + esc(c.kbd) + '</span>' +
         '</button>'
       ))
-      .join('');
+      .join('') || '<p class="search-empty" role="status">没有匹配的命令。试试其他关键词。</p>';
     list._cmds = cmds;
   }
 

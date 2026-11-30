@@ -2088,6 +2088,13 @@ export const CALM_STUDIO_CSS = `
     overflow-y: auto;
     padding: 8px;
   }
+  .search-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 16px 12px;
+    color: var(--ink-secondary);
+    font-size: 13px;
+  }
   .cmdk-item {
     width: 100%;
     border: none;

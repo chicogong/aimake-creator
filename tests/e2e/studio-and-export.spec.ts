@@ -28,6 +28,15 @@ test('Aimake 2.0 Calm Studio E2E: renders calm stage, switches template via Visu
     await expect(page.locator('#workspace-name-label')).toBeVisible();
     await expect(page.locator('.loop-stepper .loop-step')).toHaveCount(4);
 
+    await page.locator('#btn-open-cmdk').click();
+    const commandSearch = page.locator('#cmdk-input');
+    await commandSearch.fill('no-matching-template-or-command');
+    await expect(page.locator('#cmdk-list').getByRole('status')).toContainText('没有匹配的命令');
+    await commandSearch.fill('浅色');
+    await expect(page.locator('#cmdk-list button')).toContainText('浅色');
+    await expect(page.locator('#cmdk-list').getByRole('status')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
     // Verify iframe renders slides cleanly on the 85%+ calm stage
     const frame = page.frameLocator('#preview-frame');
     const firstSlideTitle = frame.locator('.aimake-slide').first().locator('h1.slide-title');
@@ -47,6 +56,13 @@ test('Aimake 2.0 Calm Studio E2E: renders calm stage, switches template via Visu
     await page.locator('#btn-open-gallery').click();
     await expect(page.locator('#drawer-gallery')).toHaveClass(/open/);
     await expect(page.locator('#gallery-template-grid .tpl-card')).toHaveCount(36);
+
+    const gallerySearch = page.locator('#gallery-search');
+    await gallerySearch.fill('no-matching-template-or-command');
+    await expect(page.locator('#gallery-template-grid').getByRole('status')).toContainText('没有匹配的模板');
+    await gallerySearch.fill('xhs-neon-tech');
+    await expect(page.locator('#gallery-template-grid .tpl-card')).toHaveCount(1);
+    await expect(page.locator('#gallery-template-grid').getByRole('status')).toHaveCount(0);
 
     // Verify real rendered thumbnail image loads cleanly
     const thumbRes = await page.request.get(`${studio.url}/api/templates/thumb/xhs-neon-tech.png`);
