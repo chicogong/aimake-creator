@@ -327,7 +327,7 @@ export const CALM_STUDIO_SCRIPT = `
     const sc = $('sources-count');
     if (sc) sc.textContent = sources.length ? '(' + sources.length + ')' : '';
     const ec = $('exports-count');
-    if (ec) ec.textContent = exportsList.length ? '(' + exportsList.length + ')' : '';
+    if (ec) ec.textContent = '(' + exportsList.length + ')';
 
     const deckListEl = $('deck-list');
     if (deckListEl) {
@@ -413,54 +413,6 @@ export const CALM_STUDIO_SCRIPT = `
       },
     ];
 
-    const PRESET_DELIVERABLES = [
-      {
-        title: '📕 小红书 3:4 超清卡片',
-        file: 'slide-01~04.png',
-        meta: '3x Retina · 1.4 MB',
-        badge: '小红书',
-        platform: 'xhs',
-        format: 'png',
-        rel: 'exports/slide-01~04.png',
-      },
-      {
-        title: '🟢 微信公众号富文本排版',
-        file: 'vibe-coding-wechat.html',
-        meta: '内联高定样式 · 48 KB',
-        badge: '公众号',
-        platform: 'wechat',
-        format: 'wechat',
-        rel: 'exports/vibe-coding-wechat.html',
-      },
-      {
-        title: '📊 微软原生可编辑演示',
-        file: 'karpathy-vibe-coding.pptx',
-        meta: '矢量形状 · 2.1 MB',
-        badge: 'PPTX',
-        platform: 'pptx',
-        format: 'pptx',
-        rel: 'exports/karpathy-vibe-coding.pptx',
-      },
-      {
-        title: '📄 印刷级矢量高清文档',
-        file: 'karpathy-vibe-coding.pdf',
-        meta: 'Vector · 3.8 MB',
-        badge: 'PDF',
-        platform: 'pdf',
-        format: 'pdf',
-        rel: 'exports/karpathy-vibe-coding.pdf',
-      },
-      {
-        title: '🎬 60fps 动效短视频草稿',
-        file: 'karpathy-vibe-coding.mp4',
-        meta: '1080p H.264 · 14.6 MB',
-        badge: '短视频',
-        platform: 'video',
-        format: 'mp4',
-        rel: 'exports/karpathy-vibe-coding.mp4',
-      },
-    ];
-
     const sourceListEl = $('source-list');
     if (sourceListEl) {
       const userSources = sources.map((s) => ({
@@ -493,41 +445,19 @@ export const CALM_STUDIO_SCRIPT = `
 
     const exportListEl = $('export-list');
     if (exportListEl) {
-      const realExports = exportsList.map((m) => {
-        let title = m.name;
-        let badge = m.format.toUpperCase();
-        if (m.format === 'png') { title = '📕 小红书 3:4 超清卡片'; badge = '小红书'; }
-        else if (m.format === 'html' || m.format === 'wechat') { title = '🟢 微信公众号富文本排版'; badge = '公众号'; }
-        else if (m.format === 'pptx') { title = '📊 微软原生可编辑演示'; badge = 'PPTX'; }
-        else if (m.format === 'pdf') { title = '📄 印刷级矢量高清文档'; badge = 'PDF'; }
-        else if (m.format === 'mp4') { title = '🎬 60fps 动效短视频草稿'; badge = '短视频'; }
-        return {
-          title,
-          file: m.name,
-          meta: (m.format.toUpperCase() + ' · ' + Math.max(1, Math.round(m.size / 1024)) + ' KB'),
-          badge,
-          platform: m.format,
-          format: m.format,
-          rel: m.rel,
-        };
-      });
-
-      const realRelSet = new Set(realExports.map((e) => e.rel));
-      const deliverablesToRender = [
-        ...PRESET_DELIVERABLES.filter((p) => !realRelSet.has(p.rel)),
-        ...realExports,
-      ];
-      if (ec) ec.textContent = '(' + deliverablesToRender.length + ')';
-
-      exportListEl.innerHTML = deliverablesToRender
-        .map((exp) => (
-          '<button class="nav-item" data-preview-media="' + esc(exp.rel) + '" data-media-format="' + esc(exp.format) + '" data-media-title="' + esc(exp.title) + '" data-media-meta="' + esc(exp.meta) + '">' +
-          '<span class="nav-item-main">' +
-          '<span class="nav-item-header-row"><span class="nav-item-title">' + esc(exp.title) + '</span><span class="nav-item-badge">' + esc(exp.badge) + '</span></span>' +
-          '<span class="nav-item-sub">' + esc(exp.file + ' · ' + exp.meta) + '</span>' +
-          '</span></button>'
-        ))
-        .join('');
+      exportListEl.innerHTML = exportsList.length
+        ? exportsList.map((item) => {
+          const formatLabel = item.format.toUpperCase();
+          const sizeLabel = Math.max(1, Math.round(item.size / 1024)) + ' KB';
+          const meta = formatLabel + ' · ' + sizeLabel;
+          const location = item.rel === item.name ? sizeLabel : item.rel + ' · ' + sizeLabel;
+          return '<button class="nav-item" data-preview-media="' + esc(item.rel) + '" data-media-format="' + esc(item.format) + '" data-media-title="' + esc(item.name) + '" data-media-meta="' + esc(meta) + '">' +
+            '<span class="nav-item-main">' +
+            '<span class="nav-item-header-row"><span class="nav-item-title">' + esc(item.name) + '</span><span class="nav-item-badge">' + esc(formatLabel) + '</span></span>' +
+            '<span class="nav-item-sub">' + esc(location) + '</span>' +
+            '</span></button>';
+        }).join('')
+        : '<div class="nav-empty">暂无导出文件。用「导出」生成第一份成品。</div>';
     }
 
     const recentEl = $('recent-workspace-list');
@@ -550,11 +480,9 @@ export const CALM_STUDIO_SCRIPT = `
         : '<div class="nav-empty">暂无其他最近工作区</div>';
     }
 
-    if (state.skills) {
-      const total = state.skills.skills ? state.skills.skills.length : 7;
-      const ready = state.skills.skills
-        ? state.skills.skills.filter((s) => s.status === 'synced' || s.status === 'customized').length
-        : total;
+    if (state.skills && state.skills.skills) {
+      const total = state.skills.skills.length;
+      const ready = state.skills.skills.filter((s) => s.status === 'synced' || s.status === 'customized').length;
       const summaryEl = $('preset-skill-summary');
       if (summaryEl) summaryEl.textContent = ready + '/' + total + ' 预设 Skill 就绪';
     }
@@ -1095,10 +1023,9 @@ export const CALM_STUDIO_SCRIPT = `
     if (format === 'mp4') {
       stage.innerHTML =
         '<div class="export-preview-card">' +
-        '<div class="export-preview-meta-badge">🎬 60fps 动效短视频草稿 · 1080p H.264</div>' +
+        '<div class="export-preview-meta-badge">视频 · ' + esc(meta) + '</div>' +
         '<video controls preload="metadata" src="' + url + '" style="max-width:100%;border-radius:8px;background:#000;display:block;margin-bottom:8px;"></video>' +
         '<div style="font-size:12px;font-weight:600;color:var(--ink);">' + esc(rel) + '</div>' +
-        '<div style="font-size:11px;color:var(--ink-secondary);margin:4px 0 10px;">1080p 60fps 原生视频轨道 · 包含微秒级镜头切片与对齐字幕</div>' +
         '<div class="export-preview-actions">' +
         '<button class="btn btn-primary btn-sm" id="btn-preview-inject-capcut">注入剪映 / CapCut</button>' +
         '<a href="' + url + '" target="_blank" download class="btn btn-sm">下载 MP4</a>' +
@@ -1115,12 +1042,11 @@ export const CALM_STUDIO_SCRIPT = `
     } else if (format === 'png') {
       stage.innerHTML =
         '<div class="export-preview-card">' +
-        '<div class="export-preview-meta-badge">📕 小红书 3:4 超清卡片 · 3x Retina</div>' +
+        '<div class="export-preview-meta-badge">图片 · ' + esc(meta) + '</div>' +
         '<img src="' + url + '" alt="' + esc(rel) + '" id="export-preview-img-target" style="max-width:100%;max-height:280px;object-fit:contain;border-radius:8px;box-shadow:var(--shadow-md);display:block;margin:0 auto 10px;" />' +
         '<div style="font-size:12px;font-weight:600;color:var(--ink);">' + esc(rel) + '</div>' +
-        '<div style="font-size:11px;color:var(--ink-secondary);margin:4px 0 10px;">小红书原生 3:4 超清卡片组 · 3x 视网膜高清防拉伸排版</div>' +
         '<div class="export-preview-actions">' +
-        '<button class="btn btn-primary btn-sm" id="btn-preview-view-canvas">在舞台居中查看</button>' +
+        '<button class="btn btn-primary btn-sm" id="btn-preview-view-canvas">返回作品舞台</button>' +
         '<a href="' + url + '" target="_blank" download class="btn btn-sm">保存高清图片</a>' +
         '</div>' +
         '</div>';
@@ -1132,8 +1058,6 @@ export const CALM_STUDIO_SCRIPT = `
         const viewBtn = $('btn-preview-view-canvas');
         if (viewBtn) viewBtn.addEventListener('click', () => {
           closeAllDrawers();
-          focusSlideInFrame(0);
-          showToast('已在舞台载入小红书 3:4 卡片');
         });
       }, 30);
     } else if (format === 'wechat' || (typeof rel === 'string' && rel.endsWith('.html'))) {
@@ -2506,7 +2430,7 @@ export const CALM_STUDIO_SCRIPT = `
       closeAllModals();
       await refreshState(true);
       await refreshWorkspaceAndEcosystem();
-      showToast('已创建工作区「' + name + '」并实体预设 7 大闭环 Skill');
+      showToast('已创建工作区「' + name + '」并写入预设 Skill');
     } catch (err) {
       showToast('创建工作区失败：' + err.message);
     }
@@ -2652,7 +2576,7 @@ export const CALM_STUDIO_SCRIPT = `
       const res = await apiJson('/api/workspace/agents/configure', { method: 'POST', body: JSON.stringify({}) });
       await refreshWorkspaceAndEcosystem();
       const preserved = (res.preservedCustomFiles || []).length;
-      showToast(preserved ? '已安全同步预设 Skill（保留了 ' + preserved + ' 个手工定制文件）' : '7 大闭环预设 Skill 已全部同步');
+      showToast(preserved ? '已安全同步预设 Skill（保留了 ' + preserved + ' 个手工定制文件）' : '预设 Skill 已同步');
     } catch (err) {
       showToast('同步失败：' + err.message);
     }

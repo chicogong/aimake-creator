@@ -1848,6 +1848,9 @@ export async function startStudioServer(
 
       if (req.method === 'POST' && url.pathname === '/api/markdown') {
         const body = await readJsonBody(req);
+        if (typeof body.rawMarkdown !== 'string') {
+          throw new HttpError(400, 'rawMarkdown must be a string');
+        }
         // Bind to target workspace: if body.workspaceDir is explicitly provided and valid, resolve against it
         const targetWs =
           body.workspaceDir &&
@@ -1888,7 +1891,7 @@ export async function startStudioServer(
           }
         }
 
-        await fs.writeFile(targetAbsPath, String(body.rawMarkdown || ''), 'utf8');
+        await fs.writeFile(targetAbsPath, body.rawMarkdown, 'utf8');
         sendJson(res, 200, { ok: true, deckPath: targetAbsPath, workspaceDir: targetWs });
         return;
       }
@@ -2054,12 +2057,15 @@ export async function startStudioServer(
           fps,
           secondsPerSlide,
         });
+        const firstArtifact = artifacts[0];
         sendJson(res, 200, {
           ok: true,
           artifacts,
           exportBaseDir: exportBase,
           target,
-          publishedUrl: `/api/media/file?rel=${encodeURIComponent(toRelPosix(exportBase, target))}`,
+          publishedUrl: firstArtifact
+            ? `/api/media/file?rel=${encodeURIComponent(toRelPosix(exportBase, firstArtifact))}`
+            : undefined,
         });
         return;
       }

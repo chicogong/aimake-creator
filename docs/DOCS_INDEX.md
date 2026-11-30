@@ -7,6 +7,8 @@
 
 ## 桌面端与样稿
 
+- [九条中文社交稿](../examples/chinese-public-stories/README.md)提供手机教程、生活科普、新闻、假期出行、开源工具和跨圈话题，每条附原始来源。
+
 - [桌面端快速上手](../README.zh-CN.md#开始使用)说明安装方式、工作区和导出依赖。
 - [黑五 AI 比价社交稿](../examples/news-ai-shopping/README.md)包含四页社交图文、短帖、富文本、事实卡和授权实拍。
 - [Bonsai 2.5 新闻样稿](../examples/news-bonsai-27b/README.md)包含来源核对、公众号正文、小红书图文和视频分镜。
@@ -34,7 +36,7 @@
 | :--- | :--- | :--- |
 | [**design/UI_DESIGN_SYSTEM.md**](./design/UI_DESIGN_SYSTEM.md) | **四端统一 UI 设计系统**：Showcase/Atelier 双面色板、CSS Tokens、四语种断行、快捷键与增量组件 | `Active` |
 | [**ARCHITECTURE.md**](./ARCHITECTURE.md) | Aimake Studio 旗舰工坊、核心引擎与 ACP/MCP 协议栈全景架构 | `Active` |
-| [**AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md**](./AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md) | 2.0 Calm Studio 沉浸式单窗工作台与工作区 7 大预设 Skill 交互设计规范 | `Active` |
+| [**AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md**](./AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md) | 2.0 Calm Studio 沉浸式单窗工作台与工作区预设 Skill 交互设计规范 | `Active` |
 | [**INTAKE_ECOSYSTEM_RESEARCH.md**](./INTAKE_ECOSYSTEM_RESEARCH.md) | 多源素材（X、微信、表格、字幕）摄入架构与零凭证抓取技术设计 | `Active` |
 
 ---

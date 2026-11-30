@@ -1729,7 +1729,7 @@ async function runInteractiveWizard(): Promise<void> {
   const action = await p.select({
     message: '你想做什么？',
     options: [
-      { value: 'workspace', label: '初始化创作工作区', hint: '自动实体写入 7 套闭环 Skill，零全局污染' },
+      { value: 'workspace', label: '初始化创作工作区', hint: '将预设 Skill 写入工作区' },
       { value: 'studio', label: '打开本地 Studio 视觉舞台', hint: '实时分镜编辑 + 对话改稿 + 一稿五出' },
       { value: 'import', label: '从 Marp / Slidev Markdown 导入', hint: '迁移现有幻灯片为 .deck.md' },
       { value: 'doctor', label: '环境体检 (doctor)', hint: '检查模板、可选 Chrome / FFmpeg 与 AI CLI' },
@@ -1777,7 +1777,7 @@ async function runInteractiveWizard(): Promise<void> {
     }
 
     const spin = p.spinner();
-    spin.start('正在初始化工作区并写入 7 大闭环 Skill…');
+    spin.start('正在初始化工作区并写入预设 Skill…');
     const targetDir = path.resolve(String(dirInput));
     const ws = await initWorkspace(targetDir, {
       name: String(nameInput),

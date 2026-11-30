@@ -61,10 +61,10 @@ async function assertNoSymlinksRecursive(dirPath: string): Promise<number> {
 }
 
 describe('Aimake 2.0 Workspace Presets & Agent Engine', () => {
-  it('discovers all 7 bundled closed-loop preset skills with valid frontmatter', async () => {
+  it('discovers all bundled closed-loop preset skills with valid frontmatter', async () => {
     const skills = await listPresetSkills();
     expect(skills.map((s) => s.name)).toEqual([...CANONICAL_PRESET_SKILL_ORDER]);
-    expect(skills).toHaveLength(7);
+    expect(skills.map((skill) => skill.name)).toContain('aimake-design-craft');
 
     for (const skill of skills) {
       expect(skill.description.length).toBeGreaterThan(20);
@@ -97,14 +97,14 @@ describe('Aimake 2.0 Workspace Presets & Agent Engine', () => {
       expect(summary.decks.length).toBe(1);
       expect(summary.decks[0].template).toBe(SCENARIO_PRESETS[scenario].defaultTemplate);
       expect(summary.decks[0].slideCount).toBeGreaterThanOrEqual(3);
-      expect(summary.skillsStatus.totalPresetSkills).toBe(7);
+      expect(summary.skillsStatus.totalPresetSkills).toBe(CANONICAL_PRESET_SKILL_ORDER.length);
       expect(summary.skillsStatus.allSynced).toBe(true);
       expect(summary.skillsStatus.zeroSymlinks).toBe(true);
 
       // Verify both .agents/skills and .claude/skills contain real files, NEVER symlinks
       const agentsFileCount = await assertNoSymlinksRecursive(path.join(wsDir, '.agents', 'skills'));
       const claudeFileCount = await assertNoSymlinksRecursive(path.join(wsDir, '.claude', 'skills'));
-      expect(agentsFileCount).toBeGreaterThanOrEqual(8); // 7 SKILL.md + references/templates.md
+      expect(agentsFileCount).toBeGreaterThan(CANONICAL_PRESET_SKILL_ORDER.length);
       expect(claudeFileCount).toBe(agentsFileCount);
 
       for (const skillName of CANONICAL_PRESET_SKILL_ORDER) {
@@ -133,13 +133,26 @@ describe('Aimake 2.0 Workspace Presets & Agent Engine', () => {
     const originalContent = await fs.readFile(humanizerPath, 'utf8');
     await fs.writeFile(humanizerPath, `${originalContent}${customRule}`, 'utf8');
 
-    // Re-materialize without force -> must preserve user's edited skill!
+    const designPath = '.agents/skills/aimake-design-craft/SKILL.md';
+    const claudeDesignPath = '.claude/skills/aimake-design-craft/SKILL.md';
+    const manifestPath = path.join(wsDir, '.aimake', 'skill-manifest.json');
+    const priorManifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+    for (const rel of [designPath, claudeDesignPath]) {
+      await fs.unlink(path.join(wsDir, rel));
+      delete priorManifest.files[rel];
+    }
+    await fs.writeFile(manifestPath, JSON.stringify(priorManifest));
+    const priorInspection = await inspectWorkspaceSkills(wsDir);
+    expect(priorInspection.skills.find((skill) => skill.name === 'aimake-design-craft')?.status).toBe('missing');
+
+    // Add the new preset while preserving the user's edited skill.
     const rerun = await materializeWorkspaceSkills(wsDir, {
       includeClaude: true,
       scenario: 'creator-growth',
       workspaceName: 'Safe Upgrade Lab',
     });
 
+    expect(rerun.writtenFiles).toEqual(expect.arrayContaining([designPath, claudeDesignPath]));
     expect(rerun.preservedCustomFiles).toContain('.agents/skills/aimake-humanizer/SKILL.md');
     expect(rerun.writtenFiles).not.toContain('.agents/skills/aimake-humanizer/SKILL.md');
     expect(rerun.skippedUnchanged).toContain('.agents/skills/aimake-workspace-pilot/SKILL.md');
@@ -147,7 +160,7 @@ describe('Aimake 2.0 Workspace Presets & Agent Engine', () => {
     const afterDisk = await fs.readFile(humanizerPath, 'utf8');
     expect(afterDisk).toContain('Custom Brand Rule');
 
-    // Inspect reports customized for aimake-humanizer and synced for the other 6
+    // Inspect reports customized for aimake-humanizer and synced for the other presets
     const inspection = await inspectWorkspaceSkills(wsDir);
     expect(inspection.zeroSymlinks).toBe(true);
     expect(inspection.allSynced).toBe(false);
@@ -162,7 +175,6 @@ describe('Aimake 2.0 Workspace Presets & Agent Engine', () => {
     const intakeAbs = path.join(wsDir, ...intakeRel.split('/'));
     const oldVersionText = '---\nname: aimake-intake\ndescription: Old v1\n---\nOld content\n';
     await fs.writeFile(intakeAbs, oldVersionText, 'utf8');
-    const manifestPath = path.join(wsDir, '.aimake', 'skill-manifest.json');
     const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
     const crypto = await import('node:crypto');
     manifest.files[intakeRel].sha256 = crypto

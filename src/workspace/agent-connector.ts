@@ -511,7 +511,7 @@ function buildOpenCodeJson(cliPath: string): string {
 
 /**
  * Writes workspace-local ONLY MCP & OpenCode plugin configs inside workspaceDir
- * and materializes all 7 preset skills as independent real files (ZERO symlinks,
+ * and materializes the bundled preset skills as independent real files (ZERO symlinks,
  * ZERO writes to the user's real ~/ home directory).
  */
 export async function configureWorkspaceAgents(
@@ -529,7 +529,7 @@ export async function configureWorkspaceAgents(
     options.includeClaude ??
     (!options.cleanRoot && (hosts.has('claude') || hosts.has('claude-desktop')));
 
-  // 1. Materialize all 7 preset skills as real independent files (NO symlinks)
+  // 1. Materialize the bundled preset skills as real independent files (NO symlinks)
   const materializedSkills = await materializeWorkspaceSkills(absWorkspace, {
     includeClaude,
     force: options.force,

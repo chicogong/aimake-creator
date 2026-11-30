@@ -157,6 +157,14 @@ Security test content
         });
         expect(cliPost.status).toBe(200);
 
+        const incompleteEdit = await fetch(`${studio.url}/api/markdown`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ markdown: '# Misspelled field from a client' }),
+        });
+        expect(incompleteEdit.status).toBe(400);
+        expect(await fs.readFile(deckPath, 'utf8')).toBe('# Updated by CLI');
+
         // 2. Mutating POST with same-origin 127.0.0.1 Origin -> allowed (200)
         const sameOriginPost = await fetch(`${studio.url}/api/markdown`, {
           method: 'POST',

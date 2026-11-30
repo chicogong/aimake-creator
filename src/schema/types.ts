@@ -111,6 +111,7 @@ export interface DeckFrontmatter {
   author?: string;
   handle?: string;
   accentColor?: string;
+  contentAlign?: 'top';
   watermark: boolean;
   fps: number;
   secondsPerSlide: number;

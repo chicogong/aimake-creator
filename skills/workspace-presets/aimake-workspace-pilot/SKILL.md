@@ -23,7 +23,7 @@ You are the orchestrator of an Aimake 2.0 local-first creator workspace. Every f
   - Directory listing of `sources/`, `wiki/`, `briefs/`, `decks/`, `exports/`
 - **Output**:
   - Clear status announcement showing the current pipeline stage (`aimake pipeline`)
-  - Routed execution across skills `1 -> 6` without skipping mandatory gates
+  - Relevant skills selected for the current work and delivery format
 
 ## Workflow Steps
 
@@ -39,11 +39,12 @@ You are the orchestrator of an Aimake 2.0 local-first creator workspace. Every f
    | **Stage ② 萃取 Distill** | New/updated `sources/*.md` not yet distilled into `wiki/` | `aimake-wiki-synth` | Grounded `wiki/*.md` entity cards + updated `wiki/index.md` (`<= 3,000` tokens) |
    | **Stage ② 萃取 Distill** | Audience & slide plan needed for content | `aimake-brief-architect` | `briefs/<slug>.brief.md` (hook, thesis, slide plan, template choice) |
    | **Stage ③ 创作 Create** | Brief ready, or edit / One-Click Remix existing deck | `aimake-deck-composer` | Valid `decks/<slug>.deck.md` synced live to Aimake Studio (`aimake create`) |
+   | **Stage ③ 创作 Create** | Visual direction, layout, images, or a new delivery format | `aimake-design-craft` | Rendered output reviewed for the target format |
    | **Stage ③ 创作 Create** | Draft `.deck.md` needs pre-delivery anti-AI polish | `aimake-humanizer` | Humanized & density-checked `decks/<slug>.deck.md` |
    | **Stage ④ 发布 Publish** | Approved deck ready for multimodal delivery & publishing | `aimake-deliver-narrator` | Deliverables in `exports/`, multi-platform posting (`aimake publish`), & `wiki/published.md` |
 
 3. **Respect Fast-Path Requests Without Breaking Quality Gates**:
-   - If the user asks to **One-Click Remix** an existing deck into a new platform or template, jump directly to `aimake-deck-composer` -> `aimake-humanizer` -> `aimake-deliver-narrator`.
+   - If the user asks to **One-Click Remix** an existing deck into a new platform or template, jump directly to `aimake-deck-composer` -> `aimake-design-craft` -> `aimake-humanizer` -> `aimake-deliver-narrator`.
    - If the user asks to **fix one slide** in an existing deck, edit `decks/<slug>.deck.md` directly (following `aimake-deck-composer` syntax) and run a quick overflow check from `aimake-humanizer`.
    - Never fabricate statistics, quotes, or URLs. If evidence is missing from `sources/` and `wiki/`, ask the user or mark it `[待验证]` / `[UNVERIFIED]`.
 

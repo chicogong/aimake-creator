@@ -36,6 +36,16 @@ import { handleMcpRequest } from '../src/mcp/mcp-server.js';
 import { buildStaticSite } from '../src/site/site-builder.js';
 
 describe('Deck Markdown Parser & Serializer', () => {
+  it('preserves top-aligned content through editing and only enables it when selected', async () => {
+    const deck = parseDeckMarkdown('---\ncontentAlign: top\n---\n# Story\n- Detail');
+    const reparsed = parseDeckMarkdown(serializeDeckMarkdown(deck));
+    const selector = '.aimake-slide:not(.cover-with-photo) .content-zone';
+
+    expect(reparsed.frontmatter.contentAlign).toBe('top');
+    expect((await compileDeckToHtml(reparsed)).html).toContain(selector);
+    expect((await compileDeckToHtml(parseDeckMarkdown('# A typical deck'))).html).not.toContain(selector);
+  });
+
   it('parses slides, metrics, comparisons, code fences with --- inside, and speech blocks cleanly', () => {
     const sample = `---
 title: Test Deck

@@ -163,49 +163,20 @@ export const CALM_STUDIO_MARKUP = `
 
         <div class="nav-group">
           <div class="nav-group-head">
-            <span>已导出成品 <span id="exports-count">(5)</span></span>
+            <span>已导出成品 <span id="exports-count">(0)</span></span>
             <button class="nav-add-btn" id="btn-refresh-exports">刷新</button>
           </div>
           <div class="nav-list" id="export-list">
-            <button class="nav-item" data-preview-media="exports/slide-01.png" data-media-format="png" data-media-title="📕 小红书 3:4 超清卡片" data-media-meta="PNG · 246 KB">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">📕 小红书 3:4 超清卡片</span><span class="nav-item-badge">小红书</span></span>
-                <span class="nav-item-sub">slide-01.png · PNG · 246 KB</span>
-              </span>
-            </button>
-            <button class="nav-item" data-preview-media="exports/karpathy-vibe-coding.wechat.html" data-media-format="wechat" data-media-title="🟢 微信公众号富文本排版" data-media-meta="HTML · 11 KB">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">🟢 微信公众号富文本排版</span><span class="nav-item-badge">公众号</span></span>
-                <span class="nav-item-sub">karpathy-vibe-coding.wechat.html · HTML · 11 KB</span>
-              </span>
-            </button>
-            <button class="nav-item" data-preview-media="exports/karpathy-vibe-coding.pptx" data-media-format="pptx" data-media-title="📊 微软原生可编辑演示" data-media-meta="PPTX · 45 KB">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">📊 微软原生可编辑演示</span><span class="nav-item-badge">PPTX</span></span>
-                <span class="nav-item-sub">karpathy-vibe-coding.pptx · PPTX · 45 KB</span>
-              </span>
-            </button>
-            <button class="nav-item" data-preview-media="exports/karpathy-vibe-coding.pdf" data-media-format="pdf" data-media-title="📄 印刷级矢量高清文档" data-media-meta="PDF · 800 KB">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">📄 印刷级矢量高清文档</span><span class="nav-item-badge">PDF</span></span>
-                <span class="nav-item-sub">karpathy-vibe-coding.pdf · PDF · 800 KB</span>
-              </span>
-            </button>
-            <button class="nav-item" data-preview-media="exports/karpathy-vibe-coding.mp4" data-media-format="mp4" data-media-title="🎬 60fps 动效短视频草稿" data-media-meta="MP4 · 483 KB">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">🎬 60fps 动效短视频草稿</span><span class="nav-item-badge">短视频</span></span>
-                <span class="nav-item-sub">karpathy-vibe-coding.mp4 · MP4 · 483 KB</span>
-              </span>
-            </button>
+            <div class="nav-empty">暂无导出文件。用「导出」生成第一份成品。</div>
           </div>
         </div>
       </div>
 
       <div class="sidebar-footer">
-        <button class="skill-badge-btn" id="btn-open-skills" title="查看并管理当前工作区实体预设的 7 大闭环 Skill（零全局污染）">
+        <button class="skill-badge-btn" id="btn-open-skills" title="查看和同步工作区预设 Skill">
           <span class="skill-badge-left">
             <span class="live-dot"></span>
-            <span id="preset-skill-summary">7/7 预设 Skill 就绪</span>
+            <span id="preset-skill-summary">预设 Skill</span>
           </span>
           <svg class="ic ic-sm" style="color:var(--ink-muted)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.5 10 8l-3.5 3.5"></path></svg>
         </button>
@@ -482,7 +453,7 @@ export const CALM_STUDIO_MARKUP = `
     <div id="recent-workspace-list"></div>
     <div class="popover-sep"></div>
     <button class="nav-item" id="btn-create-workspace-modal">
-      <span class="nav-item-title" style="color:var(--accent);font-weight:600;">+ 新建创作工作区（自动预设 7 大闭环 Skill）</span>
+      <span class="nav-item-title" style="color:var(--accent);font-weight:600;">+ 新建创作工作区</span>
     </button>
     <button class="nav-item" id="btn-open-folder-workspace">
       <span class="nav-item-title">打开本地文件夹作为工作区…</span>
@@ -838,7 +809,7 @@ export const CALM_STUDIO_MARKUP = `
       <div class="drawer-head">
         <div>
           <h3 class="drawer-title" id="title-new-workspace">新建端到端创作工作区</h3>
-          <p class="drawer-sub">将在独立文件夹内实体预设 7 大闭环 Skill，零软链接、零全局污染</p>
+          <p class="drawer-sub">预设 Skill 会写入新工作区</p>
         </div>
         <button class="icon-btn" data-close-modal aria-label="关闭">
           <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>

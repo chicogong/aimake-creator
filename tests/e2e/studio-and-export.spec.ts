@@ -107,7 +107,17 @@ test('imports a local cover photo into an editable portrait deck', async ({ page
     await page.locator('#cover-image-file').setInputFiles(photo);
     await expect(editor).toHaveValue(/!\[lit-page\]\(\.\/assets\/cover-[\da-f]+\.jpg\)/);
     await page.locator('#btn-save-source').click();
-    await expect(frame.locator('img.cover-photo')).toBeVisible();
+    const cover = frame.locator('img.cover-photo');
+    await expect(cover).toBeVisible();
+    await expect(cover).toHaveCSS('object-fit', 'contain');
+    await expect.poll(() => cover.evaluate(async (image) => {
+      await image.ownerDocument.fonts.ready;
+      const title = image.closest('.aimake-slide')?.querySelector('h1');
+      if (!title) return -1;
+      const photoBounds = image.getBoundingClientRect();
+      const titleBounds = title.getBoundingClientRect();
+      return Math.max(photoBounds.top - titleBounds.bottom, titleBounds.top - photoBounds.bottom);
+    })).toBeGreaterThan(0);
     const savedAssets = await fs.readdir(path.join(workspaceDir, 'assets'));
     expect(savedAssets).toHaveLength(1);
     expect(await fs.readFile(path.join(workspaceDir, 'assets', savedAssets[0]!))).toEqual(await fs.readFile(photo));

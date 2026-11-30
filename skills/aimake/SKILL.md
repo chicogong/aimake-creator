@@ -37,6 +37,7 @@ Every high-leverage piece of content flows through four deterministic, local sta
    - Distills raw facts into grounded Karpathy LLM Wiki cards ($\le 3,000$ tokens budget) and structured briefs in `briefs/` with strict `cite:` coordinates.
 3. **Stage ③ 创作 Create (`aimake create` / `aimake new` / `aimake studio`)**:
    - Compiles distilled facts into 36 parametric design templates (Bento Grid, Swiss Grid, Risograph, Tech Keynote), with conversational diff iteration and real-time live preview in Studio.
+   - For visual work, choose typography, color and imagery from the subject and intended format. In a workspace, use `aimake-design-craft` from `.agents/skills/` or `.claude/skills/`. For detailed UI examples, see the [Design Craft guide](https://github.com/chicogong/aimake-creator/blob/main/skills/design-craft/SKILL.md) and inspect the rendered output for readability, image cropping and source attribution.
 4. **Stage ④ 交付 Publish & Render (`aimake render` / `aimake publish` / `aimake share`)**:
    - Compiles `.deck.md` into 6 native formats: **CapCut / 剪映 6-track video drafts**, 3x Retina PNG cards, WeChat inline rich articles, PDF carousels, native editable PPTX, and MP4 video.
 

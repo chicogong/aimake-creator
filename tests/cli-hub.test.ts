@@ -139,7 +139,7 @@ locale: "zh-CN"
       const parsed = JSON.parse(res.stdout);
       expect(parsed.ok).toBe(true);
       expect(parsed.pipeline).toBeDefined();
-      expect(parsed.skillsStatus.totalPresetSkills).toBe(7);
+      expect(parsed.skillsStatus.totalPresetSkills).toBe(8);
       expect(parsed.skillsStatus.zeroSymlinks).toBe(true);
     });
 

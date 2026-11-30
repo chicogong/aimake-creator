@@ -27,6 +27,7 @@ export const CANONICAL_PRESET_SKILL_ORDER = [
   'aimake-wiki-synth',
   'aimake-brief-architect',
   'aimake-deck-composer',
+  'aimake-design-craft',
   'aimake-humanizer',
   'aimake-deliver-narrator',
 ] as const;
@@ -207,6 +208,7 @@ export function buildWorkspaceAgentsMarkdown(options: {
     '- `aimake-wiki-synth` — Distill `sources/` into grounded `wiki/*.md` + `wiki/index.md` with `cite:` coordinates.',
     '- `aimake-brief-architect` — Brief-before-draft gate producing `briefs/<slug>.brief.md`.',
     '- `aimake-deck-composer` — Author and One-Click Remix `decks/*.deck.md` across all 36 built-in templates.',
+    '- `aimake-design-craft` — Set visual direction and inspect rendered work in the intended format.',
     '- `aimake-humanizer` — 4-locale (`zh-CN`/`en`/`ja`/`ko`) anti-AI-slop & visual text-density overflow gate.',
     '- `aimake-deliver-narrator` — Narration pacing, 5-format export to `exports/`, and compounding into `wiki/published.md`.',
     '',
@@ -311,7 +313,7 @@ async function safeWriteMaterializedFile(params: {
 }
 
 /**
- * Materializes all 7 preset skills into <workspace>/.agents/skills/ (and optionally
+ * Materializes the bundled preset skills into <workspace>/.agents/skills/ (and optionally
  * <workspace>/.claude/skills/) as real independent files (ZERO symlinks!), generates
  * AGENTS.md + CLAUDE.md, and records SHA-256 checksums in .aimake/skill-manifest.json
  * to protect user customizations during future upgrades.
@@ -450,7 +452,7 @@ async function detectAnySymlinkInSubtree(targetPath: string): Promise<boolean> {
 }
 
 /**
- * Inspects all 7 preset skills inside a workspace, returning sync status
+ * Inspects the bundled preset skills inside a workspace, returning sync status
  * ('synced' | 'customized' | 'missing' | 'outdated') and verifying zero symlinks.
  */
 export async function inspectWorkspaceSkills(
