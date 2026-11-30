@@ -312,18 +312,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func setupStatusBarItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            if let iconUrl = Bundle.main.url(forResource: "TrayIcon", withExtension: "png"),
-               let img = NSImage(contentsOf: iconUrl) {
-                img.size = NSSize(width: 18, height: 18)
-                img.isTemplate = true
-                button.image = img
-                button.imagePosition = .imageOnly
-                button.title = ""
-            } else if let altIconUrl = Bundle.main.url(forResource: "TrayIcon@2x", withExtension: "png"),
-                      let img = NSImage(contentsOf: altIconUrl) {
-                img.size = NSSize(width: 18, height: 18)
-                img.isTemplate = true
-                button.image = img
+            let iconSize = NSSize(width: 18, height: 18)
+            let icon = NSImage(size: iconSize)
+            // Register both densities at the same point size so AppKit can select one for the display.
+            for resource in ["TrayIcon", "TrayIcon@2x"] {
+                if let url = Bundle.main.url(forResource: resource, withExtension: "png"),
+                   let data = try? Data(contentsOf: url),
+                   let bitmap = NSBitmapImageRep(data: data) {
+                    bitmap.size = iconSize
+                    icon.addRepresentation(bitmap)
+                }
+            }
+
+            if !icon.representations.isEmpty {
+                icon.isTemplate = true
+                button.image = icon
                 button.imagePosition = .imageOnly
                 button.title = ""
             } else {
@@ -2001,6 +2004,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             let windowHeight = Int( contentSize.height.rounded() )
             let menuCount = NSApp.mainMenu?.items.count ?? 0
             let hasStatus = (statusItem != nil)
+            let statusIcon = statusItem?.button?.image
+            let retinaStatusIcon = statusIcon?.representations.contains {
+                $0.pixelsWide == 36 && $0.pixelsHigh == 36 && $0.size == NSSize(width: 18, height: 18)
+            } ?? false
 
             let allChecksPassed = (
                 detectedShell == Self.desktopShellId &&
@@ -2017,6 +2024,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 "windowHeight": windowHeight,
                 "menuCount": menuCount,
                 "hasStatusItem": hasStatus,
+                "hasRetinaStatusIcon": retinaStatusIcon,
                 "pageTitle": pageTitle,
                 "desktopShell": detectedShell,
                 "nativeBridgeVerified": nativeReplyOk,

@@ -205,6 +205,7 @@ test('Native macOS Aimake.app binary E2E: codesign verification, system-synced a
     expect(report.ok).toBe(true);
     expect(report.desktopShell).toBe('appkit-wkwebview');
     expect(report.hasStatusItem).toBe(true);
+    expect(report.hasRetinaStatusIcon).toBe(true);
     expect(report.menuCount).toBeGreaterThanOrEqual(4);
     expect(report.nativeBridgeVerified).toBe(true);
     expect(report.deepLinkTested).toBe(true);
