@@ -29,7 +29,7 @@ test('Studio opens the shared technology samples with local sources, artwork, an
       .getByRole('button', { name: '打开样稿', exact: true }).click();
     const preview = page.frameLocator('#preview-frame');
     await expect(preview.getByRole('heading', { name: '27B 只占 5.9 GB？', exact: true })).toBeVisible();
-    await expect(preview.locator('img.cover-photo').first()).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+    await expect(preview.locator('img.cover-backdrop').first()).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
     expect(await fs.readFile(deckPath, 'utf8')).toBe(original);
 
     const state = await page.request.get(studio.url + '/api/state').then((res) => res.json());

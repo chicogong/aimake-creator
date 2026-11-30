@@ -11,6 +11,7 @@ import type {
   SupportedLocale,
 } from '../schema/types.js';
 import { parseDeckMarkdown, serializeDeckMarkdown } from '../renderer/deck-parser.js';
+import { embeddedCoverPattern } from '../renderer/embedded-cover.js';
 import { humanizeText } from '../wiki/humanizer.js';
 import { isTitleOnlyRequest } from './chat-source-preview.js';
 
@@ -730,12 +731,13 @@ export function classifyIntent(
   return 'freeform';
 }
 
-function serializeSlideSection(deck: DeckDocument, slideIndex: number): string {
+function serializeSlideSection(deck: DeckDocument, slideIndex: number, omitEmbeddedImage = false): string {
   const slide = deck.slides[slideIndex];
   if (!slide) return '';
+  const imageEmbedded = slide.imageUrl && embeddedCoverPattern.test(slide.imageUrl);
   const singleDoc: DeckDocument = {
     frontmatter: deck.frontmatter,
-    slides: [slide],
+    slides: [omitEmbeddedImage && imageEmbedded ? { ...slide, imageUrl: undefined, imagePrompt: undefined } : slide],
   };
   const serialized = serializeDeckMarkdown(singleDoc);
   return serialized.replace(/^---\n[\s\S]*?\n---\n*/, '').trim();
@@ -816,7 +818,7 @@ function buildSlidePrompt(
   const outline = req.deck.slides
     .map((s, idx) => `${idx + 1}. [${s.layout}] ${s.title}${idx === safeIdx ? '  <-- 当前焦点页' : ''}`)
     .join('\n');
-  const activeSlideMd = serializeSlideSection(req.deck, safeIdx);
+  const activeSlideMd = serializeSlideSection(req.deck, safeIdx, true);
   const recentHistory = (req.history || [])
     .slice(-4)
     .map((h) => `${h.role === 'user' ? '用户' : '助手'}: ${h.content}`)
@@ -954,6 +956,11 @@ function applyParsedSlides(
     }
     if (!replacement.speech && originalSlide.speech) {
       replacement.speech = originalSlide.speech;
+    }
+    if (!replacement.imageUrl && originalSlide.imageUrl && embeddedCoverPattern.test(originalSlide.imageUrl)) {
+      replacement.imageUrl = originalSlide.imageUrl;
+      replacement.imagePrompt ??= originalSlide.imagePrompt;
+      replacement.imagePlacement ??= originalSlide.imagePlacement;
     }
     clonedDeck.slides[safeIdx] = replacement;
   }

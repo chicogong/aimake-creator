@@ -7,6 +7,7 @@ import { buildStaticSite } from '../../src/site/site-builder.js';
 import { parseDeckMarkdown } from '../../src/renderer/deck-parser.js';
 import { readCoverImage } from '../../src/renderer/cover-image.js';
 import { CURATED_TECH_SAMPLES } from '../../src/samples/catalog.js';
+import { startStudioServer } from '../../src/studio/studio-server.js';
 
 const portraitDraft = [
   '---',
@@ -65,6 +66,8 @@ test.afterAll(async () => {
 
 test('homepage opens a shared technology sample with a photo and a portable Markdown export', async ({ page }) => {
   await page.goto(baseUrl);
+  await expect(page.locator('header.hero h1')).toHaveText(/尽管想象，\s*自由创作/);
+  await expect(page.getByRole('link', { name: '开始创作', exact: true })).toHaveAttribute('href', '/playground/');
   await expect(page.locator('#works .featured-work')).toHaveCount(CURATED_TECH_SAMPLES.length);
   const remix = page.locator('a[href*="sample=bonsai_27b"]').first();
   await expect(remix).toBeVisible();
@@ -98,6 +101,56 @@ test('homepage opens a shared technology sample with a photo and a portable Mark
   await page.getByRole('button', { name: '预览', exact: true }).click();
   await page.locator('#pg-next-slide').click();
   await expect(frame.getByRole('table')).toContainText('2160 × 2880');
+});
+
+test('hands the same photo draft to local AI and reopens it in Playground', async ({ page }) => {
+  await page.goto(baseUrl + '/playground/?sample=bonsai_27b');
+  const preview = page.frameLocator('#preview-frame');
+  await expect(preview.locator('.cover-backdrop')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(preview.locator('.cover-backdrop')).toHaveCSS('animation-name', 'none');
+
+  await page.locator('#cover-background-file').setInputFiles('examples/news-ai-shopping/assets/shopping.jpg');
+  await expect(preview.getByRole('img', { name: '封面背景图' })).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+  await page.getByRole('button', { name: '本地 AI 改稿' }).click();
+  const handoff = page.getByRole('dialog', { name: '在本地用 AI 改稿' });
+  await expect(handoff.getByRole('link', { name: /在桌面端导入/ })).toHaveAttribute('href', 'aimake://pane/import-draft');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    handoff.getByRole('button', { name: '下载当前稿' }).click(),
+  ]);
+  const portable = await fs.readFile((await download.path())!);
+
+  const workspaceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-ai-handoff-'));
+  const deckPath = path.join(workspaceDir, 'existing.deck.md');
+  const existing = '---\ntitle: Existing work\n---\n\n# Keep me\n';
+  await fs.writeFile(deckPath, existing);
+  const studio = await startStudioServer({ workspaceDir, deckPath });
+  try {
+    await page.goto(studio.url);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('aimake:deeplink', {
+      detail: { url: 'aimake://pane/import-draft' },
+    })));
+    const importer = page.getByRole('dialog', { name: '导入原稿' });
+    await expect(importer).toBeVisible();
+    await importer.locator('input[type=file]').setInputFiles({
+      name: 'bonsai.deck.md', mimeType: 'text/markdown', buffer: portable,
+    });
+    await expect(page.locator('#chat-input')).toBeFocused();
+    await expect(preview.getByRole('img', { name: '封面背景图' })).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+    const { activeDeckRel } = await page.request.get(studio.url + '/api/state').then(res => res.json());
+    expect(await fs.readFile(path.join(workspaceDir, activeDeckRel))).toEqual(portable);
+    expect(await fs.readFile(deckPath, 'utf8')).toBe(existing);
+
+    await page.goto(baseUrl + '/playground/');
+    await page.locator('#pg-draft-file').setInputFiles({
+      name: 'bonsai.deck.md', mimeType: 'text/markdown', buffer: portable,
+    });
+    await expect(preview.getByRole('img', { name: '封面背景图' })).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+  } finally {
+    await studio.close();
+    await fs.rm(workspaceDir, { recursive: true, force: true });
+  }
 });
 
 test('sources appear as a quiet action only when the manuscript has citations', async ({ page }) => {

@@ -488,6 +488,7 @@ function parseSingleSlide(rawChunk: string, index: number, total: number): DeckS
     grid,
     imagePrompt,
     imageUrl,
+    ...(meta['image-placement'] === 'background' ? { imagePlacement: 'background' as const } : {}),
     cite: meta.cite,
     speech,
   };
@@ -558,6 +559,7 @@ export function serializeDeckMarkdown(doc: DeckDocument): string {
     const metaPairs = [`scene: ${s.id}`, `layout: ${s.layout}`];
     if (s.eyebrow) metaPairs.push(`eyebrow: ${s.eyebrow}`);
     if (s.cite) metaPairs.push(`cite: ${s.cite}`);
+    if (s.imagePlacement) metaPairs.push(`image-placement: ${s.imagePlacement}`);
     parts.push(`<!-- ${metaPairs.join(' | ')} -->`);
     parts.push(`# ${s.title}`);
     if (s.subtitle) parts.push(`## ${s.subtitle}`);

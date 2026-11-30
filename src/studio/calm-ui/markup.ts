@@ -77,10 +77,13 @@ export const CALM_STUDIO_MARKUP = `
         <div class="nav-group">
           <div class="nav-group-head">
             <span>作品集 <span id="decks-count"></span></span>
-            <button class="nav-add-btn" id="btn-new-deck">
-              <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"></path></svg>
-              <span>新建</span>
-            </button>
+            <span>
+              <button type="button" class="nav-add-btn" id="btn-import-deck">导入原稿</button>
+              <button class="nav-add-btn" id="btn-new-deck">
+                <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"></path></svg>
+                <span>新建</span>
+              </button>
+            </span>
           </div>
           <div class="nav-list" id="deck-list"></div>
         </div>
@@ -740,6 +743,21 @@ export const CALM_STUDIO_MARKUP = `
     <div class="cmdk-box">
       <input class="cmdk-input" id="cmdk-input" placeholder="输入命令、切换风格、调整外观或打开功能…" autocomplete="off" />
       <div class="cmdk-list" id="cmdk-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal-import-deck" role="dialog" aria-modal="true" aria-labelledby="title-import-deck">
+    <div class="dialog-box">
+      <div class="drawer-head">
+        <h3 class="drawer-title" id="title-import-deck">导入原稿</h3>
+        <button type="button" class="icon-btn" data-close-modal aria-label="关闭">${lucideIcon('x')}</button>
+      </div>
+      <div class="drawer-body">
+        <p>选择下载的 <code>.deck.md</code> 文件。导入后，在当前工作区继续编辑或请 AI 改稿。</p>
+        <input type="file" id="import-deck-file" accept=".md,.markdown" hidden>
+        <button type="button" class="btn btn-primary" id="btn-choose-import-deck">选择 Markdown 原稿</button>
+        <p id="import-deck-status" role="status"></p>
+      </div>
     </div>
   </div>
 

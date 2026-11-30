@@ -313,6 +313,7 @@ export interface InitWorkspaceOptions {
 
 export interface CreateWorkspaceDeckOptions {
   title: string;
+  markdown?: string;
   template?: string;
   locale?: SupportedLocale;
   aspect?: AspectRatio;

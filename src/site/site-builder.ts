@@ -93,7 +93,7 @@ interface LangCopy {
   navEcosystem: string;
   heroTitleMain: string;
   heroTitleAccent: string;
-  heroSub: string;
+  heroSub: [lead: string, details: string];
   primaryCta: string;
   downloadCta: string;
   cliCopyNotice: string;
@@ -137,18 +137,20 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
   zh: {
     htmlLang: 'zh-CN',
     deckLocale: 'zh-CN',
-    siteTitle: 'Aimake Studio 爱创工坊 · 把笔记做成图文、演示和短视频',
+    siteTitle: 'Aimake Studio 爱创工坊 · 尽管想象，自由创作',
     navPlayground: '在线工坊',
     navFlywheel: '创作飞轮',
     navRadar: '灵感雷达',
     navTemplates: '36 套设计模板',
     navCli: '终端 & MCP',
     navEcosystem: '技术架构',
-    heroTitleMain: '把笔记做成',
-    heroTitleAccent: '想分享的作品',
-    heroSub:
-      '把链接、笔记和灵感整理成一份稿子，再做成社交图文、演示文稿或短视频。打开工坊就能试做，在桌面版用本地工作区继续编辑。',
-    primaryCta: '打开在线工坊',
+    heroTitleMain: '尽管想象，',
+    heroTitleAccent: '自由创作',
+    heroSub: [
+      '从构思到交付，在一个工坊完成。',
+      'AI 协助起稿、自动排版，做成图文、演示或短视频。',
+    ],
+    primaryCta: '开始创作',
     downloadCta: '下载 macOS 版',
     cliCopyNotice: '已复制终端命令至剪贴板',
     heroSample: {
@@ -339,18 +341,20 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
   en: {
     htmlLang: 'en',
     deckLocale: 'en',
-    siteTitle: 'Aimake Studio · Turn notes into social cards, presentations, and short videos',
+    siteTitle: 'Aimake Studio · Imagine freely. Make it real.',
     navPlayground: 'Web Playground',
     navFlywheel: 'Flywheel',
     navRadar: 'Trend Radar',
     navTemplates: '36 Design Systems',
     navCli: 'CLI & MCP',
     navEcosystem: 'Ecosystem',
-    heroTitleMain: 'Turn your notes',
-    heroTitleAccent: 'into work worth sharing',
-    heroSub:
-      'Shape links, notes, and ideas into one draft, then make social cards, presentations, or short videos. Start in your browser and keep editing locally in the Mac app.',
-    primaryCta: 'Open Web Studio',
+    heroTitleMain: 'Imagine freely.',
+    heroTitleAccent: 'Make it real.',
+    heroSub: [
+      'From first idea to finished work, all in one studio.',
+      'Draft with AI and use automatic layouts to create social cards, presentations, or short videos.',
+    ],
+    primaryCta: 'Start creating',
     downloadCta: 'Download for macOS',
     cliCopyNotice: 'Command copied to clipboard',
     heroSample: {
@@ -541,18 +545,20 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
   ja: {
     htmlLang: 'ja',
     deckLocale: 'ja',
-    siteTitle: 'Aimake Studio · メモからSNSカード、スライド、短い動画を作成',
+    siteTitle: 'Aimake Studio · 自由に想像して、作品にしよう',
     navPlayground: 'Web プレイグラウンド',
     navFlywheel: '制作フライホイール',
     navRadar: 'トレンドレーダー',
     navTemplates: '36 種デザインシステム',
     navCli: 'CLI & MCP',
     navEcosystem: 'エコシステム',
-    heroTitleMain: 'メモをまとめて、',
-    heroTitleAccent: 'シェアしたくなる作品に',
-    heroSub:
-      'リンクやメモ、アイデアを一つの原稿にまとめ、SNS用カード、スライド、短い動画に。ブラウザですぐに試せて、Macアプリでローカル編集を続けられます。',
-    primaryCta: 'Web Studioを開く',
+    heroTitleMain: '自由に想像して、',
+    heroTitleAccent: '作品にしよう',
+    heroSub: [
+      '構想から完成まで、ひとつの工房で。',
+      'AIで下書きを作り、自動レイアウトでSNSカード、スライド、短い動画に仕上げます。',
+    ],
+    primaryCta: '制作を始める',
     downloadCta: 'macOS版をダウンロード',
     cliCopyNotice: 'コマンドをクリップボードにコピーしました',
     heroSample: {
@@ -735,18 +741,20 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
   ko: {
     htmlLang: 'ko',
     deckLocale: 'ko',
-    siteTitle: 'Aimake Studio · 메모를 소셜 카드, 프레젠테이션, 짧은 영상으로',
+    siteTitle: 'Aimake Studio · 자유롭게 상상하고, 작품으로',
     navPlayground: '웹 플레이그라운드',
     navFlywheel: '플라이휠',
     navRadar: '트렌드 레이더',
     navTemplates: '36 종 디자인 시스템',
     navCli: 'CLI & MCP',
     navEcosystem: '에코시스템',
-    heroTitleMain: '메모를 모아',
-    heroTitleAccent: '공유하고 싶은 작품으로',
-    heroSub:
-      '링크, 메모, 아이디어를 한 편의 원고로 모아 소셜 카드, 프레젠테이션, 짧은 영상으로 만들어 보세요. 브라우저에서 시작하고 Mac 앱에서 로컬 편집을 이어갈 수 있습니다.',
-    primaryCta: '웹 스튜디오 열기',
+    heroTitleMain: '자유롭게 상상하고,',
+    heroTitleAccent: '작품으로',
+    heroSub: [
+      '아이디어부터 완성까지 한곳에서.',
+      'AI로 초안을 만들고 자동 레이아웃으로 소셜 카드, 프레젠테이션, 짧은 영상을 완성하세요.',
+    ],
+    primaryCta: '창작 시작하기',
     downloadCta: 'macOS용 다운로드',
     cliCopyNotice: '명령어가 클립보드에 복사되었습니다',
     heroSample: {
@@ -1701,7 +1709,9 @@ function sharedSiteCss(): string {
       margin: 0 0 27px;
       max-width: 31em;
       line-height: 1.72;
+      text-wrap: pretty;
     }
+    .hero p.lead span { display: block; }
     .hero-cta-group { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
     .hero-cta-group .btn-primary {
       min-width: 0;
@@ -3009,14 +3019,14 @@ function renderLandingHtml(
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${esc(copy.siteTitle)}</title>
-  <meta name="description" content="${esc(copy.heroSub)}" />
+  <meta name="description" content="${esc(copy.heroSub.join(' '))}" />
   ${verificationMetaTags()}
   ${themeHeadScript()}
   <link rel="canonical" href="${canonicalUrl}" />
   <link rel="alternate" hreflang="x-default" href="https://aimake.cc/" />
   ${langs.map((l) => `<link rel="alternate" hreflang="${UI_COPY[l].htmlLang}" href="https://aimake.cc/${l}/" />`).join('\n  ')}
   <meta property="og:title" content="${esc(copy.siteTitle)}" />
-  <meta property="og:description" content="${esc(copy.heroSub)}" />
+  <meta property="og:description" content="${esc(copy.heroSub.join(' '))}" />
   <meta property="og:url" content="${canonicalUrl}" />
   <meta property="og:site_name" content="Aimake" />
   <meta property="og:type" content="website" />
@@ -3033,7 +3043,7 @@ function renderLandingHtml(
           <span>${esc(copy.heroTitleMain)}</span>
           <span class="hero-headline-accent">${esc(copy.heroTitleAccent)}</span>
         </h1>
-        <p class="lead">${esc(copy.heroSub)}</p>
+        <p class="lead">${copy.heroSub.map(line => `<span>${esc(line)}</span>`).join(' ')}</p>
         <div class="hero-cta-group">
           <a class="btn-primary" href="/playground/">
             ${esc(copy.primaryCta)} <span aria-hidden="true">→</span>

@@ -2575,6 +2575,55 @@ export const CALM_STUDIO_SCRIPT = `
     }
   });
 
+  function openDeckImport() {
+    if ($('modal-import-deck').classList.contains('open')) return;
+    openModal('modal-import-deck');
+    $('btn-choose-import-deck').focus();
+  }
+
+  $('btn-import-deck').addEventListener('click', openDeckImport);
+  const deckImportInput = $('import-deck-file');
+  const deckImportButton = $('btn-choose-import-deck');
+  const deckImportStatus = $('import-deck-status');
+  deckImportButton.addEventListener('click', () => deckImportInput.click());
+  deckImportInput.addEventListener('change', async () => {
+    const file = deckImportInput.files[0];
+    const workspaceDir = state.workspaceDir;
+    deckImportInput.value = '';
+    if (!file || deckImportButton.disabled) return;
+    if (!/\\.(?:md|markdown)$/i.test(file.name) || file.size > 8 * 1024 * 1024) {
+      deckImportStatus.textContent = '请选择 8 MB 以内的 Markdown 原稿。';
+      return;
+    }
+    deckImportButton.disabled = true;
+    deckImportStatus.textContent = '正在导入原稿…';
+    try {
+      const markdown = await file.text();
+      if (state.editorDraft) await flushMarkdownDraft(state.editorDraft);
+      const result = await apiJson('/api/workspace/deck/import', {
+        method: 'POST',
+        body: JSON.stringify({ workspaceDir, markdown }),
+      });
+      if (!result.active || state.workspaceDir !== workspaceDir) {
+        deckImportStatus.textContent = '原稿已保存到导入时的工作区。';
+        return;
+      }
+      closeAllModals();
+      state.activeSlideIndex = 0;
+      await refreshState(true);
+      await refreshWorkspaceAndEcosystem();
+      setActiveLoopStep('author');
+      toggleChatPanel(true);
+      $('chat-input').focus();
+      deckImportStatus.textContent = '';
+      showToast('已导入原稿');
+    } catch (error) {
+      deckImportStatus.textContent = error.message;
+    } finally {
+      deckImportButton.disabled = false;
+    }
+  });
+
   // Custom New Deck Modal (Zero window.prompt!)
   $('btn-new-deck').addEventListener('click', () => {
     $('new-deck-title').value = '';
@@ -3313,6 +3362,10 @@ export const CALM_STUDIO_SCRIPT = `
   // Deep link handler exposed for native macOS AimakeApp.swift
   window.__aimakeHandleDeepLink = (rawUrl) => {
     if (!rawUrl) return;
+    if (rawUrl === 'aimake://pane/import-draft') {
+      openDeckImport();
+      return;
+    }
     if (rawUrl === 'aimake://pane/settings') {
       openSettings();
       return;

@@ -107,6 +107,7 @@ import { readMarkdownDraft, writeMarkdownDraft } from './markdown-drafts.js';
 import { buildStudioShellHtml } from './studio-ui.js';
 
 export const MAX_JSON_BODY_BYTES = 512 * 1024;
+const MAX_MARKDOWN_BODY_BYTES = 8 * 1024 * 1024;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -286,8 +287,8 @@ async function readBody(
   return Buffer.concat(chunks);
 }
 
-async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
-  const str = (await readBody(req, MAX_JSON_BODY_BYTES, 'JSON body')).toString('utf8');
+async function readJsonBody(req: http.IncomingMessage, maxBytes = MAX_JSON_BODY_BYTES): Promise<Record<string, unknown>> {
+  const str = (await readBody(req, maxBytes, 'JSON body')).toString('utf8');
   if (!str.trim()) return {};
   try {
     const parsed = JSON.parse(str) as unknown;
@@ -1655,15 +1656,37 @@ export async function startStudioServer(
         return;
       }
 
-      if (req.method === 'POST' && url.pathname === '/api/workspace/deck/create') {
-        const body = await readJsonBody(req);
-        const title = String(body.title || '').trim();
+      if (req.method === 'POST' && ['/api/workspace/deck/create', '/api/workspace/deck/import'].includes(url.pathname)) {
+        const importing = url.pathname.endsWith('/import');
+        const targetWorkspace = workspaceDir;
+        const body = await readJsonBody(req, importing ? MAX_MARKDOWN_BODY_BYTES : MAX_JSON_BODY_BYTES);
+        if (workspaceDir !== targetWorkspace || (importing && body.workspaceDir !== targetWorkspace)) {
+          throw new HttpError(409, '工作区已切换，请重新选择原稿');
+        }
+        let title = String(body.title || '').trim();
+        let markdown: string | undefined;
+        if (importing) {
+          if (typeof body.markdown !== 'string' || !body.markdown.trim() || body.markdown.includes('\0')) {
+            throw new HttpError(400, '请选择有效的 Markdown 原稿');
+          }
+          markdown = body.markdown;
+          const parsed = parseDeckMarkdown(markdown);
+          title = parsed.frontmatter.title || parsed.slides[0]?.title || '导入作品';
+        }
         if (!title) throw new HttpError(400, 'title is required');
-        const created = await createWorkspaceDeck(workspaceDir, {
-          title,
-          template: body.template ? String(body.template) : undefined,
-          locale: body.locale ? (String(body.locale) as SupportedLocale) : undefined,
+        const created = await withWorkspaceWrite(() => {
+          if (workspaceDir !== targetWorkspace) throw new HttpError(409, '工作区已切换，请重新选择原稿');
+          return createWorkspaceDeck(targetWorkspace, {
+            title,
+            markdown,
+            template: body.template ? String(body.template) : undefined,
+            locale: body.locale ? (String(body.locale) as SupportedLocale) : undefined,
+          });
         });
+        if (workspaceDir !== targetWorkspace) {
+          sendJson(res, 200, { ok: true, title, rel: created.relativePath, active: false });
+          return;
+        }
         absDeckPath = created.deckPath;
         if (!explicitExportBase || isInsideAppBundle(exportBase)) {
           exportBase = resolveSafeExportBase(workspaceDir);
@@ -1678,6 +1701,7 @@ export async function startStudioServer(
           title,
           rel: created.relativePath,
           deckPath: created.deckPath,
+          active: true,
         });
         return;
       }
@@ -1933,7 +1957,7 @@ export async function startStudioServer(
       }
 
       if (req.method === 'POST' && url.pathname === '/api/markdown/draft') {
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, MAX_MARKDOWN_BODY_BYTES);
         const targetWs = requireOpenedWorkspace(body.workspaceDir);
         const deckRel = typeof body.deckRel === 'string' ? body.deckRel : '';
         await withWorkspaceWrite(async () => {
@@ -1956,7 +1980,7 @@ export async function startStudioServer(
       if (req.method === 'POST' && url.pathname === '/api/markdown') {
         const activeWorkspace = workspaceDir;
         const activeDeckRel = toRelPosix(activeWorkspace, absDeckPath);
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, MAX_MARKDOWN_BODY_BYTES);
         const targetWs = requireOpenedWorkspace(body.workspaceDir ?? activeWorkspace);
         const deckRel = typeof body.deckRel === 'string' ? body.deckRel : activeDeckRel;
         await withWorkspaceWrite(async () => {

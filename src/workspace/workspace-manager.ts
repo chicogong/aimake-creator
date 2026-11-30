@@ -942,6 +942,12 @@ export async function createWorkspaceDeck(
   const absWorkspace = path.resolve(workspaceDir);
   const decksDir = path.join(absWorkspace, 'decks');
   await fs.mkdir(decksDir, { recursive: true });
+  if (options.markdown !== undefined) {
+    const relative = path.relative(await fs.realpath(absWorkspace), await fs.realpath(decksDir));
+    if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+      throw new Error('作品文件夹需要位于当前工作区内');
+    }
+  }
 
   const config = await readJsonSafe<WorkspaceConfig>(
     path.join(absWorkspace, '.aimake', 'workspace.json')
@@ -957,15 +963,8 @@ export async function createWorkspaceDeck(
   const handle = options.handle || brandKit?.handle || `@${slugify(author)}`;
 
   const baseSlug = slugify(options.slug || options.title);
-  let finalSlug = baseSlug;
-  let counter = 2;
-  while (await fileExists(path.join(decksDir, `${finalSlug}.deck.md`))) {
-    finalSlug = `${baseSlug}-${counter}`;
-    counter++;
-  }
-
   const isEn = locale === 'en';
-  const deck: DeckDocument = {
+  const deck: DeckDocument = options.markdown === undefined ? {
     frontmatter: {
       title: options.title.trim(),
       template,
@@ -1026,11 +1025,22 @@ export async function createWorkspaceDeck(
         metrics: [],
       },
     ],
-  };
+  } : parseDeckMarkdown(options.markdown);
 
-  const deckPath = path.join(decksDir, `${finalSlug}.deck.md`);
+  const markdown = options.markdown ?? serializeDeckMarkdown(deck);
+  let finalSlug = baseSlug;
+  let deckPath = path.join(decksDir, `${finalSlug}.deck.md`);
+  for (let counter = 2; ; counter++) {
+    try {
+      await fs.writeFile(deckPath, markdown, { encoding: 'utf8', flag: 'wx' });
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      finalSlug = `${baseSlug}-${counter}`;
+      deckPath = path.join(decksDir, `${finalSlug}.deck.md`);
+    }
+  }
   const relativePath = `decks/${finalSlug}.deck.md`;
-  await fs.writeFile(deckPath, serializeDeckMarkdown(deck), 'utf8');
 
   if (config) {
     config.activeDeckRel = relativePath;

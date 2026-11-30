@@ -879,6 +879,19 @@ export async function buildWebPlaygroundHtml(
     }
     .plain-action:disabled { opacity: 0.55; cursor: wait; }
     .plain-action[hidden] { display: none; }
+    #cover-background-controls[hidden] { display: none; }
+    #btn-local-ai, #btn-open-draft { margin-inline-start: auto; }
+    .pg-dialog {
+      width: min(420px, calc(100% - 32px)); padding: 20px;
+      background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); font: inherit;
+    }
+    .pg-dialog::backdrop { background: rgba(0, 0, 0, 0.36); }
+    .pg-dialog form, .pg-dialog-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .pg-dialog form { justify-content: space-between; }
+    .pg-dialog h2 { margin: 0; font-size: 16px; }
+    .pg-dialog p { color: var(--ink-muted); line-height: 1.65; font-size: 13px; }
+    .pg-dialog a { text-decoration: none; }
     .icon-btn { width: 30px; padding: 0; }
     .pg-brand {
       display: flex; align-items: center; gap: 7px;
@@ -1380,8 +1393,11 @@ export async function buildWebPlaygroundHtml(
     <aside class="sidebar" id="pg-sidebar" aria-label="工作区导航">
       <div class="sidebar-scroll">
         <div class="nav-group">
-          <div class="nav-group-head">精选样稿</div>
+          <div class="nav-group-head">精选样稿
+            <button type="button" class="plain-action" id="btn-open-draft">打开原稿</button>
+          </div>
           <div class="nav-list" id="pg-deck-list"></div>
+          <input type="file" id="pg-draft-file" accept=".md,.markdown" hidden>
         </div>
       </div>
     </aside>
@@ -1393,6 +1409,7 @@ export async function buildWebPlaygroundHtml(
           <button class="plain-action editor-tab-btn active" id="tab-mode-card" role="tab" aria-selected="true">卡片</button>
           <button class="plain-action editor-tab-btn" id="tab-mode-source" role="tab" aria-selected="false">Markdown</button>
         </div>
+        <button type="button" class="plain-action" id="btn-local-ai" aria-haspopup="dialog">${lucideIcon('wand')} 本地 AI 改稿</button>
       </div>
 
       <div id="card-editor-pane" aria-label="卡片可视化编辑">
@@ -1421,8 +1438,15 @@ export async function buildWebPlaygroundHtml(
           <textarea class="card-textarea" id="card-bullets" rows="4" placeholder="- 第一条论据&#10;- 第二条数据支撑"></textarea>
         </div>
         <div class="card-field">
-          <label for="card-extra">图表、引文与图片</label>
+          <label for="card-extra">图表与引文</label>
           <textarea class="card-textarea" id="card-extra" rows="6" placeholder="保留或编辑本页的图表、指标、对比或金句模块..."></textarea>
+        </div>
+        <div class="card-field" id="cover-background-controls" hidden>
+          <div>
+            <button type="button" class="plain-action" id="btn-cover-background">${lucideIcon('image')} 选择封面背景图</button>
+            <button type="button" class="plain-action" id="btn-cover-inset" hidden>改回插图</button>
+          </div>
+          <input type="file" id="cover-background-file" accept="image/jpeg,image/png" hidden>
         </div>
       </div>
 
@@ -1528,6 +1552,19 @@ export async function buildWebPlaygroundHtml(
       </div>
     </section>
   </main>
+
+  <dialog class="pg-dialog" id="local-ai-dialog" aria-labelledby="local-ai-title">
+    <form method="dialog">
+      <h2 id="local-ai-title">在本地用 AI 改稿</h2>
+      <button type="submit" class="icon-btn" aria-label="关闭">${lucideIcon('x')}</button>
+    </form>
+    <p>把当前稿带到本地工作区，用 OpenCode 等工具改标题、正文或整页。看过改动再应用。</p>
+    <div class="pg-dialog-actions">
+      <button type="button" class="btn btn-primary" id="btn-download-for-ai">下载当前稿</button>
+      <a class="plain-action" href="aimake://pane/import-draft">在桌面端导入 ↗</a>
+    </div>
+    <p>已经打开 127 本地工作台？在作品集点「导入原稿」。</p>
+  </dialog>
 
   <!-- Drawers & Modals -->
   <div class="drawer-backdrop" id="drawer-backdrop"></div>
@@ -1739,16 +1776,16 @@ export async function buildWebPlaygroundHtml(
     }
 
     function setManuscript(markdown, sample, page) {
-      activeSampleKey = Object.hasOwn(SAMPLES, sample) ? sample : DEFAULT_SAMPLE;
+      activeSampleKey = sample === 'imported' || Object.hasOwn(SAMPLES, sample) ? sample : DEFAULT_SAMPLE;
       currentSlideIdx = Number.isInteger(page) ? Math.max(0, page) : 0;
       elInput.value = lastDraftText = markdown;
       if (!Array.from(elSample.options).some(option => option.value === activeSampleKey)) {
-        const title = parseClientMarkdown(SAMPLES[activeSampleKey]).fm.title;
+        const title = parseClientMarkdown(markdown).fm.title || '导入作品';
         elSample.add(new Option(title, activeSampleKey));
       }
       elSample.value = activeSampleKey;
       renderSidebarWorks();
-      compileNow();
+      compileNow(true);
     }
 
     function offerDraft(draft) {
@@ -1841,6 +1878,30 @@ export async function buildWebPlaygroundHtml(
     deckListEl.addEventListener('click', (event) => {
       const key = event.target.closest('[data-sample-key]')?.dataset.sampleKey;
       if (key) loadSampleKey(key);
+    });
+
+    const draftFileInput = document.getElementById('pg-draft-file');
+    document.getElementById('btn-open-draft').addEventListener('click', () => draftFileInput.click());
+    draftFileInput.addEventListener('change', async () => {
+      const file = draftFileInput.files[0];
+      draftFileInput.value = '';
+      if (!file) return;
+      if (!/\\.(?:md|markdown)$/i.test(file.name) || file.size > 8 * 1024 * 1024) {
+        showToast('请选择 8 MB 以内的 Markdown 原稿');
+        return;
+      }
+      try {
+        const markdown = await file.text();
+        if (!markdown.trim() || markdown.includes(String.fromCharCode(0))) throw new Error();
+        const previousDraft = readDraft();
+        setManuscript(markdown, 'imported', 0);
+        storeDraft({ markdown, sample: 'imported', page: 0, context: draftContext });
+        offerDraft(previousDraft);
+        sidebarEl.classList.remove('mobile-open');
+        showToast('已打开原稿');
+      } catch (_) {
+        showToast('原稿无法读取');
+      }
     });
 
     const stepIntake = document.getElementById('step-intake');
@@ -2024,6 +2085,7 @@ export async function buildWebPlaygroundHtml(
         let quote = null;
         let speech = '';
         let image = null;
+        let imagePlacement = '';
         let table = null;
         const extraChunks = [];
 
@@ -2038,6 +2100,7 @@ export async function buildWebPlaygroundHtml(
               if (k === 'eyebrow') eyebrow = v;
               if (k === 'layout') layout = v;
               if (k === 'cite') cite = v;
+              if (k === 'image-placement') imagePlacement = v;
             }
           }
         }
@@ -2111,8 +2174,7 @@ export async function buildWebPlaygroundHtml(
             const embedded = src.length <= MAX_COVER_SIZE && COVER_DATA.test(src) ? src : '';
             const safeImage = builtIn || embedded;
             if (safeImage) {
-              image = { url: safeImage, alt: illustration[1] };
-              extraChunks.push(trim);
+              image = { url: safeImage, alt: illustration[1], markdown: trim };
               continue;
             }
           }
@@ -2162,6 +2224,7 @@ export async function buildWebPlaygroundHtml(
           quote,
           speech,
           image,
+          imagePlacement,
           table,
           rawExtra: extraChunks.join('\\n\\n').trim()
         };
@@ -2352,11 +2415,15 @@ export async function buildWebPlaygroundHtml(
       return isWide ? 46 : 42;
     }
 
-    function renderNativeSlideHtml(slide, idx, total, tpl, aspect, fm) {
+    function renderNativeSlideHtml(slide, idx, total, tpl, aspect, fm, animate) {
       const isWide = aspect === '16:9';
       const isCover = idx === 0 || slide.layout === 'cover';
       const titlePx = autoTitleFontSize(slide.title, isCover, isWide);
       const hiddenStyle = (viewMode === 'single' && idx !== currentSlideIdx) ? ' style="display:none;"' : '';
+      const photoBackground = tpl.id === 'xhs-warm-magazine' && isCover && slide.image && slide.imagePlacement === 'background';
+      const intro = animate && viewMode === 'single' && idx === currentSlideIdx;
+      const photo = slide.image ? '<img src="' + esc(slide.image.url) + '" alt="' + esc(slide.image.alt) +
+        '"' + (photoBackground ? ' class="cover-backdrop"' : '') + '>' : '';
 
       let bodyHtml = '';
 
@@ -2364,9 +2431,8 @@ export async function buildWebPlaygroundHtml(
         bodyHtml += '<div class="aimake-diagram-box">' + renderClientMermaidSvg(slide.diagram.code) + '</div>';
       }
 
-      if (slide.image) {
-        bodyHtml += '<figure class="pg-slide-figure"><img src="' + esc(slide.image.url) + '" alt="' +
-          esc(slide.image.alt) + '"/></figure>';
+      if (photo && !photoBackground) {
+        bodyHtml += '<figure class="pg-slide-figure">' + photo + '</figure>';
       }
 
       if (slide.table) {
@@ -2423,7 +2489,10 @@ export async function buildWebPlaygroundHtml(
       const slideNum = String(idx + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
       const progressScale = ((idx + 1) / Math.max(1, total)).toFixed(3);
 
-      return '<section class="aimake-slide layout-' + esc(slide.layout || 'bullets') + '" id="slide-' + idx + '" data-slide-idx="' + idx + '"' + hiddenStyle + '>' +
+      return '<section class="aimake-slide layout-' + esc(slide.layout || 'bullets') +
+        (photoBackground ? ' photo-background' : '') + (intro ? ' pg-enter' : '') +
+        '" id="slide-' + idx + '" data-slide-idx="' + idx + '"' + hiddenStyle + '>' +
+        (photoBackground ? photo : '') +
         '<div class="progress-track" style="transform:scaleX(' + progressScale + ');"></div>' +
         '<div class="top-bar">' +
           '<span class="eyebrow">' + esc(slide.eyebrow || (tpl.category || 'DECK').toUpperCase()) + '</span>' +
@@ -2448,7 +2517,7 @@ export async function buildWebPlaygroundHtml(
       compileTimeout = setTimeout(compileNow, 80);
     }
 
-    function compileNow() {
+    function compileNow(animate = false) {
       const raw = elInput.value;
       updateGutter();
 
@@ -2485,7 +2554,7 @@ export async function buildWebPlaygroundHtml(
       };
       const dim = nativeDims[aspect] || { w: 1920, h: 1080 };
 
-      const slides = parsed.slides.map((s, idx) => renderNativeSlideHtml(s, idx, totalSlides, tpl, aspect, parsed.fm));
+      const slides = parsed.slides.map((s, idx) => renderNativeSlideHtml(s, idx, totalSlides, tpl, aspect, parsed.fm, animate));
       const slidesHtml = slides.join('') ||
         '<section class="aimake-slide"><div class="content-zone"><h1 class="slide-title">写下第一张卡片的标题</h1></div></section>';
 
@@ -2532,6 +2601,8 @@ export async function buildWebPlaygroundHtml(
         '.content-zone { flex: 1 !important; display: flex !important; flex-direction: column !important; justify-content: flex-start !important; gap: 28px !important; min-height: 0 !important; overflow: hidden !important; margin-top: 16px !important; }\\n' +
         '.pg-slide-figure { margin:0; width:100%; min-height:0; flex:1; overflow:hidden; border-radius:var(--radius, 20px); }\\n' +
         '.pg-slide-figure img { display:block; width:100%; height:100%; object-fit:cover; }\\n' +
+        '@media screen and (prefers-reduced-motion: no-preference) { .pg-preview .pg-enter .slide-title { animation: pg-heading-in 240ms ease-out; } .pg-preview .pg-enter .cover-backdrop { animation: pg-photo-settle 650ms ease-out; } }\\n' +
+        '@keyframes pg-heading-in { from { transform:translateY(12px); opacity:0.65; } } @keyframes pg-photo-settle { from { transform:scale(1.035); } }\\n' +
         '.pg-slide-table { width:100%; border-collapse:collapse; font-size:' + (isWide ? '26px' : '29px') + '; line-height:1.5; color:var(--ink); background:var(--surface); }\\n' +
         '.pg-slide-table th, .pg-slide-table td { border-bottom:1px solid var(--border); padding:20px 24px; text-align:start; }\\n' +
         '.pg-slide-table th { font-weight:700; color:var(--accent); }\\n' +
@@ -2553,7 +2624,7 @@ export async function buildWebPlaygroundHtml(
         '@media print { @page { size:' + (dim.w / 96) + 'in ' + (dim.h / 96) + 'in; margin:0; } body { background:#fff !important; padding:0 !important; height:auto !important; overflow:visible !important; } #aimake-deck-root { zoom:1 !important; gap:0 !important; } .aimake-slide { display:flex !important; break-after:page; box-shadow:none !important; print-color-adjust:exact; } }\\n';
       previewOutput = { dim, frameStyles, slides, locale, slideTheme };
       const fullHtml = '<!DOCTYPE html><html lang="' + locale + '" data-theme="' + slideTheme + '"><head><meta charset="utf-8"/><style>' + frameStyles +
-        '</style></head><body data-width="' + dim.w + '" data-height="' + dim.h + '"><div id="aimake-deck-root">' + slidesHtml + '</div>' + stageScript + '</body></html>';
+        '</style></head><body class="pg-preview" data-width="' + dim.w + '" data-height="' + dim.h + '"><div id="aimake-deck-root">' + slidesHtml + '</div>' + stageScript + '</body></html>';
 
       elFrame.srcdoc = fullHtml;
       elCharCount.textContent = raw.length + ' 字符 · ' + totalSlides + ' 页 · 模板: ' + tpl.id;
@@ -2570,6 +2641,10 @@ export async function buildWebPlaygroundHtml(
     // Card Form Bi-directional Sync
     const cardEyebrow = document.getElementById('card-eyebrow');
     const cardTitle = document.getElementById('card-title');
+    const coverControls = document.getElementById('cover-background-controls');
+    const coverBackgroundInput = document.getElementById('cover-background-file');
+    const coverBackgroundButton = document.getElementById('btn-cover-background');
+    const coverInsetButton = document.getElementById('btn-cover-inset');
     const cardSubtitle = document.getElementById('card-subtitle');
     const cardBullets = document.getElementById('card-bullets');
     const cardExtra = document.getElementById('card-extra');
@@ -2588,6 +2663,8 @@ export async function buildWebPlaygroundHtml(
       if (document.activeElement !== elS) elS.value = slide.subtitle || '';
       if (document.activeElement !== elB) elB.value = (slide.bullets || []).join('\\n');
       if (document.activeElement !== elX) elX.value = slide.rawExtra || '';
+      coverControls.hidden = parsed.fm.template !== 'xhs-warm-magazine' || currentSlideIdx !== 0;
+      coverInsetButton.hidden = slide.imagePlacement !== 'background';
     }
 
     function applyCardFormToMarkdown() {
@@ -2623,6 +2700,7 @@ export async function buildWebPlaygroundHtml(
         if (bulletLines.length) lines.push('', ...bulletLines);
         const ext = document.getElementById('card-extra').value.trim();
         if (ext) lines.push('', ext);
+        if (prevSlide.image) lines.push('', prevSlide.image.markdown);
 
         slidesArr[currentSlideIdx] = lines.join('\\n');
         elInput.value = (fmHeader ? fmHeader.trimEnd() + '\\n\\n' : '') + slidesArr.join('\\n\\n---\\n\\n') + '\\n';
@@ -2636,6 +2714,61 @@ export async function buildWebPlaygroundHtml(
       const el = document.getElementById(id);
       if (el) el.addEventListener('input', applyCardFormToMarkdown);
     }
+
+    function updateCoverBackground(data) {
+      const manuscript = elInput.value.replace(/\\r\\n/g, '\\n');
+      const parsed = parseClientMarkdown(manuscript);
+      const cover = parsed.slides[0];
+      if (!cover || parsed.fm.template !== 'xhs-warm-magazine') return;
+      const fields = cover.commentRaw.replace(/^<!--\\s*|\\s*-->$/g, '').split('|')
+        .map(field => field.trim()).filter(field => field && !/^(?:image-placement|layout)\\s*:/i.test(field));
+      fields.push('layout: cover');
+      if (data) fields.push('image-placement: background');
+      const comment = '<!-- ' + fields.join(' | ') + ' -->';
+      let page = cover.commentRaw ? cover.raw.replace(cover.commentRaw, comment) : comment + '\\n\\n' + cover.raw;
+      if (data) {
+        const image = '![封面背景图](' + data + ')';
+        page = cover.image ? page.replace(cover.image.markdown, image) : page + '\\n\\n' + image;
+      }
+      const offset = manuscript.indexOf(cover.raw, manuscript.match(/^---\\n[\\s\\S]*?\\n---\\n/)?.[0].length || 0);
+      if (offset < 0) return;
+      elInput.value = manuscript.slice(0, offset) + page + manuscript.slice(offset + cover.raw.length);
+      compileNow(true);
+    }
+
+    coverBackgroundButton.addEventListener('click', () => coverBackgroundInput.click());
+    coverInsetButton.addEventListener('click', () => updateCoverBackground(null));
+    coverBackgroundInput.addEventListener('change', async () => {
+      const file = coverBackgroundInput.files[0];
+      const openedManuscript = elInput.value;
+      coverBackgroundInput.value = '';
+      if (!file) return;
+      if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 16 * 1024 * 1024) {
+        showToast('请选择 16 MB 以内的 JPG 或 PNG');
+        return;
+      }
+      try {
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#0c1423';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const data = canvas.toDataURL('image/jpeg', 0.87);
+        if (data.length > MAX_COVER_SIZE || !COVER_DATA.test(data)) throw new Error();
+        if (openedManuscript !== elInput.value) {
+          showToast('当前稿已改变，请重新选择背景图');
+          return;
+        }
+        updateCoverBackground(data);
+      } catch (_) {
+        showToast('背景图无法读取，请换一张图片');
+      }
+    });
 
     const btnCardAdd = document.getElementById('btn-card-add-slide');
     if (btnCardAdd) {
@@ -2703,6 +2836,7 @@ export async function buildWebPlaygroundHtml(
     }
 
     function goToSlide(idx) {
+      const previous = currentSlideIdx;
       currentSlideIdx = Math.max(0, Math.min(totalSlides - 1, idx));
       const ind = document.getElementById('pg-slide-indicator');
       if (ind) ind.textContent = String(currentSlideIdx + 1).padStart(2, '0') + ' / ' + String(totalSlides).padStart(2, '0');
@@ -2712,6 +2846,7 @@ export async function buildWebPlaygroundHtml(
         if (fDoc && viewMode === 'single') {
           fDoc.querySelectorAll('.aimake-slide').forEach((sl, sIdx) => {
             sl.style.display = sIdx === currentSlideIdx ? '' : 'none';
+            if (previous !== currentSlideIdx) sl.classList.toggle('pg-enter', sIdx === currentSlideIdx);
           });
           if (elFrame.contentWindow && elFrame.contentWindow.fitPgStage) {
             elFrame.contentWindow.fitPgStage();
@@ -3006,6 +3141,9 @@ export async function buildWebPlaygroundHtml(
     }
     btnDownloadMd.addEventListener('click', downloadMarkdown);
     document.querySelector('#btn-drawer-download-md button').addEventListener('click', downloadMarkdown);
+    const localAiDialog = document.getElementById('local-ai-dialog');
+    document.getElementById('btn-local-ai').addEventListener('click', () => localAiDialog.showModal());
+    document.getElementById('btn-download-for-ai').addEventListener('click', downloadMarkdown);
 
     // Fullscreen Toggle
     function toggleFullscreen() {

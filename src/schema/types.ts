@@ -98,6 +98,7 @@ export interface DeckSlide {
   grid?: GridItem[];
   imagePrompt?: string;
   imageUrl?: string;
+  imagePlacement?: 'background';
   cite?: string;
   speech?: string;
 }
