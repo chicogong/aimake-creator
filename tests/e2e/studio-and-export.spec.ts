@@ -22,9 +22,18 @@ test('the radar has its own news list, filters, source links and one-click draft
     url: 'https://www.nasa.gov/news-release/nasa-science-cargo-launch-aboard-northrop-grumman-crs-25/',
     publishedAt: new Date().toISOString(), summary: '空间站将验证种植装置在微重力环境下的供水方式。',
   };
+  let releaseWorkspace!: () => void;
+  let releaseFilter!: () => void;
+  const initialWorkspace = new Promise<void>(resolve => { releaseWorkspace = resolve; });
+  const filteredNews = new Promise<void>(resolve => { releaseFilter = resolve; });
   try {
-    await page.route('**/api/radar?*', route => {
+    await page.route('**/api/state', async route => {
+      await initialWorkspace;
+      await route.continue();
+    });
+    await page.route('**/api/radar?*', async route => {
       const query = new URL(route.request().url()).searchParams;
+      if (query.get('category') === 'x') await filteredNews;
       return route.fulfill({ json: { checkedAt: item.publishedAt, items: query.get('category') === 'x' ? [] : [item] } });
     });
     await page.goto(studio.url);
@@ -38,7 +47,14 @@ test('the radar has its own news list, filters, source links and one-click draft
     await expect(story).toContainText(item.summary);
     await expect(radar.getByRole('link', { name: '打开 X' })).toHaveCount(0);
     await expect(page.locator('#gallery-mode-tabs')).toBeHidden();
-    await radar.getByLabel('新闻类型').selectOption('x');
+    // Selecting a source can precede the first workspace response on a cold start.
+    await Promise.all([
+      page.waitForRequest(req => new URL(req.url()).searchParams.get('category') === 'x'),
+      radar.getByLabel('新闻类型').selectOption('x'),
+    ]);
+    releaseWorkspace();
+    await expect(page.locator('#workspace-tabs-list [aria-selected="true"]')).toHaveAttribute('data-workspace-tab', workspaceDir);
+    releaseFilter();
     await expect(radar.getByRole('link', { name: '打开 X' })).toBeVisible();
     await page.keyboard.press('Escape');
     await page.locator('#btn-open-gallery').click();
@@ -75,6 +91,8 @@ test('the radar has its own news list, filters, source links and one-click draft
     expect(await fs.readFile(path.join(workspaceDir, result.rel), 'utf8')).toContain(item.url);
     await expect(radar).toBeHidden();
   } finally {
+    releaseWorkspace();
+    releaseFilter();
     await studio.close();
     await fs.rm(workspaceDir, { recursive: true, force: true });
   }
@@ -172,7 +190,7 @@ test('Aimake 2.0 Calm Studio E2E: renders calm stage, switches template via Visu
     expect(thumbRes.ok()).toBeTruthy();
     expect(thumbRes.headers()['content-type']).toBe('image/png');
 
-    await page.locator('[data-template-id="xhs-neon-tech"]').click();
+    await page.locator('#gallery-template-grid [data-template-id="xhs-neon-tech"]').click();
     await expect(page.locator('#toast')).toContainText('xhs-neon-tech');
     const updatedMd = await fs.readFile(deckPath, 'utf8');
     expect(updatedMd).toContain('template: xhs-neon-tech');
@@ -203,7 +221,8 @@ test('keeps citations accessible in the plain stage controls on a narrow window'
     await page.setViewportSize({ width: 610, height: 750 });
     await page.goto(studio.url);
     await expect(page.locator('#workspace-name-label')).toBeVisible();
-    await page.getByRole('button', { name: '切换工作区栏' }).click();
+    const sidebar = page.getByRole('button', { name: '切换工作区栏' });
+    await expect(sidebar).toHaveAttribute('aria-expanded', 'false');
     const button = page.getByRole('button', { name: '作品引用', exact: true });
     await expect(button).toBeVisible();
     await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -219,6 +238,38 @@ test('keeps citations accessible in the plain stage controls on a narrow window'
     await expect(button).toBeFocused();
     await expect(button).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByRole('toolbar', { name: '舞台快捷栏' }).locator('[aria-current="page"]')).toHaveText('01');
+  } finally {
+    await studio.close();
+    await fs.rm(workspaceDir, { recursive: true, force: true });
+  }
+});
+
+test('touch navigation can open plugins directly from the library and returns focus on dismissal', async ({ page }) => {
+  const workspaceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-narrow-nav-'));
+  const deckPath = path.join(workspaceDir, 'draft.deck.md');
+  await fs.writeFile(deckPath, '# 当前作品');
+  const studio = await startStudioServer({ deckPath, workspaceDir });
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(studio.url);
+    const rail = page.getByRole('button', { name: '切换工作区栏' });
+    await rail.click();
+    await page.locator('[data-loop-step="intake"]').click();
+    await expect(page.locator('#drawer-polish')).toBeVisible();
+    await rail.click();
+    await expect(page.locator('#btn-sidebar-radar')).toBeFocused();
+    await expect(page.locator('.stage-wrap')).toHaveJSProperty('inert', true);
+    await page.getByRole('button', { name: '插件', exact: true }).click();
+    await expect(page.locator('#plugins-title')).toBeFocused();
+    await rail.click();
+    await page.keyboard.press('Escape');
+    await expect(rail).toBeFocused();
+    await expect(page.locator('#drawer-plugins')).toBeVisible();
+    await rail.click();
+    await page.mouse.click(365, 440);
+    await expect(rail).toBeFocused();
+    await expect(page.locator('#sidebar-scrim')).toBeHidden();
+    await expect(page.locator('.stage-wrap')).toHaveJSProperty('inert', false);
   } finally {
     await studio.close();
     await fs.rm(workspaceDir, { recursive: true, force: true });
@@ -254,8 +305,30 @@ test('reads real Markdown and opens delivery in the workspace instead of overlay
     await appearance.click();
     await page.getByRole('radio', { name: '深色', exact: true }).check();
     await expect(root).toHaveCSS('color-scheme', 'dark');
-    await expect(page.locator('#btn-open-export')).toHaveCSS('color', 'rgb(12, 12, 14)');
-    await expect(page.locator('#btn-open-export')).toHaveCSS('background-color', 'rgb(245, 244, 240)');
+    const colors = await page.locator('#btn-open-export').evaluate(button => {
+      const fromToken = (token: string) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(' + token + ')';
+        button.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      };
+      return { accentInk: fromToken('--accent-ink'), accent: fromToken('--accent') };
+    });
+    await expect(page.locator('#btn-open-export')).toHaveCSS('color', colors.accentInk);
+    await expect(page.locator('#btn-open-export')).toHaveCSS('background-color', colors.accent);
+    const luminance = (rgb: string) => rgb.match(/\d+/g)!.slice(0, 3).reduce((sum, component, index) => {
+      const channel = Number(component) / 255;
+      const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      return sum + linear * [0.2126, 0.7152, 0.0722][index]!;
+    }, 0);
+    const [dark, light] = [luminance(colors.accentInk), luminance(colors.accent)].sort((x, y) => x - y);
+    expect((light! + 0.05) / (dark! + 0.05)).toBeGreaterThanOrEqual(4.5);
+    await page.getByRole('radio', { name: '暖纸色' }).check();
+    await expect(root).toHaveAttribute('data-theme', 'paper');
+    await expect(root).toHaveCSS('color-scheme', 'light');
+    await page.getByRole('radio', { name: '深色', exact: true }).check();
     await page.keyboard.press('Escape');
     await expect(appearance).toBeFocused();
     await page.reload();

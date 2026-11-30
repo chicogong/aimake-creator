@@ -1,3 +1,5 @@
+import { WORKSPACE_IMAGES_SCRIPT } from './workspace-images.js';
+import { KNOWLEDGE_READER_SCRIPT } from './knowledge.js';
 import { lucideIcon } from './icons.js';
 
 export const CALM_STUDIO_SCRIPT = `
@@ -15,14 +17,13 @@ export const CALM_STUDIO_SCRIPT = `
     return val[preferred || 'zh'] || val.zh || val['zh-CN'] || val.en || Object.values(val)[0] || '';
   };
   const markdownEditor = $('markdown-editor');
-  const devSession = new URLSearchParams(location.search).get('dev') === '1';
   let devServerInstance;
   const defaultChatMessages = $('chat-messages-list').innerHTML;
   const tabs = new Map();
   const markdownDrafts = new Map();
   const markdownDraftStatus = $('markdown-draft-status');
   let workspaceEpoch = 0;
-  let workspaceTransition = false;
+  let workspaceTransition = null;
   let pendingWrites = 0;
   let settingsTab = 'general';
   let settingsReturnFocus;
@@ -60,6 +61,9 @@ export const CALM_STUDIO_SCRIPT = `
     selectedScenario: 'creator-growth',
     selectedNewDeckTpl: 'xhs-bold-headline',
     selectedRecipeId: '',
+    selectedHost: studioPreferences.aiHost || '',
+    mcpServer: null,
+    aiWorkspaceGoal: false,
     selectedTerminal: studioPreferences.terminal || localStorage.getItem('aimake-terminal') || '',
     appearance: localStorage.getItem('aimake-theme') || window.__AIMAKE_DESKTOP__?.appearance || 'light',
     activeSlideIndex: 0,
@@ -207,26 +211,84 @@ export const CALM_STUDIO_SCRIPT = `
     for (const record of markdownDrafts.values()) flushMarkdownDraft(record, true);
   });
 
+  function workspacePathParts(dir) {
+    return dir.split(/[\\\\/]+/);
+  }
+
+  function workspaceTabLabel(tab) {
+    const peers = [...tabs.values()].filter((other) => other !== tab && other.name === tab.name);
+    if (!peers.length) return tab.name;
+    const parts = workspacePathParts(tab.dir);
+    let depth = 1;
+    while (depth < parts.length && peers.some((other) =>
+      workspacePathParts(other.dir).slice(-depth).join('/') === parts.slice(-depth).join('/')
+    )) depth++;
+    const suffix = parts.slice(-depth);
+    if (suffix.length > 1 && suffix.at(-1) === tab.name) suffix.pop();
+    return tab.name + ' · ' + suffix.join('/');
+  }
+
+  function workspaceCloseButton(tab) {
+    return '<button class="workspace-tab-close" aria-label="关闭 ' + esc(workspaceTabLabel(tab)) +
+      '" data-close-workspace-tab="' + esc(tab.dir) + '">×</button>';
+  }
+
+  function renderWorkspaceMenu() {
+    const query = $('workspace-filter').value.trim().toLocaleLowerCase();
+    const focused = document.activeElement?.dataset.switchWorkspace;
+    const groups = {
+      opened: [...tabs.values()],
+      recent: state.recentWorkspaces.filter((item) => !tabs.has(item.dir)),
+    };
+    let matches = 0;
+    for (const [group, entries] of Object.entries(groups)) {
+      const results = entries.filter((item) => (item.name + ' ' + item.dir).toLocaleLowerCase().includes(query));
+      matches += results.length;
+      $(group + '-workspace-group').hidden = !results.length;
+      const list = $(group + '-workspace-list');
+      list.innerHTML = results.map((item) => {
+        const active = item.dir === state.workspaceDir;
+        const path = esc(item.dir);
+        const close = group === 'opened' && tabs.size > 1 ? workspaceCloseButton(item) : '';
+        return '<div class="workspace-menu-row"><button class="nav-item" data-switch-workspace="' + path + '" title="' + path + '"' +
+          (active ? ' aria-current="true"' : '') + '><span class="nav-item-main">' +
+          '<span class="nav-item-title">' + esc(item.name) + '</span><span class="nav-item-sub">' +
+          '<bdi dir="ltr">' + path + '</bdi></span></span>' + (active ? '<span class="workspace-current">当前</span>' : '') + '</button>' + close + '</div>';
+      }).join('');
+    }
+    $('workspace-no-match').hidden = matches > 0;
+    if (focused) [...$('popover-workspace').querySelectorAll('[data-switch-workspace]')].find((item) =>
+      item.dataset.switchWorkspace === focused)?.focus({ preventScroll: true });
+  }
+
   function renderWorkspaceTabs() {
     const list = $('workspace-tabs-list');
     const focused = document.activeElement?.getAttribute('data-workspace-tab') || '';
     list.innerHTML = [...tabs.values()].map((tab) => {
       const active = tab.dir === state.workspaceDir;
-      const label = esc(tab.name);
+      const label = esc(workspaceTabLabel(tab));
       const path = esc(tab.dir);
-      return '<div class="workspace-tab-item" role="presentation">' +
+      return '<div class="workspace-tab-item' + (active ? ' active' : '') + '" role="presentation">' +
         '<button class="workspace-tab-button" role="tab" aria-selected="' + active + '" tabindex="' + (active ? 0 : -1) +
         '" data-workspace-tab="' + path + '" title="' + path + '">' +
           (active ? '<span id="workspace-name-label">' + label + '</span>' : label) + '</button>' +
-        (tabs.size > 1 ? '<button class="workspace-tab-close" aria-label="关闭 ' + label + '" data-close-workspace-tab="' + path + '">×</button>' : '') +
+        (tabs.size > 1 ? workspaceCloseButton(tab) : '') +
         '</div>';
     }).join('');
+    const current = list.querySelector('.workspace-tab-item.active');
+    if (current) {
+      const itemRect = current.getBoundingClientRect();
+      const listRect = list.getBoundingClientRect();
+      if (itemRect.right > listRect.right) list.scrollLeft += itemRect.right - listRect.right;
+      if (itemRect.left < listRect.left) list.scrollLeft -= listRect.left - itemRect.left;
+    }
+    if ($('popover-workspace').classList.contains('open')) renderWorkspaceMenu();
     if (focused) [...list.querySelectorAll('[role="tab"]')].find((tab) => tab.dataset.workspaceTab === focused)?.focus();
   }
 
   function registerWorkspaceTab() {
     if (!state.workspaceDir) return;
-    const name = state.workspace?.config?.name || state.workspaceDir.split('/').pop();
+    const name = state.workspace?.config?.name || workspacePathParts(state.workspaceDir).at(-1);
     const tab = tabs.get(state.workspaceDir) || { dir: state.workspaceDir, slide: 0 };
     tab.name = name;
     tabs.set(tab.dir, tab);
@@ -237,7 +299,6 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   function rememberWorkspaceTab() {
-    if (state.editorDraft) flushMarkdownDraft(state.editorDraft);
     const tab = tabs.get(state.workspaceDir);
     if (!tab) return;
     tab.deck = state.activeDeckRel;
@@ -268,9 +329,11 @@ export const CALM_STUDIO_SCRIPT = `
     if (modelFormDirty && !confirm('模型设置尚未保存。继续切换并放弃这次修改？')) return false;
     rememberWorkspaceTab();
     const previousDir = state.workspaceDir;
-    workspaceTransition = true;
+    let finishTransition;
+    workspaceTransition = new Promise((resolve) => { finishTransition = resolve; });
     workspaceEpoch++;
     try {
+      if (state.editorDraft) await flushMarkdownDraft(state.editorDraft);
       await apiJson(endpoint, { method: 'POST', body: JSON.stringify(payload) });
       closeAllPopovers();
       closeAllModals();
@@ -288,6 +351,9 @@ export const CALM_STUDIO_SCRIPT = `
         $('chat-messages-list').innerHTML = resume?.messages || defaultChatMessages;
         $('chat-input').value = resume?.chatDraft || '';
         $('ai-custom-goal').value = '';
+        clearAiHandoff();
+        state.aiWorkspaceGoal = false;
+        state.selectedRecipeId = '';
         $('intake-title').value = '';
         $('intake-source-url').value = '';
         $('intake-content').value = '';
@@ -295,6 +361,7 @@ export const CALM_STUDIO_SCRIPT = `
       }
       await refreshWorkspaceAndEcosystem();
       if (resume?.view === 'drawer-radar') openRadar();
+      else if (resume?.view === 'drawer-plugins') openPlugins();
       else if (resume?.view === 'drawer-export') openDrawer('drawer-export', 'deliver');
       else if (resume?.view === 'drawer-polish') {
         openPolishTab(resume.polish || 'wiki');
@@ -310,37 +377,40 @@ export const CALM_STUDIO_SCRIPT = `
       showToast('打开工作区失败：' + err.message);
       return false;
     } finally {
-      workspaceTransition = false;
+      workspaceTransition = null;
+      finishTransition();
     }
   }
 
-  function selectWorkspaceTab(dir, closingDir) {
+  async function selectWorkspaceTab(dir, closingDir) {
+    while (workspaceTransition) await workspaceTransition;
     const tab = tabs.get(dir);
     return changeWorkspace('/api/workspace/switch', { workspaceDir: dir, activeDeckRel: tab?.deck }, tab, closingDir);
   }
 
+  async function closeWorkspaceTab(dir) {
+    if (tabs.size <= 1 || !tabs.has(dir)) return;
+    const tab = tabs.get(dir);
+    const dirty = dir === state.workspaceDir ? markdownEditor.value !== state.editorInitialContent : Boolean(tab.draft);
+    if (dirty && !confirm('这个工作区有未保存的 Markdown。关闭标签后仍可恢复草稿，继续关闭？')) return;
+    if (dir === state.workspaceDir) {
+      const dirs = [...tabs.keys()];
+      const index = dirs.indexOf(dir);
+      await selectWorkspaceTab(dirs[index + 1] || dirs[index - 1], dir);
+    } else {
+      tabs.delete(dir);
+      renderWorkspaceTabs();
+    }
+    if ($('popover-workspace').classList.contains('open')) $('workspace-filter').focus();
+    else $('workspace-tabs-list').querySelector('[aria-selected="true"]')?.focus();
+  }
+
   $('workspace-tabs-list').addEventListener('click', async (event) => {
     const close = event.target.closest('[data-close-workspace-tab]');
-    if (close) {
-      const dir = close.dataset.closeWorkspaceTab;
-      if (tabs.size <= 1) return;
-      const tab = tabs.get(dir);
-      const dirty = dir === state.workspaceDir ? markdownEditor.value !== state.editorInitialContent : Boolean(tab?.draft);
-      if (dirty && !confirm('这个工作区有未保存的 Markdown。关闭标签后仍可恢复草稿，继续关闭？')) return;
-      if (dir === state.workspaceDir) {
-        const dirs = [...tabs.keys()];
-        const index = dirs.indexOf(dir);
-        await selectWorkspaceTab(dirs[index + 1] || dirs[index - 1], dir);
-      } else {
-        tabs.delete(dir);
-        renderWorkspaceTabs();
-      }
-      $('workspace-tabs-list').querySelector('[aria-selected="true"]')?.focus();
-      return;
-    }
+    if (close) return closeWorkspaceTab(close.dataset.closeWorkspaceTab);
     const tab = event.target.closest('[data-workspace-tab]');
     if (tab?.dataset.workspaceTab === state.workspaceDir) {
-      $('btn-workspace-switcher').click();
+      togglePopover('popover-workspace', event.detail === 0);
       return;
     }
     if (tab && await selectWorkspaceTab(tab.dataset.workspaceTab)) {
@@ -348,7 +418,14 @@ export const CALM_STUDIO_SCRIPT = `
     }
   });
   $('workspace-tabs-list').addEventListener('keydown', async (event) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || !event.target.closest('[role="tab"]')) return;
+    const tab = event.target.closest('[role="tab"]');
+    if (!tab) return;
+    if (event.key === 'Delete') {
+      event.preventDefault();
+      tab.parentElement.querySelector('[data-close-workspace-tab]')?.click();
+      return;
+    }
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     const dirs = [...tabs.keys()];
     const index = dirs.indexOf(state.workspaceDir);
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? dirs.length - 1 :
@@ -383,6 +460,7 @@ export const CALM_STUDIO_SCRIPT = `
       if (native?.studioPreferences && !preferencesChanged) {
         studioPreferences = { ...studioPreferences, ...native.studioPreferences };
         state.selectedTerminal = studioPreferences.terminal || state.selectedTerminal;
+        state.selectedHost = studioPreferences.aiHost || state.selectedHost;
         syncPreferences(true);
         renderAgentsPopover();
       }
@@ -392,9 +470,12 @@ export const CALM_STUDIO_SCRIPT = `
   function closeAllPopovers() {
     document.querySelectorAll('.popover.open').forEach((el) => el.classList.remove('open'));
     $('btn-workspace-switcher').setAttribute('aria-expanded', 'false');
+    $('btn-open-ai').setAttribute('aria-expanded', 'false');
   }
 
   function closeAllDrawers(restoreFocus = true) {
+    const pluginsWereOpen = $('drawer-plugins').classList.contains('open');
+    $('btn-open-skills').removeAttribute('aria-current');
     const contextWasOpen = $('context-drawer').classList.contains('open');
     const radarWasOpen = $('drawer-radar').classList.contains('open');
     const stage = document.querySelector('.stage-wrap');
@@ -404,6 +485,13 @@ export const CALM_STUDIO_SCRIPT = `
     $('drawer-backdrop').classList.remove('open');
     document.body.classList.remove('has-wide-drawer');
     if (hadWorkspaceView) setActiveLoopStep('stage');
+    if (pluginsWereOpen) {
+      renderSidebar();
+      if (restoreFocus !== false) {
+        const trigger = $('btn-open-skills');
+        (trigger.closest('[inert]') ? $('btn-toggle-sidebar') : trigger).focus();
+      }
+    }
     if (radarWasOpen) {
       $('btn-sidebar-radar').classList.remove('active');
       $('btn-sidebar-radar').removeAttribute('aria-current');
@@ -452,14 +540,19 @@ export const CALM_STUDIO_SCRIPT = `
     if (el) el.classList.add('open');
   }
 
-  function togglePopover(popId) {
+  function togglePopover(popId, keyboard = false) {
     const target = $(popId);
     if (!target) return;
     const wasOpen = target.classList.contains('open');
     closeAllPopovers();
     if (!wasOpen) {
       target.classList.add('open');
-      if (popId === 'popover-workspace') $('btn-workspace-switcher').setAttribute('aria-expanded', 'true');
+      if (popId === 'popover-workspace') {
+        $('btn-workspace-switcher').setAttribute('aria-expanded', 'true');
+        $('workspace-filter').value = '';
+        renderWorkspaceMenu();
+        (keyboard ? $('workspace-filter') : target).focus();
+      }
     }
 
   }
@@ -477,10 +570,8 @@ export const CALM_STUDIO_SCRIPT = `
     const frame = $('preview-frame');
     if (!frame) return;
     frame.onload = () => {
-      if (state.zoomMode !== 'fit' && frame.contentWindow) {
-        frame.contentWindow.postMessage({ type: 'aimake:zoom', mode: state.zoomMode }, '*');
-      }
       focusSlideInFrame(state.activeSlideIndex);
+      frame.contentWindow?.postMessage({ type: 'aimake:zoom', mode: state.zoomMode }, window.location.origin);
     };
     frame.src = '/api/preview?t=' + Date.now();
   }
@@ -540,16 +631,6 @@ export const CALM_STUDIO_SCRIPT = `
         }
         if (!slideNodes || slideNodes.length === 0) return false;
 
-        if (!doc.getElementById('aimake-calm-frame-overrides')) {
-          const style = doc.createElement('style');
-          style.id = 'aimake-calm-frame-overrides';
-          style.textContent =
-            'html,body{overflow:hidden!important;scrollbar-width:none!important;background:transparent!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;}' +
-            '::-webkit-scrollbar{display:none!important;}' +
-            '#aimake-deck-root.isolate-active-slide{height:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:16px 0!important;box-sizing:border-box!important;}' +
-            '.aimake-slide.aimake-active-focus{margin:0 auto!important;}';
-          (doc.head || doc.documentElement).appendChild(style);
-        }
         const root = doc.getElementById('aimake-deck-root');
         if (root) {
           root.classList.add('isolate-active-slide');
@@ -561,9 +642,6 @@ export const CALM_STUDIO_SCRIPT = `
             node.classList.remove('aimake-active-focus');
           }
         });
-        if (frame.contentWindow && typeof frame.contentWindow.fitStage === 'function') {
-          frame.contentWindow.fitStage();
-        }
         if (doc.documentElement) doc.documentElement.scrollTop = 0;
         if (doc.body) doc.body.scrollTop = 0;
         return true;
@@ -599,22 +677,52 @@ export const CALM_STUDIO_SCRIPT = `
 
   function portfolioCategory(deck) {
     const text = [deck.title, deck.rel, deck.name].filter(Boolean).join(' ').toLowerCase();
-    if (/deepseek|mcp|前沿科技|空间站|太空|模型/.test(text)) return 'tech';
+    if (/deepseek|mcp|genie|bonsai|cygnus|前沿科技|空间站|太空|模型/.test(text)) return 'tech';
     if (/claude|terminal|protocol|executive|工作汇报/.test(text)) return 'work';
     if (/creators|local-first|flywheel|生活复盘/.test(text)) return 'life';
     return 'social';
   }
 
+  const wikiOrganizationGoal = '请在当前工作区调用 aimake-wiki-synth，先读 wiki/index.md 和已有主题页，再核对 sources/ 与 raw/ 的原始材料。针对最有证据的问题写一篇可供下次创作引用的知识笔记。以证据开篇，写清适用范围、来源之间的差异和待核实的问题，给关键结论附上可打开的相对路径和原文坐标。保留旧版本与人工批注，合并重复主题，更新索引，并用 aimake_wiki_lint 检查链接。请交回新增或更新的笔记路径与证据，保持当前作品原稿不变。';
+  function renderAuthorMark(element, name, photo) {
+    const label = name?.trim() || '作';
+    if (photo?.startsWith('data:image/png;base64,')) {
+      if (element.firstElementChild?.getAttribute('src') === photo) return;
+      const image = document.createElement('img');
+      image.alt = '';
+      image.src = photo;
+      element.replaceChildren(image);
+    } else {
+      element.textContent = Array.from(label)[0].toLocaleUpperCase();
+    }
+  }
+
+  let profileDraft;
+  function prepareAuthorForm() {
+    const kit = state.workspace?.brandKit;
+    if (!kit) return;
+    profileDraft = {
+      workspace: state.workspaceDir, avatar: kit.avatar || '',
+      previous: { author: kit.author, handle: kit.handle, avatar: kit.avatar || '' },
+    };
+    $('author-result').textContent = '';
+    $('author-name').value = kit.author;
+    $('author-handle').value = kit.handle;
+    updateProfilePreview();
+  }
+  function updateProfilePreview() {
+    renderAuthorMark($('author-preview'), $('author-name').value, profileDraft?.avatar);
+    $('btn-clear-avatar').hidden = !profileDraft?.avatar;
+  }
+
   function renderSidebar() {
     const ws = state.workspace;
+    renderAuthorMark($('studio-avatar'), ws?.brandKit?.author, ws?.brandKit?.avatar);
+    $('studio-author-name').textContent = ws?.brandKit?.author || '作者资料';
+    if (ws?.brandKit?.author) $('btn-author-profile').title = ws.brandKit.author + ' · 作者资料';
     const decks = (ws && ws.decks) || [];
     const sources = (ws && ws.sources) || [];
     const exportsList = state.media || [];
-
-    const popName = $('pop-ws-name');
-    if (popName) popName.textContent = (ws && ws.config && ws.config.name) || '默认创作工作区';
-    const popPath = $('pop-ws-path');
-    if (popPath) popPath.textContent = state.workspaceDir || '';
 
     const dc = $('decks-count');
     if (dc) dc.textContent = decks.length ? '(' + decks.length + ')' : '';
@@ -631,11 +739,11 @@ export const CALM_STUDIO_SCRIPT = `
         .filter(item => activeCategory === 'all' || item.category === activeCategory);
 
       if (filteredDecks.length === 0) {
-        deckListEl.innerHTML = '<div class="nav-empty">该分类下暂无作品，可在上方切换分类</div>';
+        deckListEl.innerHTML = '<div class="nav-empty">' + (decks.length ? '该分类下暂无作品，可在上方切换分类' : '用「新建作品」或「导入原稿」开始。') + '</div>';
       } else {
         deckListEl.innerHTML = filteredDecks
           .map(({ deck: d, category }) => {
-            const isActive = d.rel === state.activeDeckRel && !$('drawer-radar').classList.contains('open');
+            const isActive = d.rel === state.activeDeckRel && !document.querySelector('.stage-wrap > .workspace-view.open');
             const tplObj = (state.templates || []).find((t) => t.id === d.template);
             const tplShort = tplObj ? locText(tplObj.name).split('·').slice(-1)[0].trim() : (d.template || '作品');
             return (
@@ -654,24 +762,25 @@ export const CALM_STUDIO_SCRIPT = `
     if (sourceListEl) {
       const wikiPages = state.workspace && state.workspace.wikiPages || [];
       const items = [
-        ...sources.map((entry) => ({ ...entry, label: '素材' })),
+        ...sources.filter(entry => !/\\.(?:png|jpe?g)$/i.test(entry.rel)).map((entry) => ({ ...entry, label: '素材' })),
         ...wikiPages.map((entry) => ({ ...entry, label: '知识笔记' })),
       ];
-      if (sc) sc.textContent = '(' + items.length + ')';
+      const images = ws?.images || [];
+      if (sc) sc.textContent = '(' + (items.length + images.length) + ')';
       sourceListEl.innerHTML = items.map((entry) =>
         '<button class="nav-item" data-source-rel="' + esc(entry.rel) + '" aria-current="' + (state.previewSourceRel === entry.rel) + '">' +
         '<span class="nav-item-main"><span class="nav-item-header-row">' +
-        '<span class="nav-item-title">' + esc(entry.name.replace(/\.md$/i, '')) + '</span>' +
+        '<span class="nav-item-title">' + esc(entry.title || entry.name.replace(/\\.md$/i, '')) + '</span>' +
         '<span class="nav-item-badge">' + entry.label + '</span></span>' +
         '<span class="nav-item-sub">' + esc(entry.rel) + '</span></span></button>'
-      ).join('') || '<div class="nav-empty">暂无资料。用「采集」添加一份资料。</div>';
+      ).join('') + imageSidebarRows(images) || '<div class="nav-empty">暂无资料。用「采集」添加一份资料。</div>';
     }
 
     const exportListEl = $('export-list');
     if (exportListEl) {
       if (ec) ec.textContent = '(' + exportsList.length + ')';
       exportListEl.innerHTML = exportsList.map((file) => {
-        const format = file.format.toUpperCase();
+        const format = exportFormatLabel(file.format);
         const meta = Math.max(1, Math.round(file.size / 1024)) + ' KB';
         return '<button class="nav-item" data-preview-media="' + esc(file.rel) + '" data-media-format="' + esc(file.format) + '" data-media-title="' + esc(file.name) + '" data-media-meta="' + esc(meta) + '">' +
           '<span class="nav-item-main"><span class="nav-item-header-row"><span class="nav-item-title">' + esc(file.name) + '</span><span class="nav-item-badge">' + esc(format) + '</span></span>' +
@@ -679,34 +788,8 @@ export const CALM_STUDIO_SCRIPT = `
       }).join('') || '<div class="nav-empty">导出后的文件会出现在这里。</div>';
     }
 
-    const recentEl = $('recent-workspace-list');
-    if (recentEl) {
-      const recents = state.recentWorkspaces || [];
-      recentEl.innerHTML = recents.length
-        ? recents
-            .slice(0, 6)
-            .map((w) => {
-              const active = w.dir === state.workspaceDir;
-              return (
-                '<button class="nav-item' + (active ? ' active' : '') + '" data-switch-workspace="' + esc(w.dir) + '">' +
-                '<span class="nav-item-main">' +
-                '<span class="nav-item-title">' + esc(w.name) + '</span>' +
-                '<span class="nav-item-sub">' + esc(w.dir) + '</span>' +
-                '</span></button>'
-              );
-            })
-            .join('')
-        : '<div class="nav-empty">暂无其他最近工作区</div>';
-    }
 
-    if (state.skills) {
-      const total = state.skills.skills ? state.skills.skills.length : 7;
-      const ready = state.skills.skills
-        ? state.skills.skills.filter((s) => s.status === 'synced' || s.status === 'customized').length
-        : total;
-      const summaryEl = $('preset-skill-summary');
-      if (summaryEl) summaryEl.textContent = ready + '/' + total;
-    }
+
 
   }
 
@@ -755,22 +838,24 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   function renderAgentsPopover() {
-    // 1. Beginner Task Recipes
-    const recipeGrid = $('ai-recipe-grid');
-    if (recipeGrid) {
-      const recipes = state.recipes || [];
-      recipeGrid.innerHTML = recipes
-        .map((r) => {
-          const active = state.selectedRecipeId === r.id ? ' active' : '';
-          return (
-            '<button type="button" class="recipe-chip' + active + '" data-pick-recipe="' + esc(r.id) + '">' +
-            '<strong>' + esc(r.titleZh) + '</strong>' +
-            '<span>' + esc(r.badgeZh) + '</span>' +
-            '</button>'
-          );
-        })
-        .join('');
-    }
+    const hosts = state.agents || [];
+    const selected = hosts.find(host => host.id === state.selectedHost) ||
+      hosts.find(host => host.launchAvailable) || hosts.find(host => host.installed) || hosts[0];
+    state.selectedHost = selected?.id || '';
+    $('ai-host').innerHTML = hosts.map(host => '<option value="' + esc(host.id) + '">' +
+      esc(host.label) + (host.installed ? '' : ' · 未检测到') + '</option>').join('');
+    $('ai-host').value = state.selectedHost;
+    $('ai-recipe').innerHTML = '<option value="">自定义任务</option><option value="workspace-wiki">整理知识库</option>' + (state.recipes || []).map(recipe =>
+      '<option value="' + esc(recipe.id) + '">' + esc(recipe.titleZh) + '</option>').join('');
+    $('ai-recipe').value = state.aiWorkspaceGoal && $('ai-custom-goal').value === wikiOrganizationGoal ? 'workspace-wiki' : state.selectedRecipeId;
+    const register = selected?.workspaceConfig?.status === 'missing';
+    const launch = $('btn-launch-agent');
+    launch.disabled = !selected?.launchAvailable;
+    launch.textContent = register && selected?.launchAvailable ? '接入并打开' : '打开工具';
+    launch.title = selected?.launchAvailable ? '在当前工作区打开所选工具' : '可复制任务，交给已打开的 AI 工具';
+    $('btn-copy-ready-cmd').hidden = !selected || selected.launchMode === 'gui-app';
+    $('btn-copy-ready-cmd').textContent = register ? '接入并复制命令' : '复制终端命令';
+    $('btn-copy-ai-prompt').disabled = !selected;
 
     // 2. Terminal Selector Strip (Auto-detected Ghostty / Warp / iTerm2 / cmux / WezTerm / Kitty / Terminal)
     const termStrip = $('terminal-picker-strip');
@@ -793,38 +878,6 @@ export const CALM_STUDIO_SCRIPT = `
         .join('');
     }
 
-    // 3. GUI vs Terminal AI Agents
-    const agents = state.agents || [];
-    const guiAgents = agents.filter((a) => a.launchMode === 'gui-app');
-    const cliAgents = agents.filter((a) => a.launchMode !== 'gui-app');
-
-    const renderRow = (a, actionText) => {
-      const badge = a.installed
-        ? '<span class="status-pill-tiny">已安装</span>'
-        : '<span class="status-pill-tiny muted">未检测</span>';
-      const isCli = a.launchMode !== 'gui-app';
-      const cmdBtn = isCli
-        ? '<button type="button" class="btn btn-xs" data-copy-cmd-agent="' + esc(a.id) + '" title="复制包含富上下文 prompt 的完整 CLI 运行命令">1-Click 命令</button>'
-        : '';
-      return (
-        '<div class="agent-row">' +
-        '<div class="agent-info">' +
-        '<div class="agent-name">' + esc(a.label) + ' ' + badge + '</div>' +
-        '<div class="agent-sub">' + esc(a.beginnerHintZh || a.discoveryNote || '') + '</div>' +
-        '</div>' +
-        '<div style="display:flex;gap:4px;align-items:center;">' +
-        cmdBtn +
-        '<button type="button" class="btn btn-xs' + (a.installed ? ' btn-primary' : '') + '" data-launch-agent="' + esc(a.id) + '">' +
-        (a.installed ? actionText : '复制指令') +
-        '</button></div></div>'
-      );
-    };
-
-    const guiHost = $('agent-gui-list');
-    if (guiHost) guiHost.innerHTML = guiAgents.map((a) => renderRow(a, '直接打开')).join('');
-
-    const cliHost = $('agent-cli-list');
-    if (cliHost) cliHost.innerHTML = cliAgents.map((a) => renderRow(a, '打开会话')).join('');
   }
 
   function switchGalleryTab(tabName) {
@@ -985,7 +1038,7 @@ export const CALM_STUDIO_SCRIPT = `
             '</div></div></article>'
           );
         })
-        .join('');
+        .join('') || '<p class="nav-empty">没有符合条件的模板。换个关键词或分类试试。</p>';
     }
 
     const sampleGrid = $('gallery-samples-grid');
@@ -1009,59 +1062,65 @@ export const CALM_STUDIO_SCRIPT = `
     // 3. Industry Packs Grid
     const packStrip = $('gallery-pack-strip');
     if (packStrip) {
-      packStrip.innerHTML = packs
-        .map((p) => (
-          '<div class="pack-card">' +
-          '<div class="pack-card-title">' + esc(locText(p.name, 'zh')) + '</div>' +
-          '<div class="pack-card-desc">' + esc(locText(p.description, 'zh')) + '</div>' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;">' +
-          '<span style="font-size:11px;color:var(--ink-muted);">包含 ' + p.templateIds.length + ' 套精品风格</span>' +
-          '<button class="btn btn-xs" data-install-pack="' + esc(p.id + '@' + p.version) + '">装配套件</button>' +
-          '</div></div>'
-        ))
-        .join('');
+      const installed = new Set(state.market.installedIds);
+      const templateById = new Map(templatesAll.map(item => [item.id, item]));
+      packStrip.innerHTML = packs.map(pack => {
+        const members = pack.templateIds.filter(id => templateById.has(id));
+        const installedCount = members.filter(id => installed.has(id)).length;
+        const remaining = members.length - installedCount;
+        const memberButtons = members.map(id =>
+          '<button class="btn btn-ghost btn-sm" data-template-id="' + esc(id) + '">' +
+          esc(locText(templateById.get(id).name, 'zh')) + '</button>'
+        ).join('');
+        return '<article class="pack-card"><div class="pack-card-title">' + esc(locText(pack.name, 'zh')) + '</div>' +
+          '<div class="pack-card-desc">' + esc(locText(pack.description, 'zh')) + '</div>' +
+          '<div class="pack-actions"><details><summary>选用 ' + members.length + ' 套模板</summary>' +
+          '<div class="pack-members">' + memberButtons + '</div></details>' +
+          '<button class="btn btn-xs" data-install-pack="' + esc(pack.spec) + '"' + (remaining ? '' : ' disabled') + '>' +
+          (remaining ? (installedCount ? '补装 ' + remaining + ' 套' : '安装到工作区') : '已安装') + '</button></div></article>';
+      }).join('');
     }
   }
 
-  async function renderSkillsModal() {
-    const host = $('skills-inspector-list');
-    if (!host) return;
-    let report = state.skills;
-    if (!report || !report.skills) {
-      host.innerHTML = '<div class="nav-empty">正在读取工作区预设 Skill…</div>';
-      try {
-        const wsRes = await apiJson('/api/workspace');
-        if (wsRes && wsRes.skills) {
-          state.skills = wsRes.skills;
-          report = state.skills;
-        }
-      } catch (_) {}
-    }
-    if (!report || !report.skills) {
-      host.innerHTML = '<div class="nav-empty">正在读取工作区预设 Skill…</div>';
-      return;
-    }
-    const statusText = {
-      synced: '<span class="status-pill-tiny">实体已同步</span>',
-      customized: '<span class="status-pill-tiny" style="background:var(--accent-soft);color:var(--accent);">已手工定制</span>',
-      outdated: '<span class="status-pill-tiny muted">可安全更新</span>',
-      missing: '<span class="status-pill-tiny muted">待写入</span>',
-    };
-    host.innerHTML = report.skills
-      .map((s) => (
-        '<div class="agent-row">' +
-        '<div class="agent-info">' +
-        '<div class="agent-name">' + esc(s.name) + ' ' + (statusText[s.status] || '') + '</div>' +
-        '<div class="agent-sub">' + esc(s.description) + '</div>' +
-        '</div></div>'
-      ))
-      .join('');
-    const note = $('skills-zero-symlink-note');
-    if (note) {
-      note.textContent = report.hasSymlinks
-        ? '检测到软链接，建议点击右侧重新生成纯实体预设'
-        : '已验证：0 软链接 · 仅存在于本工作区 · 不污染全局目录';
-    }
+  const pluginSkillNames = {
+    'aimake-workspace-pilot': '工作区导航', 'aimake-intake': '采集素材',
+    'aimake-wiki-synth': '整理知识库', 'aimake-brief-architect': '创作简报',
+    'aimake-deck-composer': '编排作品', 'aimake-humanizer': '文字精修',
+    'aimake-deliver-narrator': '交付与旁白',
+  };
+  const hostConfigStatus = {
+    configured: '已有工作区配置', missing: '待接入', custom: '自定义配置',
+    invalid: '配置无法读取', disabled: '已在工具中停用', manual: '需在工具内添加 MCP',
+  };
+
+  function renderPlugins() {
+    const skills = state.skills?.skills || [];
+    const status = { synced: '已同步', customized: '已自定义', outdated: '可更新', missing: '待同步' };
+    $('skills-inspector-list').innerHTML = skills.map(skill =>
+      '<details class="plugin-details"><summary><strong>' + esc(pluginSkillNames[skill.name] || skill.name) +
+      '</strong><small>' + esc(status[skill.status] || skill.status) + '</small></summary><p>' +
+      esc(skill.description) + '</p><code>.agents/skills/' + esc(skill.name) + '/SKILL.md</code></details>'
+    ).join('') || '<p class="plugin-description">暂未读取到工作区技能。</p>';
+    $('plugin-host-list').innerHTML = (state.agents || []).map(host => {
+      const config = host.workspaceConfig || {};
+      const install = host.installed ? '已检测到工具' : '未检测到工具';
+      const label = hostConfigStatus[config.status] || '状态未知';
+      return '<div class="plugin-host"><div><strong>' + esc(host.label) + '</strong><small>' +
+        esc(install + ' · ' + label) + '</small>' +
+        (config.file ? '<code>' + esc(config.file) + '</code>' : '') + '</div>' +
+        (config.status === 'missing' ? '<button class="btn btn-sm" data-register-host="' + esc(host.id) + '">接入</button>' : '') + '</div>';
+    }).join('');
+    $('plugin-mcp-config').textContent = state.mcpServer ? JSON.stringify({ mcpServers: { aimake: state.mcpServer } }, null, 2) : '';
+  }
+
+  function openPlugins() {
+    closeSettings(false);
+    openDrawer('drawer-plugins', 'plugins');
+    $('btn-open-skills').setAttribute('aria-current', 'page');
+    $('plugin-feedback').textContent = '';
+    renderPlugins();
+    renderSidebar();
+    $('plugins-title').focus({ preventScroll: true });
   }
 
   async function refreshState(reloadFrame) {
@@ -1069,6 +1128,13 @@ export const CALM_STUDIO_SCRIPT = `
     const data = await apiJson('/api/state');
     if (epoch !== workspaceEpoch) return;
     state.deck = data.deck;
+    const empty = !data.deck;
+    $('workspace-empty').hidden = !empty;
+    document.body.classList.toggle('empty-workspace', empty);
+    document.querySelectorAll('.topbar [data-loop-step], [data-polish-tab="source"], [data-polish-tab="humanize"]').forEach(button => {
+      button.disabled = empty;
+      if (button.matches('[data-polish-tab]')) button.title = empty ? '先选择或新建一份作品' : '';
+    });
     state.rawMarkdown = data.rawMarkdown;
     state.rawMarkdownHash = data.rawMarkdownHash;
     state.templates = data.templates || [];
@@ -1082,8 +1148,10 @@ export const CALM_STUDIO_SCRIPT = `
       state.skills = null;
       state.media = [];
       state.exportBaseDir = '';
-      state.radar = [];
-      radarRequest++;
+      if (state.workspaceDir || workspaceEpoch > 0) {
+        state.radar = [];
+        radarRequest++;
+      }
       modelFormDirty = false;
       state.chatConfig = null;
       ['cfg-ai-baseurl', 'cfg-ai-model', 'cfg-ai-apikey'].forEach((id) => { $(id).value = ''; });
@@ -1131,6 +1199,7 @@ export const CALM_STUDIO_SCRIPT = `
       state.recentWorkspaces = wsRes.recentWorkspaces || [];
       state.skills = wsRes.skills || null;
       state.agents = wsRes.agents || [];
+      state.mcpServer = wsRes.mcpServer || null;
       state.terminals = wsRes.terminals || [];
       state.recipes = wsRes.recipes || [];
     }
@@ -1161,40 +1230,11 @@ export const CALM_STUDIO_SCRIPT = `
     renderSidebar();
     renderAgentsPopover();
     renderGallery();
-    renderSkillsModal();
+    renderPlugins();
     await loadChatConfig();
   }
 
-  let sourcePreviewRequest = 0;
-
-  function resetSourcePreview() {
-    sourcePreviewRequest++;
-    state.previewSourceRel = '';
-    $('source-reader-path').textContent = '';
-    $('source-reader-content').textContent = '从左侧选择 Markdown 或文本资料。';
-    $('wiki-inspection').open = false;
-  }
-
-  async function showSourcePreview(rel) {
-    const request = ++sourcePreviewRequest;
-    state.previewSourceRel = rel;
-    document.querySelectorAll('[data-source-rel]').forEach((item) => {
-      item.setAttribute('aria-current', String(item.dataset.sourceRel === rel));
-    });
-    const reader = $('source-reader-content');
-    $('source-reader-path').textContent = rel;
-    if (!/\.(md|txt)$/i.test(rel)) {
-      reader.textContent = '这里可以预览 Markdown 和纯文本。';
-      return;
-    }
-    reader.textContent = '正在读取资料…';
-    try {
-      const res = await apiJson('/api/workspace/source/preview?rel=' + encodeURIComponent(rel));
-      if (request === sourcePreviewRequest) reader.innerHTML = res.html;
-    } catch (err) {
-      if (request === sourcePreviewRequest) reader.textContent = '读取资料失败：' + err.message;
-    }
-  }
+  ${KNOWLEDGE_READER_SCRIPT}
 
   async function refreshWikiOverview() {
     const box = $('wiki-summary-box');
@@ -1213,6 +1253,15 @@ export const CALM_STUDIO_SCRIPT = `
     }
   }
 
+  async function refreshWorkspaceFiles() {
+    const epoch = workspaceEpoch;
+    const result = await apiJson('/api/workspace/files');
+    if (!workspaceTransition && epoch === workspaceEpoch && result.workspace?.workspaceDir === state.workspaceDir) {
+      state.workspace = result.workspace;
+      renderSidebar();
+    }
+  }
+
   function connectLiveEvents() {
     if (state.sse) {
       try { state.sse.close(); } catch (_) {}
@@ -1225,14 +1274,16 @@ export const CALM_STUDIO_SCRIPT = `
         if (msg.type === 'connected') {
           const serverChanged = devServerInstance && devServerInstance !== msg.instance;
           devServerInstance = msg.instance;
-          if (devSession && serverChanged) {
+          if (serverChanged) {
             const otherDraft = [...tabs.values()].some((tab) => tab.dir !== state.workspaceDir && tab.draft);
-            if (markdownEditor.value !== state.editorInitialContent || otherDraft) {
-              showToast('界面代码已更新。保存各标签的源码后刷新窗口。');
+            if (markdownEditor.value !== state.editorInitialContent || otherDraft || editingNote || !$('new-wiki-note').hidden) {
+              showToast('本地服务已重启。请保留编辑内容，刷新后重新打开工作区。');
             } else {
               location.reload();
             }
+            return;
           }
+          if (!workspaceTransition) await refreshWorkspaceFiles();
           return;
         }
         if (workspaceTransition) return;
@@ -1245,6 +1296,9 @@ export const CALM_STUDIO_SCRIPT = `
           showLiveSyncBanner(msg.message || '检测到工作区作品已更新，舞台已实时同步');
         } else if (msg.type === 'workspace-changed') {
           await refreshWorkspaceAndEcosystem();
+          if (!editingNote && state.previewSourceRel && msg.files?.includes(state.previewSourceRel)) {
+            await showSourcePreview(state.previewSourceRel, previewLine);
+          }
         }
       } catch (_) {}
     };
@@ -1303,7 +1357,7 @@ export const CALM_STUDIO_SCRIPT = `
       { label: '一键去 AI 味精修（四语种 Humanizer）', kbd: 'H', run: () => { openPolishTab('humanize'); openDrawer('drawer-polish', 'stage'); } },
       { label: '采集素材到工作区知识库（① 素材入库）', kbd: 'I', run: () => { openPolishTab('intake'); openDrawer('drawer-polish', 'intake'); } },
       { label: '编辑 Markdown 源码 (.deck.md)', kbd: '⌘E', run: openSourceEditor },
-      { label: '管理工作区实体预设 Skill（零全局污染）', kbd: 'S', run: () => { renderSkillsModal(); openModal('modal-skills'); } },
+      { label: '插件 · 创作技能与 AI 工具接入', kbd: 'S', run: openPlugins },
       { label: '新建端到端创作工作区', kbd: 'W', run: () => openModal('modal-new-workspace') },
       { label: '外观：跟随系统', kbd: '系统', run: () => { applyAppearance('system'); showToast('外观已设为跟随系统'); } },
       { label: '外观：浅色', kbd: '浅色', run: () => { applyAppearance('light'); showToast('已切换为浅色模式'); } },
@@ -1339,6 +1393,7 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   function openSourceEditor() {
+    if (!state.deck) { $('btn-new-deck').click(); return; }
     openPolishTab('source');
     openDrawer('drawer-polish', 'author');
     markdownEditor.focus();
@@ -1348,17 +1403,25 @@ export const CALM_STUDIO_SCRIPT = `
     document.querySelectorAll('[data-polish-tab]').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-polish-tab') === tab);
     });
-    ['humanize', 'intake', 'source', 'wiki'].forEach((name) => {
+    ['humanize', 'intake', 'source', 'wiki', 'images'].forEach((name) => {
       const panel = $('polish-panel-' + name);
       if (panel) panel.style.display = name === tab ? 'block' : 'none';
     });
-    const titles = { humanize: '文字精修', intake: '添加素材', source: '源码编辑器', wiki: '资料库' };
+    if (tab === 'images') renderWorkspaceImage();
+    const titles = { images: '图片素材', humanize: '文字精修', intake: '添加素材', source: '源码编辑器', wiki: '资料库' };
     $('polish-drawer-title').textContent = titles[tab];
+    if (tab === 'wiki' && !state.previewSourceRel && state.workspace?.wikiPages?.length) {
+      showSourcePreview('wiki/index.md');
+    }
   }
 
-  function previewExportItem(rel, format, title, meta) {
+  function exportFormatLabel(format) {
+    return format === 'wechat' || format === 'wechat.html' ? '公众号 HTML' : format.toUpperCase();
+  }
+
+  function previewExportItem(rel, format, title, meta, fileUrl) {
     const stage = $('export-preview-stage');
-    const url = '/api/media/file?rel=' + encodeURIComponent(rel);
+    const url = esc(fileUrl || '/api/media/file?rel=' + encodeURIComponent(rel));
     const fileName = title || rel.split('/').pop();
     let media = '';
     if (format === 'mp4') {
@@ -1369,7 +1432,7 @@ export const CALM_STUDIO_SCRIPT = `
     const inline = ['html', 'wechat', 'wechat.html', 'pdf'].includes(format);
     stage.innerHTML = '<div class="export-preview-card">' +
       '<strong>' + esc(fileName) + '</strong>' +
-      '<span class="delivery-note">' + esc(format.toUpperCase() + (meta ? ' · ' + meta : '')) + '</span>' +
+      '<span class="delivery-note">' + esc(exportFormatLabel(format) + (meta ? ' · ' + meta : '')) + '</span>' +
       media +
       '<a href="' + url + '" target="_blank" rel="noopener"' + (inline ? '' : ' download') + ' class="btn btn-sm">' +
       (inline ? '打开文件' : '下载文件') + '</a></div>';
@@ -1397,49 +1460,60 @@ export const CALM_STUDIO_SCRIPT = `
     }, duration);
   }
 
-  async function copyWeChatRichText(triggerBtn) {
-    const origHtml = triggerBtn ? (triggerBtn.dataset.origHtml || triggerBtn.innerHTML) : null;
-    if (triggerBtn) {
-      triggerBtn.dataset.origHtml = origHtml;
-      triggerBtn.innerHTML = '${lucideIcon('loader', 'ic ic-sm spin')} 正在排版…';
-      triggerBtn.classList.add('btn-loading-anim');
-      triggerBtn.disabled = true;
+  async function copyWeChatRichText(button) {
+    if (button.disabled) return;
+    const original = button.innerHTML;
+    const epoch = workspaceEpoch;
+    const deck = state.activeDeckRel;
+    button.dataset.origHtml = original;
+    button.disabled = true;
+    button.textContent = '正在排版…';
+    let copied = false;
+    try {
+      if (navigator.clipboard?.write && window.ClipboardItem) {
+        const html = apiJson('/api/wechat').then(result => result.html);
+        // Construct the item while the click still grants clipboard access in WebKit.
+        const item = new ClipboardItem({
+          'text/html': html.then(text => new Blob([text], { type: 'text/html' })),
+          'text/plain': html.then(text => new Blob([
+            new DOMParser().parseFromString(text, 'text/html').body.textContent,
+          ], { type: 'text/plain' })),
+        });
+        await navigator.clipboard.write([item]);
+        copied = true;
+      }
+    } catch (_) {
+      // A denied clipboard still permits a local HTML handoff.
     }
     try {
-      const res = await apiJson('/api/wechat');
-      if (res.html) {
-        if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
-          const blob = new Blob([res.html], { type: 'text/html' });
-          const plainText = res.html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-          const textBlob = new Blob([plainText], { type: 'text/plain' });
-          await navigator.clipboard.write([
-            new ClipboardItem({ 'text/html': blob, 'text/plain': textBlob })
-          ]).catch(async () => {
-            await navigator.clipboard.writeText(res.html).catch(() => {});
-          });
-        } else if (navigator.clipboard) {
-          await navigator.clipboard.writeText(res.html).catch(() => {});
-        }
+      if (epoch !== workspaceEpoch || deck !== state.activeDeckRel) return;
+      const file = await runExport('wechat');
+      if (copied) {
+        triggerButtonFeedback(button, '${lucideIcon('check', 'ic ic-sm')} 已复制富文本');
+        showToast(file ? '公众号富文本已复制，HTML 已保存在工作区。' : '公众号富文本已复制，本地文件导出失败。');
+      } else if (file) {
+        showToast('剪贴板未写入。请打开公众号 HTML 文件，从页面复制正文。');
       }
-      if (triggerBtn) {
-        triggerBtn.classList.remove('btn-loading-anim');
-        triggerButtonFeedback(triggerBtn, '${lucideIcon('check', 'ic ic-sm')} 已复制富文本 ✓');
+    } finally {
+      if (!button.classList.contains('btn-success-anim')) {
+        button.innerHTML = original;
+        button.disabled = false;
+        delete button.dataset.origHtml;
       }
-      showToast('已复制微信公众号富文本！已带入内联排版，可直接粘贴至公众号后台');
-      return res;
-    } catch (err) {
-      if (triggerBtn) {
-        triggerBtn.classList.remove('btn-loading-anim');
-        if (origHtml) triggerBtn.innerHTML = origHtml;
-        triggerBtn.disabled = false;
-        delete triggerBtn.dataset.origHtml;
-      }
-      showToast('公众号复制失败：' + err.message);
-      throw err;
     }
   }
 
+  let exportRequest = 0;
   async function runExport(format, narrate) {
+    const request = ++exportRequest;
+    const epoch = workspaceEpoch;
+    try { await initialWorkspaceState; }
+    catch (error) { showToast('无法读取作品：' + error.message); return; }
+    if (epoch !== workspaceEpoch || !state.activeDeckRel) return;
+    const project = state.workspaceDir;
+    const manuscript = state.activeDeckRel;
+    const current = () => epoch === workspaceEpoch && project === state.workspaceDir && manuscript === state.activeDeckRel;
+
     let activeBtn = null;
     if (format === 'mp4' && narrate) {
       activeBtn = $('btn-export-mp4-narrated');
@@ -1466,16 +1540,25 @@ export const CALM_STUDIO_SCRIPT = `
       const secondsPerSlide = Number(($('export-sps') && $('export-sps').value) || 2);
       const res = await apiJson('/api/export', {
         method: 'POST',
-        body: JSON.stringify({ format, fps, secondsPerSlide, narrate }),
+        body: JSON.stringify({ format, fps, secondsPerSlide, narrate, workspaceDir: project, deckRel: manuscript }),
       });
-      await refreshWorkspaceAndEcosystem();
-      const exportedFile = state.media.find((file) => file.absPath === res.artifacts?.[0]);
-      if (exportedFile) previewExportItem(exportedFile.rel, exportedFile.format);
+      const relative = res.fileUrl && new URL(res.fileUrl, location.origin).searchParams.get('rel');
+      if (!relative) throw new Error('没有收到成品文件地址，请检查导出目录');
+      if (current() && request === exportRequest) previewExportItem(relative, format, null, null, res.fileUrl);
+      if (current()) {
+        apiJson('/api/media').then(media => {
+          if (!current() || request !== exportRequest) return;
+          state.media = media.items || [];
+          state.exportBaseDir = media.exportBaseDir || state.exportBaseDir;
+          renderSidebar();
+        }).catch(() => {});
+      }
       if (activeBtn) {
         activeBtn.classList.remove('btn-loading-anim');
         triggerButtonFeedback(activeBtn, '${lucideIcon('check', 'ic ic-sm')} 导出成功 ✓');
       }
-      showToast('导出完成：已归档至工作区 exports/（' + ((res.artifacts && res.artifacts.length) || 1) + ' 个文件）');
+      if (current() && request === exportRequest) showToast('导出完成：已归档至工作区 exports/（' + res.artifacts.length + ' 个文件）');
+      return res;
     } catch (err) {
       if (activeBtn) {
         activeBtn.classList.remove('btn-loading-anim');
@@ -1483,7 +1566,7 @@ export const CALM_STUDIO_SCRIPT = `
         activeBtn.disabled = false;
         delete activeBtn.dataset.origHtml;
       }
-      showToast('导出失败：' + err.message);
+      if (current() && request === exportRequest) showToast('导出失败：' + err.message);
     }
   }
 
@@ -1565,12 +1648,26 @@ export const CALM_STUDIO_SCRIPT = `
   });
   $('btn-workspace-switcher').addEventListener('click', (event) => {
     event.stopPropagation();
-    togglePopover('popover-workspace');
+    togglePopover('popover-workspace', event.detail === 0);
   });
-  $('btn-open-ai').addEventListener('click', (e) => {
-    e.stopPropagation();
+  let aiLauncherTrigger;
+  function openAiLauncher({goal, recipeId} = {}) {
+    aiLauncherTrigger = document.activeElement;
     closeSettings(false);
+    closeAllPopovers();
+    clearAiHandoff();
+    state.selectedRecipeId = recipeId || '';
+    state.aiWorkspaceGoal = Boolean(goal && !recipeId);
+    $('ai-custom-goal').value = goal || '';
+    renderAgentsPopover();
     togglePopover('popover-ai');
+    $('btn-open-ai').setAttribute('aria-expanded', 'true');
+    $('ai-host').focus();
+  }
+  $('btn-open-ai').addEventListener('click', (event) => {
+    event.stopPropagation();
+    if ($('popover-ai').classList.contains('open')) closeAllPopovers();
+    else openAiLauncher();
   });
   const btnPopChat = $('btn-popover-open-chat');
   if (btnPopChat) {
@@ -1601,12 +1698,67 @@ export const CALM_STUDIO_SCRIPT = `
     e.stopPropagation();
     togglePopover('popover-locale');
   });
+  $('btn-author-profile').addEventListener('click', () => openSettings('profile'));
+  $('author-name').addEventListener('input', updateProfilePreview);
+  $('btn-author-image').addEventListener('click', () => $('author-photo-file').click());
+  $('btn-clear-avatar').addEventListener('click', () => {
+    if (profileDraft) profileDraft.avatar = '';
+    updateProfilePreview();
+  });
+  $('author-photo-file').addEventListener('change', async (event) => {
+    const draft = profileDraft;
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!draft || !file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      $('author-result').textContent = '请选择 10 MB 以内的 PNG、JPEG 或 WebP 图片。'; return;
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      if (draft !== profileDraft) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 96;
+      const edge = Math.min(img.width, img.height);
+      canvas.getContext('2d').drawImage(img, (img.width-edge)/2, (img.height-edge)/2, edge, edge, 0, 0, 96, 96);
+      draft.avatar = canvas.toDataURL('image/png');
+      updateProfilePreview();
+      $('author-result').textContent = '';
+    } catch {
+      $('author-result').textContent = '图片无法读取，请重新选择。';
+    } finally { URL.revokeObjectURL(url); }
+  });
+  $('author-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const draft = profileDraft;
+    if (!draft) return;
+    const submit = $('btn-save-author');
+    submit.disabled = true;
+    try {
+      const result = await apiJson('/api/workspace/author', { method: 'POST', body: JSON.stringify({
+        workspaceDir: draft.workspace, previous: draft.previous, author: $('author-name').value,
+        handle: $('author-handle').value, avatar: draft.avatar,
+      }) });
+      if (draft.workspace !== state.workspaceDir) return;
+      state.workspace.brandKit = result.brandKit;
+      renderSidebar();
+      if (draft === profileDraft) {
+        prepareAuthorForm();
+        $('author-result').textContent = '作者资料已保存到此工作区。';
+      }
+    } catch (err) {
+      if (draft === profileDraft) $('author-result').textContent = err.message;
+    } finally { submit.disabled = false; }
+  });
+
   $('btn-open-settings').addEventListener('click', () => {
     if ($('studio-settings').hidden) openSettings();
     else closeSettings();
   });
   $('btn-close-settings').addEventListener('click', () => closeSettings());
-  $('btn-launcher-settings').addEventListener('click', () => openSettings('models'));
+  $('btn-launcher-settings').addEventListener('click', () => openSettings('tools'));
   $('btn-settings-skills').addEventListener('click', () => $('btn-open-skills').click());
   $('settings-general').addEventListener('change', (event) => {
     if (event.target.name === 'studio-appearance') applyAppearance(event.target.value);
@@ -1621,9 +1773,18 @@ export const CALM_STUDIO_SCRIPT = `
     openDrawer('drawer-polish', 'stage');
   });
   $('btn-open-cmdk').addEventListener('click', openCmdk);
-  $('btn-open-skills').addEventListener('click', () => {
-    renderSkillsModal();
-    openModal('modal-skills');
+  $('btn-open-skills').addEventListener('click', openPlugins);
+  $('drawer-plugins').addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-plugin-view]');
+    if (!tab) return;
+    const view = tab.dataset.pluginView;
+    document.querySelectorAll('[data-plugin-view]').forEach(button => {
+      button.classList.toggle('active', button === tab);
+      button.setAttribute('aria-pressed', String(button === tab));
+    });
+    $('plugins-skills-panel').hidden = view !== 'skills';
+    $('plugins-hosts-panel').hidden = view !== 'hosts';
+    $('plugin-feedback').textContent = '';
   });
 
   $('portfolio-category').addEventListener('change', (event) => {
@@ -1723,7 +1884,7 @@ export const CALM_STUDIO_SCRIPT = `
     if (
       !e.target.closest('.popover') &&
       !e.target.closest('.topbar-left') &&
-      !e.target.closest('#btn-open-ai') &&
+      !e.target.closest('#btn-open-ai, [data-open-ai]') &&
       !e.target.closest('#btn-dock-locale') &&
       !e.target.closest('#btn-dock-aspect')
     ) {
@@ -1926,6 +2087,7 @@ export const CALM_STUDIO_SCRIPT = `
       if (button.dataset.settingsTab === settingsTab) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
     });
+    if (settingsTab === 'profile') prepareAuthorForm();
     if (settingsTab === 'sources') refreshFeedSettings();
     if (wasClosed) document.querySelector('[data-settings-tab][aria-current="true"]')?.focus();
   }
@@ -2531,6 +2693,13 @@ export const CALM_STUDIO_SCRIPT = `
         target.getAttribute('role') === 'listbox');
     const mod = e.metaKey || e.ctrlKey;
 
+    if (sidebarScrim && !sidebarScrim.hidden && e.key === 'Escape') {
+      e.preventDefault();
+      setSidebarCollapsed(true);
+      sidebarButton.focus();
+      return;
+    }
+    if (sidebarScrim && !sidebarScrim.hidden && mod && e.code !== 'Backslash') setSidebarCollapsed(true);
     if (mod && e.key === ',') {
       e.preventDefault();
       openSettings();
@@ -2569,6 +2738,11 @@ export const CALM_STUDIO_SCRIPT = `
       return;
     }
     if (e.key === 'Escape') {
+      if ($('popover-ai').classList.contains('open')) {
+        closeAllPopovers();
+        if (aiLauncherTrigger?.isConnected) aiLauncherTrigger.focus();
+        return;
+      }
       closeAllModals();
       closeAllDrawers();
       closeAllPopovers();
@@ -2626,13 +2800,30 @@ export const CALM_STUDIO_SCRIPT = `
     }
   });
 
+  let importSession;
   function openDeckImport() {
     if ($('modal-import-deck').classList.contains('open')) return;
+    const session = { epoch: workspaceEpoch };
+    importSession = session;
     pendingPhotoImport = null;
-    $('btn-import-deck-folder').hidden = true;
-    $('import-deck-status').textContent = '';
+    chooseFolder.hidden = true;
+    deckImportButton.disabled = true;
+    deckImportStatus.textContent = '正在读取工作区…';
     openModal('modal-import-deck');
-    $('btn-choose-import-deck').focus();
+    session.ready = (async () => {
+      try {
+        await initialWorkspaceState;
+        while (workspaceTransition) await workspaceTransition;
+        if (importSession !== session || workspaceEpoch !== session.epoch || !$('modal-import-deck').classList.contains('open')) return;
+        if (!state.workspaceDir) throw new Error('请选择工作区');
+        deckImportStatus.textContent = '';
+        deckImportButton.disabled = false;
+        deckImportButton.focus();
+        return state.workspaceDir;
+      } catch (error) {
+        if (importSession === session) deckImportStatus.textContent = '无法读取工作区：' + error.message;
+      }
+    })();
   }
 
   $('btn-import-deck').addEventListener('click', openDeckImport);
@@ -2663,7 +2854,7 @@ export const CALM_STUDIO_SCRIPT = `
         deckImportStatus.textContent = '原稿已保存到导入时的工作区。';
         return;
       }
-      if ($('drawer-radar').classList.contains('open')) closeAllDrawers(false);
+      if (document.querySelector('.workspace-view.open')) closeAllDrawers(false);
       closeAllModals();
       state.activeSlideIndex = 0;
       await refreshState(true);
@@ -2682,17 +2873,23 @@ export const CALM_STUDIO_SCRIPT = `
   deckImportButton.addEventListener('click', () => deckImportInput.click());
   deckImportInput.addEventListener('change', async () => {
     const file = deckImportInput.files[0];
-    const project = state.workspaceDir;
+    const session = importSession;
     deckImportInput.value = '';
-    if (!file || deckImportButton.disabled) return;
+    if (!file || !session) return;
+    const project = await session.ready;
+    if (!project || session !== importSession || session.epoch !== workspaceEpoch ||
+        !$('modal-import-deck').classList.contains('open') || deckImportButton.disabled) return;
     pendingPhotoImport = null;
     chooseFolder.hidden = true;
     if (!/\\.(?:md|markdown)$/i.test(file.name) || file.size > 8 * 1024 * 1024) {
       deckImportStatus.textContent = '请选择 8 MB 以内的 Markdown 原稿。';
       return;
     }
-    try { await importManuscript(project, await file.text()); }
-    catch (error) { deckImportStatus.textContent = error.message; }
+    try {
+      const markdown = await file.text();
+      if (session === importSession && session.epoch === workspaceEpoch &&
+          $('modal-import-deck').classList.contains('open')) await importManuscript(project, markdown);
+    } catch (error) { deckImportStatus.textContent = error.message; }
   });
   chooseFolder.addEventListener('click', () => importFolder.click());
   importFolder.addEventListener('change', async () => {
@@ -2743,7 +2940,7 @@ export const CALM_STUDIO_SCRIPT = `
         method: 'POST',
         body: JSON.stringify({ title, template: state.selectedNewDeckTpl }),
       });
-      if ($('drawer-radar').classList.contains('open')) closeAllDrawers(false);
+      if (document.querySelector('#drawer-radar.open, #drawer-plugins.open')) closeAllDrawers(false);
       closeAllModals();
       await refreshState(true);
       await refreshWorkspaceAndEcosystem();
@@ -2763,37 +2960,65 @@ export const CALM_STUDIO_SCRIPT = `
     showToast('已刷新成品列表');
   });
 
-  $('deck-list').addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-select-deck]');
-    if (!btn) return;
-    const rel = btn.getAttribute('data-select-deck');
+  async function selectLibraryDeck(rel) {
     try {
       await apiJson('/api/workspace/deck/select', {
         method: 'POST',
         body: JSON.stringify({ rel }),
       });
-      if ($('drawer-radar').classList.contains('open')) closeAllDrawers(false);
+      if (document.querySelector('#drawer-radar.open, #drawer-plugins.open')) closeAllDrawers(false);
       state.activeSlideIndex = 0;
       await refreshState(true);
       showToast('已切换作品');
     } catch (err) {
       showToast('切换作品失败：' + err.message);
     }
+  }
+  $('deck-list').addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-select-deck]');
+    if (btn) selectLibraryDeck(btn.dataset.selectDeck);
   });
 
+  ${WORKSPACE_IMAGES_SCRIPT}
+
   $('source-list').addEventListener('click', (e) => {
+    const picture = e.target.closest('[data-workspace-image]');
+    if (picture) {
+      selectedImageRel = picture.dataset.workspaceImage;
+      openPolishTab('images');
+      openDrawer('drawer-polish', 'intake');
+      return;
+    }
     const item = e.target.closest('[data-source-rel]');
     if (!item) return;
     openPolishTab('wiki');
     openDrawer('drawer-polish', 'intake');
+    sourceTrail.length = 0;
     showSourcePreview(item.getAttribute('data-source-rel'));
   });
 
   $('source-reader-content').addEventListener('click', (event) => {
+    const deck = event.target.closest('a[data-linked-deck]');
+    if (deck) {
+      event.preventDefault();
+      selectLibraryDeck(deck.dataset.linkedDeck);
+      return;
+    }
+    const delivery = event.target.closest('a[data-linked-export]');
+    if (delivery) {
+      event.preventDefault();
+      const rel = delivery.dataset.linkedExport.slice('exports/'.length);
+      const media = state.media.find(item => item.rel === rel);
+      if (!media) { showToast('当前交付目录里找不到这份成品。'); return; }
+      openDrawer('drawer-export', 'deliver');
+      previewExportItem(media.rel, media.format, media.name, '');
+      return;
+    }
     const source = event.target.closest('a[data-snapshot-rel]');
     if (!source) return;
     event.preventDefault();
-    showSourcePreview(source.dataset.snapshotRel);
+    sourceTrail.push({ rel: state.previewSourceRel, line: previewLine });
+    showSourcePreview(source.dataset.snapshotRel, Number(source.dataset.sourceLine) || 0);
   });
 
   $('wiki-inspection').addEventListener('toggle', (event) => {
@@ -2812,29 +3037,75 @@ export const CALM_STUDIO_SCRIPT = `
   });
 
   // Workspace Switcher & Custom Modals (Zero window.prompt!)
-  $('recent-workspace-list').addEventListener('click', (event) => {
+  const workspaceMenu = $('popover-workspace');
+  $('workspace-filter').addEventListener('input', renderWorkspaceMenu);
+  workspaceMenu.addEventListener('click', async (event) => {
+    const close = event.target.closest('[data-close-workspace-tab]');
+    if (close) return closeWorkspaceTab(close.dataset.closeWorkspaceTab);
     const button = event.target.closest('[data-switch-workspace]');
-    if (button) selectWorkspaceTab(button.dataset.switchWorkspace);
+    if (button && await selectWorkspaceTab(button.dataset.switchWorkspace)) {
+      $('workspace-tabs-list').querySelector('[aria-selected="true"]')?.focus();
+    }
+  });
+  workspaceMenu.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeAllPopovers();
+      $('btn-workspace-switcher').focus();
+      return;
+    }
+    const rows = [...workspaceMenu.querySelectorAll('[data-switch-workspace]')];
+    const index = rows.indexOf(event.target);
+    const inSearch = event.target === $('workspace-filter');
+    const atTop = event.target === workspaceMenu || inSearch;
+    if (inSearch && event.key === 'Enter' && rows.length) {
+      event.preventDefault();
+      rows[0].click();
+    } else if (rows.length && (atTop || index >= 0)) {
+      const next = event.key === 'ArrowDown' ? (index + 1) % rows.length :
+        event.key === 'ArrowUp' ? (index <= 0 ? rows.length - 1 : index - 1) :
+        !inSearch && event.key === 'Home' ? 0 : !inSearch && event.key === 'End' ? rows.length - 1 : -1;
+      if (rows[next]) {
+        event.preventDefault();
+        rows[next].focus();
+      }
+    }
   });
 
-  $('btn-create-workspace-modal').addEventListener('click', () => {
-    openModal('modal-new-workspace');
-    setTimeout(() => $('new-ws-name').focus(), 20);
-  });
-
-  $('btn-open-folder-workspace').addEventListener('click', () => {
-    $('open-ws-dir').value = state.workspaceDir || '';
-    openModal('modal-open-workspace');
-    setTimeout(() => $('open-ws-dir').focus(), 20);
-  });
-
-  $('scenario-preset-grid').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-scenario]');
-    if (!btn) return;
-    state.selectedScenario = btn.getAttribute('data-scenario');
-    document.querySelectorAll('#scenario-preset-grid .preset-option').forEach((b) => {
-      b.classList.toggle('active', b === btn);
+  function openWorkspaceDialog(kind) {
+    const create = kind === 'new';
+    const field = $(create ? 'new-ws-name' : 'open-ws-dir');
+    field.value = '';
+    if (create) $('new-ws-dir').value = '';
+    const nativePicker = typeof window.__aimakeInvokeNative === 'function' || window.webkit?.messageHandlers?.aimakeNative;
+    $(create ? 'btn-pick-new-ws-dir' : 'btn-pick-open-ws-dir').hidden = !nativePicker;
+    openModal('modal-' + kind + '-workspace');
+    field.focus();
+  }
+  $('btn-create-workspace-modal').addEventListener('click', () => openWorkspaceDialog('new'));
+  $('btn-open-folder-workspace').addEventListener('click', () => openWorkspaceDialog('open'));
+  for (const id of ['modal-new-workspace', 'modal-open-workspace']) {
+    $(id).addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      closeAllModals();
+      $('btn-workspace-switcher').focus();
     });
+    $(id).addEventListener('click', (event) => {
+      if (event.target.closest('[data-close-modal]')) $('btn-workspace-switcher').focus();
+    });
+  }
+  for (const id of ['new-ws-name', 'new-ws-dir', 'open-ws-dir']) {
+    $(id).addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.isComposing) return;
+      event.preventDefault();
+      $(id === 'open-ws-dir' ? 'btn-confirm-open-workspace' : 'btn-confirm-new-workspace').click();
+    });
+  }
+
+  $('scenario-preset-grid').addEventListener('change', (event) => {
+    state.selectedScenario = event.target.value;
   });
 
   function triggerNativeFolderPicker(targetInputId) {
@@ -2872,8 +3143,8 @@ export const CALM_STUDIO_SCRIPT = `
     if (target && folderPath) target.value = folderPath;
   };
 
-  $('btn-confirm-new-workspace').addEventListener('click', async () => {
-    const name = ($('new-ws-name').value || '').trim();
+  async function createNewWorkspace(starter) {
+    const name = $('new-ws-name').value.trim() || (starter === 'tech-journal' ? '科技图刊' : '');
     const workspaceDir = ($('new-ws-dir').value || '').trim();
     if (!name) {
       showToast('请输入工作区名称');
@@ -2882,9 +3153,17 @@ export const CALM_STUDIO_SCRIPT = `
     await changeWorkspace('/api/workspace/create', {
       name,
       workspaceDir: workspaceDir || undefined,
-      scenario: state.selectedScenario,
+      scenario: state.selectedScenario, starter,
     });
+  }
+  $('btn-create-journal').addEventListener('click', () => createNewWorkspace('tech-journal'));
+  $('btn-confirm-new-workspace').addEventListener('click', () => createNewWorkspace('blank'));
+  $('btn-empty-create-note').addEventListener('click', () => {
+    openPolishTab('wiki');
+    openDrawer('drawer-polish', 'intake');
+    toggleNoteForm(true);
   });
+  $('btn-empty-create-deck').addEventListener('click', () => $('btn-new-deck').click());
 
   $('btn-confirm-open-workspace').addEventListener('click', () => {
     const dir = $('open-ws-dir').value.trim();
@@ -2895,14 +3174,29 @@ export const CALM_STUDIO_SCRIPT = `
     selectWorkspaceTab(dir);
   });
 
-  // Beginner-Friendly AI Studio Launcher (Recipes + Terminal Picker + GUI/CLI Launch)
-  $('ai-recipe-grid').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-pick-recipe]');
-    if (!btn) return;
-    const id = btn.getAttribute('data-pick-recipe');
-    state.selectedRecipeId = state.selectedRecipeId === id ? '' : id;
+  let aiHandoffVersion = 0;
+  function clearAiHandoff() {
+    aiHandoffVersion++;
+    $('ai-handoff-field').hidden = true;
+    $('ai-handoff-text').value = '';
+    $('ai-handoff-status').textContent = '';
+  }
+
+  $('ai-host').addEventListener('change', () => {
+    state.selectedHost = $('ai-host').value;
+    setStudioPreference('aiHost', state.selectedHost);
+    clearAiHandoff();
     renderAgentsPopover();
   });
+  $('ai-recipe').addEventListener('change', () => {
+    const wiki = $('ai-recipe').value === 'workspace-wiki';
+    const previous = $('ai-custom-goal').value;
+    state.selectedRecipeId = wiki ? '' : $('ai-recipe').value;
+    state.aiWorkspaceGoal = wiki;
+    if (wiki || previous === wikiOrganizationGoal) $('ai-custom-goal').value = wiki ? wikiOrganizationGoal : '';
+    clearAiHandoff();
+  });
+  $('ai-custom-goal').addEventListener('input', clearAiHandoff);
 
   $('terminal-picker-strip').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pick-terminal]');
@@ -2913,126 +3207,99 @@ export const CALM_STUDIO_SCRIPT = `
     showToast('已将默认终端设为 ' + btn.textContent.trim());
   });
 
-  async function launchSelectedAgent(host) {
-    const goal = ($('ai-custom-goal') && $('ai-custom-goal').value.trim()) || undefined;
-    try {
-      const res = await apiJson('/api/workspace/agents/launch', {
-        method: 'POST',
-        body: JSON.stringify({
-          host,
-          terminal: state.selectedTerminal || undefined,
-          recipeId: state.selectedRecipeId || undefined,
-          goal,
-        }),
-      });
-      if (res.starterPrompt && navigator.clipboard) {
-        navigator.clipboard.writeText(res.starterPrompt).catch(() => {});
-      }
-      showToast(res.message || ('已启动 ' + res.label));
-      closeAllPopovers();
-    } catch (err) {
-      showToast('启动失败：' + err.message);
-    }
-  }
-
-  $('agent-gui-list').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-launch-agent]');
-    if (btn) launchSelectedAgent(btn.getAttribute('data-launch-agent'));
-  });
-  $('agent-cli-list').addEventListener('click', async (e) => {
-    const copyCmdBtn = e.target.closest('[data-copy-cmd-agent]');
-    if (copyCmdBtn) {
-      const host = copyCmdBtn.getAttribute('data-copy-cmd-agent');
-      const goal = ($('ai-custom-goal') && $('ai-custom-goal').value.trim()) || undefined;
-      try {
-        const res = await apiJson('/api/workspace/agents/launch', {
-          method: 'POST',
-          body: JSON.stringify({
-            host,
-            terminal: state.selectedTerminal || undefined,
-            recipeId: state.selectedRecipeId || undefined,
-            goal,
-            dryRun: true,
-          }),
-        });
-        const cmd = res.readyToRunCommand || res.command || '';
-        if (navigator.clipboard && cmd) {
-          await navigator.clipboard.writeText(cmd);
-        }
-        showToast('已复制 ' + (res.label || host) + ' 1-Click 运行命令，直接在终端粘贴即可运行！');
-        closeAllPopovers();
-      } catch (err) {
-        showToast('复制失败：' + err.message);
-      }
-      return;
-    }
-    const btn = e.target.closest('[data-launch-agent]');
-    if (btn) launchSelectedAgent(btn.getAttribute('data-launch-agent'));
-  });
-
-  const btnCopyReadyCmd = $('btn-copy-ready-cmd');
-  if (btnCopyReadyCmd) {
-    btnCopyReadyCmd.addEventListener('click', async () => {
-      const goal = ($('ai-custom-goal') && $('ai-custom-goal').value.trim()) || undefined;
-      const terms = state.terminals || [];
-      const firstCli = (state.agents || []).find((a) => a.launchMode !== 'gui-app');
-      const host = firstCli ? firstCli.id : 'claude';
-      try {
-        const res = await apiJson('/api/workspace/agents/launch', {
-          method: 'POST',
-          body: JSON.stringify({
-            host,
-            terminal: state.selectedTerminal || undefined,
-            recipeId: state.selectedRecipeId || undefined,
-            goal,
-            dryRun: true,
-          }),
-        });
-        const cmd = res.readyToRunCommand || res.command || '';
-        if (navigator.clipboard && cmd) {
-          await navigator.clipboard.writeText(cmd);
-        }
-        showToast('已复制 1-Click 运行命令（' + (res.label || host) + '），直接在终端回车即可启动');
-        closeAllPopovers();
-      } catch (err) {
-        showToast('复制失败：' + err.message);
-      }
+  async function configurePlugin(options) {
+    const data = await apiJson('/api/workspace/agents/configure', {
+      method: 'POST', body: JSON.stringify(options),
     });
+    await refreshWorkspaceAndEcosystem();
+    return data;
   }
 
-  $('btn-resync-skills').addEventListener('click', async () => {
+  $('plugin-host-list').addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-register-host]');
+    if (!btn) return;
+    btn.disabled = true;
     try {
-      const res = await apiJson('/api/workspace/agents/configure', { method: 'POST', body: JSON.stringify({}) });
-      await refreshWorkspaceAndEcosystem();
-      const preserved = (res.preservedCustomFiles || []).length;
-      showToast(preserved ? '已安全同步预设 Skill（保留了 ' + preserved + ' 个手工定制文件）' : '7 大闭环预设 Skill 已全部同步');
+      const host = btn.dataset.registerHost;
+      await configurePlugin({ host });
+      const config = state.agents.find(agent => agent.id === host)?.workspaceConfig;
+      $('plugin-feedback').textContent = config?.status === 'configured'
+        ? '工作区配置已写入。重新打开工具中的会话以加载 MCP。'
+        : '配置状态：' + (hostConfigStatus[config?.status] || '未确认');
     } catch (err) {
-      showToast('同步失败：' + err.message);
-    }
+      $('plugin-feedback').textContent = err.message;
+    } finally { btn.disabled = false; }
   });
 
-  $('btn-copy-ai-prompt').addEventListener('click', async () => {
-    const goal = ($('ai-custom-goal') && $('ai-custom-goal').value.trim()) || undefined;
+  $('btn-resync-skills').addEventListener('click', async (event) => {
+    const btn = event.currentTarget;
+    btn.disabled = true;
     try {
-      const res = await apiJson('/api/workspace/agents/launch', {
-        method: 'POST',
-        body: JSON.stringify({
-          host: 'opencode',
-          terminal: state.selectedTerminal || undefined,
-          recipeId: state.selectedRecipeId || undefined,
-          goal,
-          dryRun: true,
-        }),
-      });
-      if (navigator.clipboard && res.starterPrompt) {
-        await navigator.clipboard.writeText(res.starterPrompt);
-      }
-      showToast('已复制带工作区上下文的创作指令，直接粘贴给任意 AI 即可');
-      closeAllPopovers();
+      const result = await configurePlugin({ skillsOnly: true });
+      const preserved = (result.preservedCustomFiles || []).length;
+      $('plugin-feedback').textContent = '已检查 ' + result.skillNames.length + ' 项技能' +
+        (preserved ? '，保留 ' + preserved + ' 个自定义文件。' : '，同步完成。');
     } catch (err) {
-      showToast('复制失败：' + err.message);
-    }
+      $('plugin-feedback').textContent = err.message;
+    } finally { btn.disabled = false; }
   });
+
+  async function handleAiHandoff(action, button) {
+    const host = state.agents.find(agent => agent.id === state.selectedHost);
+    if (!host) return;
+    const epoch = workspaceEpoch;
+    const payload = {
+      host: host.id, terminal: state.selectedTerminal || undefined,
+      recipeId: state.selectedRecipeId || undefined, goal: $('ai-custom-goal').value.trim() || undefined,
+      scope: state.aiWorkspaceGoal ? 'workspace' : undefined, dryRun: action !== 'launch',
+    };
+    clearAiHandoff();
+    const version = aiHandoffVersion;
+    button.disabled = true;
+    try {
+      if (action === 'command' && host.workspaceConfig?.status === 'missing') {
+        await configurePlugin({ host: host.id });
+        const status = state.agents.find(agent => agent.id === host.id)?.workspaceConfig?.status;
+        if (status !== 'configured') throw new Error('请到插件页核对工作区的 MCP 配置。');
+      }
+      const result = await apiJson('/api/workspace/agents/launch', { method: 'POST', body: JSON.stringify(payload) });
+      if (epoch !== workspaceEpoch || version !== aiHandoffVersion || !$('popover-ai').classList.contains('open')) return;
+      if (result.workspaceConfig) host.workspaceConfig = result.workspaceConfig;
+      if (action === 'launch' && result.launched && result.copiedPrompt) {
+        $('ai-handoff-status').textContent = result.message;
+        return;
+      }
+      const command = action === 'command';
+      const value = command ? result.readyToRunCommand : result.starterPrompt;
+      if (!value?.trim()) throw new Error('工具未返回' + (command ? '运行命令' : '创作任务'));
+      $('ai-handoff-label').textContent = command ? '终端命令' : '发送给 AI 的任务';
+      $('ai-handoff-text').value = value;
+      $('ai-handoff-field').hidden = false;
+      if (action === 'launch') {
+        $('ai-handoff-status').textContent = (result.message || '请手动打开工具') + '。可选取上方任务发送。';
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(value);
+        const needsSetup = ['missing', 'disabled', 'invalid', 'manual'].includes(host.workspaceConfig?.status);
+        $('ai-handoff-status').textContent = command ? '命令已复制。在终端粘贴并运行。'
+          : needsSetup ? '任务已复制。要使用 Aimake 工具，请先在插件页检查接入，再到 AI 会话中发送。'
+          : '任务已复制。在所选工具的工作区会话中发送。';
+      } catch (_) {
+        $('ai-handoff-text').focus();
+        $('ai-handoff-text').select();
+        $('ai-handoff-status').textContent = '无法访问剪贴板。请手动复制上方已选中的文字。';
+      }
+    } catch (err) {
+      $('ai-handoff-status').textContent = err.message;
+    } finally {
+      button.disabled = false;
+      renderAgentsPopover();
+    }
+  }
+  $('btn-launch-agent').addEventListener('click', event => handleAiHandoff('launch', event.currentTarget));
+  $('btn-copy-ready-cmd').addEventListener('click', event => handleAiHandoff('command', event.currentTarget));
+  $('btn-copy-ai-prompt').addEventListener('click', event => handleAiHandoff('prompt', event.currentTarget));
 
   // Visual Gallery 2.1 Events (3 Tabs: Templates / 2026 Trending / Packs)
   $('gallery-mode-tabs').addEventListener('click', (e) => {
@@ -3060,15 +3327,17 @@ export const CALM_STUDIO_SCRIPT = `
     const btn = e.target.closest('[data-install-pack]');
     if (!btn) return;
     const itemId = btn.getAttribute('data-install-pack');
+    btn.disabled = true;
     try {
       const res = await apiJson('/api/market/install', {
         method: 'POST',
         body: JSON.stringify({ itemId }),
       });
-      showToast('已将套件装配到本工作区（' + (res.installedRecords ? res.installedRecords.length : 1) + ' 套模板）');
+      showToast('已安装到当前工作区（' + res.installedRecords.length + ' 套模板）');
       await refreshWorkspaceAndEcosystem();
     } catch (err) {
-      showToast('装配失败：' + err.message);
+      btn.disabled = false;
+      showToast('安装失败：' + err.message);
     }
   });
 
@@ -3133,7 +3402,7 @@ export const CALM_STUDIO_SCRIPT = `
   $('radar-category-chips').addEventListener('change', (event) => fetchAndRenderRadar(event.target.value));
   $('drawer-btn-refresh-radar').addEventListener('click', openRadar);
 
-  $('gallery-template-grid').addEventListener('click', async (e) => {
+  $('drawer-gallery').addEventListener('click', async (e) => {
     const cardOrBtn = e.target.closest('[data-template-id]') || e.target.closest('[data-remix-template]') || e.target.closest('[data-card-template-id]');
     if (cardOrBtn) {
       const tplId = cardOrBtn.getAttribute('data-template-id') || cardOrBtn.getAttribute('data-remix-template') || cardOrBtn.getAttribute('data-card-template-id');
@@ -3143,8 +3412,10 @@ export const CALM_STUDIO_SCRIPT = `
           body: JSON.stringify({ template: tplId }),
         });
         await refreshState(true);
-        closeAllDrawers();
-        showToast('已切换至「' + tplId + '」视觉风格');
+        if ($('drawer-gallery').classList.contains('open')) {
+          closeAllDrawers();
+          showToast('已切换至「' + tplId + '」视觉风格');
+        }
       } catch (err) {
         showToast('切换风格失败：' + err.message);
       }
@@ -3158,12 +3429,7 @@ export const CALM_STUDIO_SCRIPT = `
     btnQuickWechat.addEventListener('click', () => copyWeChatRichText(btnQuickWechat));
   }
 
-  $('btn-export-wechat').addEventListener('click', async () => {
-    try {
-      await copyWeChatRichText($('btn-export-wechat'));
-      await runExport('wechat');
-    } catch (_) {}
-  });
+  $('btn-export-wechat').addEventListener('click', (event) => copyWeChatRichText(event.currentTarget));
   $('btn-export-html').addEventListener('click', () => runExport('html'));
   $('btn-export-png').addEventListener('click', () => runExport('png'));
   $('btn-export-pdf').addEventListener('click', () => runExport('pdf'));
@@ -3346,7 +3612,8 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   const saveSourceButton = $('btn-save-source');
-  saveSourceButton.addEventListener('click', async () => {
+  saveSourceButton.addEventListener('click', () => saveEditorSource(true));
+  async function saveEditorSource(allowOverwrite) {
     if (saveSourceButton.disabled || !state.editorDraft) return;
     const record = state.editorDraft;
     const editorText = markdownEditor.value;
@@ -3372,7 +3639,7 @@ export const CALM_STUDIO_SCRIPT = `
       try {
         written = await save();
       } catch (err) {
-        if (!err.currentHash) throw err;
+        if (!err.currentHash || !allowOverwrite) throw err;
         if (!confirm('目标文件已被外部修改，是否强制保存覆盖？')) return;
         written = await save(err.currentHash);
       }
@@ -3387,12 +3654,13 @@ export const CALM_STUDIO_SCRIPT = `
       }
       await refreshState(true);
       showToast('已保存 .deck.md 源码');
+      return true;
     } catch (err) {
       showToast('保存源码失败：' + err.message);
     } finally {
       saveSourceButton.disabled = false;
     }
-  });
+  }
 
   $('btn-wiki-refresh').addEventListener('click', refreshWikiOverview);
   $('btn-wiki-visuals').addEventListener('click', async () => {
@@ -3520,7 +3788,7 @@ export const CALM_STUDIO_SCRIPT = `
       } else if (rawUrl.indexOf('pdf') >= 0) {
         runExport('pdf');
       } else if (rawUrl.indexOf('wechat') >= 0) {
-        copyWechatRichText($('btn-quick-copy-wechat') || $('btn-export-wechat'));
+        $('btn-export-wechat').click();
       } else if (rawUrl.indexOf('mp4') >= 0) {
         runExport('mp4');
       }
@@ -3537,25 +3805,50 @@ export const CALM_STUDIO_SCRIPT = `
   });
 
   const compactLayout = matchMedia('(max-width: 960px)');
+  const sidebar = $('workspace-sidebar');
+  const sidebarScrim = $('sidebar-scrim');
+  const sidebarButton = $('btn-toggle-sidebar');
+
   function setSidebarCollapsed(collapsed) {
+    const overlay = compactLayout.matches && !collapsed;
     $('shell-body').classList.toggle('sidebar-collapsed', collapsed);
-    document.querySelector('.sidebar').inert = collapsed;
-    $('btn-toggle-sidebar').setAttribute('aria-expanded', String(!collapsed));
+    sidebar.inert = collapsed;
+    sidebarScrim.hidden = !overlay;
+    document.querySelector('.stage-wrap').inert = overlay;
+    $('chat-panel').inert = overlay;
+    sidebarButton.setAttribute('aria-expanded', String(!collapsed));
   }
+
   function toggleSidebar() {
-    setSidebarCollapsed(!$('shell-body').classList.contains('sidebar-collapsed'));
+    const opening = $('shell-body').classList.contains('sidebar-collapsed');
+    setSidebarCollapsed(!opening);
+    if (opening && compactLayout.matches) sidebar.querySelector('button:not(:disabled)')?.focus();
   }
+
   setSidebarCollapsed(compactLayout.matches);
   compactLayout.addEventListener('change', (event) => setSidebarCollapsed(event.matches));
-  document.querySelector('.sidebar').addEventListener('click', (event) => {
-    if (compactLayout.matches && event.target.closest('button')) setSidebarCollapsed(true);
+  sidebarScrim.addEventListener('click', () => {
+    setSidebarCollapsed(true);
+    sidebarButton.focus();
   });
+  sidebar.addEventListener('click', event => {
+    if (!compactLayout.matches || !event.target.closest('button')) return;
+    setSidebarCollapsed(true);
+    if (!$('studio-settings').hidden) closeSettings();
+    sidebarButton.focus();
+  }, true);
+  document.addEventListener('click', event => {
+    if (!sidebarScrim.hidden && !sidebar.contains(event.target) && !sidebarButton.contains(event.target)) {
+      setSidebarCollapsed(true);
+    }
+  }, true);
 
   // Boot
   syncPreferences(true);
   initAppearance();
+  const initialWorkspaceState = refreshState(true);
   Promise.all([
-    refreshState(true).then(() => refreshWorkspaceAndEcosystem()),
+    initialWorkspaceState.then(() => refreshWorkspaceAndEcosystem()),
     checkCapCutStatus(),
   ])
     .then(() => {

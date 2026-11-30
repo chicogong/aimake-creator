@@ -553,6 +553,46 @@ function mergeCodexConfig(input: string | undefined, cliPath: string): string | 
   }
 }
 
+function workspaceHostConfigPath(workspace: string, host: AgentHostId): string {
+  if (host !== 'opencode') return AGENT_SPECS[host].mcpConfigFile;
+  const candidates = ['.opencode/opencode.jsonc', '.opencode/opencode.json', 'opencode.jsonc', 'opencode.json'];
+  return candidates.find(file => fsSync.existsSync(path.join(workspace, file))) || 'opencode.json';
+}
+
+/** Inspect the registration on disk. A host must still trust and load its workspace. */
+export async function inspectWorkspaceHost(workspace: string, host: AgentHostId, cliPath: string) {
+  const file = workspaceHostConfigPath(workspace, host);
+  if (host === 'claude-desktop') return { status: 'manual', file: null } as const;
+  try {
+    const input = await fs.readFile(path.join(workspace, file), 'utf8');
+    let entry: unknown;
+    if (host === 'codex') {
+      const servers = parseToml(input).mcp_servers;
+      if (isRecord(servers)) entry = servers.aimake;
+    } else {
+      const errors: ParseError[] = [];
+      const doc = parseJsonc(input, errors, { allowTrailingComma: true });
+      if (errors.length || !isRecord(doc)) return { status: 'invalid', file } as const;
+      if (host === 'opencode' && isRecord(doc.mcp)) {
+        entry = isRecord(doc.mcp.servers) ? doc.mcp.servers.aimake : doc.mcp.aimake;
+      } else if (isRecord(doc.mcpServers)) {
+        entry = doc.mcpServers.aimake;
+      }
+    }
+    if (entry === undefined) return { status: 'missing', file } as const;
+    if (!isRecord(entry)) return { status: 'custom', file } as const;
+    if (entry.disabled === true || entry.enabled === false) return { status: 'disabled', file } as const;
+    const matches = host === 'opencode'
+      ? entry.type === 'local' && Array.isArray(entry.command) && entry.command.length === 3 &&
+        entry.command[0] === 'node' && entry.command[1] === cliPath && entry.command[2] === 'mcp'
+      : entry.command === 'node' && Array.isArray(entry.args) && entry.args.length === 2 &&
+        entry.args[0] === cliPath && entry.args[1] === 'mcp';
+    return { status: matches ? 'configured' : 'custom', file } as const;
+  } catch (error) {
+    return { status: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'invalid', file } as const;
+  }
+}
+
 export async function configureWorkspaceAgents(
   workspaceDir: string,
   options: ConfigureWorkspaceAgentsOptions = {}
@@ -611,8 +651,7 @@ export async function configureWorkspaceAgents(
   }
 
   if (hosts.has('opencode')) {
-    const candidates = ['.opencode/opencode.jsonc', '.opencode/opencode.json', 'opencode.jsonc', 'opencode.json'];
-    const rel = candidates.find(file => fsSync.existsSync(path.join(absWorkspace, file))) || 'opencode.json';
+    const rel = workspaceHostConfigPath(absWorkspace, 'opencode');
     await configure(rel, input => mergeMcpJson(input, cliPath, true));
     const oldPlugin = '.opencode/plugin/aimake-live-sync.js';
     const pluginRel = fsSync.existsSync(path.join(absWorkspace, oldPlugin)) ? oldPlugin : '.opencode/plugins/aimake-live-sync.js';
@@ -716,7 +755,7 @@ export function buildAgentLaunchInfo(
       ? `${recipe.promptZh} 补充要求：${customGoal}`
       : recipe.promptZh
     : customGoal ||
-      '请先调用 aimake-workspace-pilot 扫描本工作区的 sources/ 与 wiki/，先在 briefs/ 产出创作简报，再编写并去 AI 味精修 decks/ 作品，实时同步至 Aimake 舞台。';
+      '先用 aimake_workspace_status 读取当前工作区，按 aimake-workspace-pilot 的指引查看素材与创作记忆，给我两个带出处的选题。等我选定后再写稿。';
 
   const goalEn =
     customGoal ||
@@ -724,17 +763,20 @@ export function buildAgentLaunchInfo(
       ? `Execute recipe "${recipe.id}" (${recipe.recommendedTemplate}): ${recipe.titleZh}`
       : 'Start with aimake-workspace-pilot to scan sources/ and wiki/, write a brief in briefs/, compose and humanize the deck in decks/ for live Aimake stage sync.');
 
-  const starterPromptZh = recipe
-    ? `我已进入 Aimake 创作工作区（${path.basename(absWorkspace)}）。${deckRefZh}。任务目标（${recipe.titleZh}）：${goalZh}`
-    : `我已进入 Aimake 工作区（${path.basename(absWorkspace)}）。${deckRefZh}。请读取工作区预设 Skill（.agents/skills/）与 AGENTS.md：${goalZh}`;
-  const starterPromptEn = `I am inside the Aimake workspace (${path.basename(absWorkspace)}). ${deckRefEn}. Follow AGENTS.md and the workspace preset skills: ${goalEn}`;
+  const workspaceTask = Boolean(customGoal && !recipe && !options?.activeDeckRel);
+  let starterPromptZh = `我已进入 Aimake 工作区（${path.basename(absWorkspace)}）。${deckRefZh}。请读取工作区预设 Skill（.agents/skills/）与 AGENTS.md：${goalZh}`;
+  if (workspaceTask) starterPromptZh = `工作区：${absWorkspace}。阅读 AGENTS.md，使用本工作区的 Aimake 工具完成以下任务：\n${customGoal}`;
+  if (recipe) starterPromptZh = `我已进入 Aimake 创作工作区（${path.basename(absWorkspace)}）。${deckRefZh}。任务目标（${recipe.titleZh}）：${goalZh}`;
+  const starterPromptEn = workspaceTask
+    ? `Read AGENTS.md and use Aimake in workspace ${absWorkspace} for this task:\n${goalEn}`
+    : `I am inside the Aimake workspace (${path.basename(absWorkspace)}). ${deckRefEn}. Follow AGENTS.md and the workspace preset skills: ${goalEn}`;
 
-  const richPromptContext = [
+  const richPromptContext = workspaceTask ? starterPromptZh : [
     `【工作区】${path.basename(absWorkspace)} (${absWorkspace})`,
     deckRefZh,
-    `【任务目标】${recipe ? `${recipe.titleZh} (${recipe.recommendedTemplate})` : 'AI 协同改稿创作'}`,
+    `【任务目标】${recipe ? `${recipe.titleZh} (${recipe.recommendedTemplate})` : 'AI 协同创作'}`,
     `【执行指令】${goalZh}`,
-    '【创作规范】遵循 .deck.md 语法，去除空洞 AI 套话，无损写回作品，Aimake 舞台实时毫秒级热重载。',
+    '【创作规范】保留原稿出处，遵循 .deck.md 语法。',
   ].join('\n');
 
   const escapedPrompt = `'${starterPromptZh.replace(/'/g, `'\\''`)}'`;
@@ -880,24 +922,20 @@ async function launchTerminalSession(
 
       case 'ghostty': {
         const target = appPath ?? 'Ghostty';
-        try {
-          await execFileAsync(
-            '/usr/bin/open',
-            [
-              '-na',
-              target,
-              '--args',
-              `--working-directory=${workspaceDir}`,
-              '-e',
-              '/bin/zsh',
-              '-lc',
-              shellInteractive,
-            ],
-            { timeout: 5000 }
-          );
-        } catch {
-          await execFileAsync('/usr/bin/open', ['-a', target, workspaceDir], { timeout: 5000 });
-        }
+        await execFileAsync(
+          '/usr/bin/open',
+          [
+            '-na',
+            target,
+            '--args',
+            `--working-directory=${workspaceDir}`,
+            '-e',
+            '/bin/zsh',
+            '-lc',
+            shellInteractive,
+          ],
+          { timeout: 5000 }
+        );
         return 'ghostty';
       }
 
@@ -923,24 +961,19 @@ async function launchTerminalSession(
           );
           child.unref();
         } else {
-          await execFileAsync('/usr/bin/open', ['-a', appPath ?? 'WezTerm', workspaceDir], {
-            timeout: 5000,
-          });
+          await runTerminalAppleScript('Terminal', shellCommand);
+          return 'terminal';
         }
         return 'wezterm';
       }
 
       case 'kitty': {
         const target = appPath ?? 'kitty';
-        try {
-          await execFileAsync(
-            '/usr/bin/open',
-            ['-na', target, '--args', '--directory', workspaceDir, '/bin/zsh', '-lc', shellInteractive],
-            { timeout: 5000 }
-          );
-        } catch {
-          await execFileAsync('/usr/bin/open', ['-a', target, workspaceDir], { timeout: 5000 });
-        }
+        await execFileAsync(
+          '/usr/bin/open',
+          ['-na', target, '--args', '--directory', workspaceDir, '/bin/zsh', '-lc', shellInteractive],
+          { timeout: 5000 }
+        );
         return 'kitty';
       }
     }
@@ -1005,14 +1038,16 @@ export async function launchAgentInWorkspace(
     };
   }
 
-  // Copy starter prompt to macOS clipboard so the creator only needs to press ⌘V
+  const detected = (await detectInstalledAgents()).find(agent => agent.id === host);
+  const target = spec.launchMode === 'terminal-cli' ? detected?.binaryPath : detected?.appPath;
+  if (!target) {
+    throw new Error('未检测到可启动的 ' + spec.displayName + '。可复制任务到已有会话。');
+  }
   const copiedPrompt = await copyToMacClipboard(info.starterPromptZh);
 
   // 1. GUI Desktop AI Apps (WorkBuddy / Antigravity / Cursor / Claude Desktop)
   if (spec.launchMode === 'gui-app' && spec.macOpenAppName) {
-    const appPath = await findMacApp(spec.macApps);
-    const appTarget = appPath ?? spec.macOpenAppName;
-    await execFileAsync('/usr/bin/open', ['-a', appTarget, info.workspaceDir], { timeout: 5000 });
+    await execFileAsync('/usr/bin/open', ['-a', target, info.workspaceDir], { timeout: 5000 });
     return {
       launched: true,
       dryRun: false,
@@ -1020,8 +1055,8 @@ export async function launchAgentInWorkspace(
       launchMode: 'gui-app',
       copiedPrompt,
       message: copiedPrompt
-        ? `已打开 ${spec.displayName} 并定位到当前工作区，创作指令已复制到剪贴板，直接 ⌘V 粘贴发送即可`
-        : `已打开 ${spec.displayName} 并定位到当前工作区`,
+        ? `已向 ${spec.displayName} 发送打开工作区请求，创作指令已复制到剪贴板，直接 ⌘V 粘贴发送即可`
+        : `已向 ${spec.displayName} 发送打开工作区请求`,
     };
   }
 
@@ -1031,7 +1066,7 @@ export async function launchAgentInWorkspace(
     chosenTerminal,
     resolvedTerminal?.appPath,
     info.workspaceDir,
-    spec.launchCliCommand
+    shellSingleQuote(target)
   );
   const actualSpec = TERMINAL_SPECS[actualTerminal];
   const needsManualCli = actualTerminal === 'warp' || actualTerminal === 'cmux';
@@ -1041,8 +1076,8 @@ export async function launchAgentInWorkspace(
       ? `已在 ${actualSpec.displayName} 打开工作区，输入 ${spec.launchCliCommand} 启动后直接 ⌘V 粘贴已复制的创作指令即可`
       : `已在 ${actualSpec.displayName} 打开工作区，请输入 ${spec.launchCliCommand} 启动会话`
     : copiedPrompt
-      ? `已在 ${actualSpec.displayName} 启动 ${spec.displayName}，创作指令已复制到剪贴板，直接 ⌘V 粘贴发送即可`
-      : `已在 ${actualSpec.displayName} 启动 ${spec.displayName}`;
+      ? `已向 ${actualSpec.displayName} 发送 ${spec.displayName} 启动命令，创作指令已复制到剪贴板，直接 ⌘V 粘贴发送即可`
+      : `已向 ${actualSpec.displayName} 发送 ${spec.displayName} 启动命令`;
 
   return {
     launched: true,

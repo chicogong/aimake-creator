@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { MarketplaceTemplateEntry } from '../marketplace/index.js';
+import { WORKSPACE_INTERACTION_CSS, WORKSPACE_THEME_CSS } from '../studio/calm-ui/theme.js';
 import { lucideIcon } from '../studio/calm-ui/icons.js';
 import { embeddedCoverPattern, maxEmbeddedCoverLength } from '../renderer/embedded-cover.js';
 import { readerCss, readerScript, readerViewport } from '../renderer/html-reader.js';
@@ -759,83 +760,24 @@ export async function buildWebPlaygroundHtml(
   <title>Aimake 在线工坊 · 零安装交互式体验 (Live Web Playground)</title>
   <meta name="description" content="无需下载安装，在浏览器中直接体验 Aimake（爱创）36 套高颜值设计系统与多模态编译排版。写 Markdown，实时编译幻灯片，一键复制微信公众号富文本或导出作品。" />
   ${options.brandMark ? `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(options.brandMark)}" />` : ''}
+  <script>
+    (function () {
+      var appearance = 'system';
+      try {
+        var saved = localStorage.getItem('aimake-playground-appearance') || localStorage.getItem('aimake-theme');
+        if (['system', 'light', 'paper', 'dark'].includes(saved)) appearance = saved;
+      } catch (_) {}
+      document.documentElement.dataset.theme = appearance;
+    })();
+  </script>
   <style>
-    :root {
-      color-scheme: dark;
-      --am-violet: #18181b;
-      --am-violet-hover: #27272a;
-      --am-violet-active: #09090b;
-      --am-violet-glow: rgba(24, 24, 27, 0.14);
-      --am-violet-soft: rgba(24, 24, 27, 0.06);
-
-      --am-emerald: #10b981;
-      --am-emerald-soft: rgba(16, 185, 129, 0.12);
-      --am-amber: #f59e0b;
-      --am-amber-soft: rgba(245, 158, 11, 0.12);
-      --am-coral: #ff6b74;
-
-      --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', 'PingFang SC', sans-serif;
-      --font-mono: 'SF Mono', 'JetBrains Mono', ui-monospace, Menlo, monospace;
-
-      --topbar-height: 46px;
-      --radius-sm: 8px;
-      --radius-md: 12px;
-      --radius-lg: 16px;
-      --radius-pill: 999px;
-
-      /* Dark Room Default */
-      --bg: #0c0c0e;
-      --stage-bg: #0c0c0e;
-      --stage-bg-gradient: radial-gradient(ellipse 70% 50% at 50% 30%, #16161b 0%, #111115 50%, #0c0c0e 100%);
-      --chrome-bg: rgba(16, 16, 20, 0.88);
-      --sidebar: #111114;
-      --surface: #17171c;
-      --surface-elev: #1e1e24;
-      --surface-subtle: #131317;
-      --surface-hover: rgba(255, 255, 255, 0.05);
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.15);
-      --border-focus: rgba(255, 255, 255, 0.55);
-      --ink: #f5f4f0;
-      --ink-secondary: #9e9b93;
-      --ink-muted: #66635c;
-      --ink-faint: #44423c;
-      --brand: #18181b;
-      --brand-hover: #27272a;
-      --brand-glow: rgba(0, 0, 0, 0.4);
-      --live: #10b981;
-      --danger: #ef4444;
-    }
-
-    [data-theme="light"] {
-      color-scheme: light;
-      --bg: #eceae4;
-      --stage-bg: #eceae4;
-      --stage-bg-gradient: radial-gradient(circle at 50% 30%, #f5f4ee 0%, #eceae4 65%, #e3e1da 100%);
-      --chrome-bg: rgba(246, 245, 240, 0.88);
-      --sidebar: #f5f4ef;
-      --surface: #ffffff;
-      --surface-elev: #fdfcf9;
-      --surface-subtle: #eeede7;
-      --surface-hover: rgba(20, 20, 19, 0.045);
-      --border: rgba(20, 20, 19, 0.08);
-      --border-strong: rgba(20, 20, 19, 0.15);
-      --border-focus: rgba(24, 24, 27, 0.60);
-      --ink: #141413;
-      --ink-secondary: #57554f;
-      --ink-muted: #8c887f;
-      --ink-faint: #b4b0a6;
-      --brand: #18181b;
-      --brand-hover: #27272a;
-      --brand-glow: rgba(24, 24, 27, 0.16);
-      --live: #0f9d68;
-    }
-
+    ${WORKSPACE_THEME_CSS}
+    :root { --topbar-height: 48px; --workbar-height: 42px; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; height: 100%;
       background: var(--stage-bg); color: var(--ink);
-      font-family: var(--font-sans); font-size: 13px;
+      font-family: var(--font-sans); font-size: var(--text-body); line-height: 1.45;
       overflow: hidden;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
@@ -849,11 +791,6 @@ export async function buildWebPlaygroundHtml(
     }
     .ic-sm { width: 12px; height: 12px; }
     .ic-lg { width: 16px; height: 16px; }
-
-    :focus-visible {
-      outline: 2px solid var(--border-focus);
-      outline-offset: 2px;
-    }
 
     /* Chrome and shared actions */
     header.pg-topbar {
@@ -872,15 +809,15 @@ export async function buildWebPlaygroundHtml(
       display: flex; align-items: center; gap: 8px; min-width: 0;
     }
     .plain-action, .icon-btn, .cat-pill, .loop-step {
-      min-height: 30px; padding: 0 7px; border: 0;
-      background: transparent; border-radius: 5px; color: var(--ink-secondary);
+      min-height: var(--control-size); padding: 0 var(--space-2); border: 0;
+      background: transparent; border-radius: var(--radius-sm); color: var(--ink-secondary);
       display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-      flex-shrink: 0; cursor: pointer; font-size: 12px; white-space: nowrap;
+      flex-shrink: 0; cursor: pointer; font-size: var(--text-ui); font-weight: var(--weight-control); white-space: nowrap;
     }
     .plain-action:hover, .icon-btn:hover, .cat-pill:hover, .loop-step:hover {
       background: var(--surface-hover); color: var(--ink);
     }
-    .plain-action:disabled { opacity: 0.55; cursor: wait; }
+    .plain-action:disabled { opacity: 0.55; cursor: not-allowed; }
     .plain-action[hidden] { display: none; }
     #cover-background-controls[hidden] { display: none; }
     #btn-local-ai, #btn-open-draft { margin-inline-start: auto; }
@@ -895,7 +832,7 @@ export async function buildWebPlaygroundHtml(
     .pg-dialog h2 { margin: 0; font-size: 16px; }
     .pg-dialog p { color: var(--ink-muted); line-height: 1.65; font-size: 13px; }
     .pg-dialog a { text-decoration: none; }
-    .icon-btn { width: 30px; padding: 0; }
+    .icon-btn { width: var(--control-size); padding: 0; }
     .pg-brand {
       display: flex; align-items: center; gap: 7px;
       text-decoration: none; color: var(--ink);
@@ -919,28 +856,22 @@ export async function buildWebPlaygroundHtml(
     .topbar-right {
       display: flex; align-items: center; gap: 2px; justify-self: end; min-width: 0;
     }
-    #btn-open-export { color: var(--ink); font-weight: 650; }
+
     .btn {
-      height: 30px; padding: 0 10px; border-radius: var(--radius-sm);
+      height: var(--control-size); padding: 0 var(--space-3); border-radius: var(--radius-sm);
       border: 1px solid var(--border); background: var(--surface);
-      color: var(--ink); font-size: 12px; font-weight: 500;
+      color: var(--ink); font-size: var(--text-ui); font-weight: var(--weight-control);
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
       white-space: nowrap; transition: all 0.15s ease;
     }
     .btn:hover {
-      background: var(--surface-elev); border-color: var(--border-strong);
+      background: var(--surface-subtle); border-color: var(--border-strong);
     }
-    .btn-primary {
-      background: #18181b !important; color: #ffffff !important;
-      border: 1px solid rgba(255, 255, 255, 0.18) !important; font-weight: 600;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    .btn-primary, #btn-open-export {
+      background: var(--accent); color: var(--accent-ink); font-weight: var(--weight-strong);
     }
-    .btn-primary:hover {
-      background: #27272a !important; color: #ffffff !important;
-    }
-    [data-theme="light"] .btn-primary {
-      background: #18181b !important; color: #ffffff !important;
-      border: 1px solid #18181b !important;
+    .btn-primary:hover, #btn-open-export:hover {
+      background: var(--accent-hover); color: var(--accent-ink);
     }
     .toolbar-shortcuts {
       display: inline-flex; align-items: center; gap: 1px; flex-shrink: 0;
@@ -965,27 +896,35 @@ export async function buildWebPlaygroundHtml(
     @media (max-width: 1120px) {
       .topbar-right > .plain-action:not(#btn-open-export) .btn-text { display: none; }
     }
-    .pg-theme-btn .icon-moon { display: none; }
-    .pg-theme-btn .icon-sun { display: block; }
-    [data-theme="light"] .pg-theme-btn .icon-sun { display: none; }
-    [data-theme="light"] .pg-theme-btn .icon-moon { display: block; }
-
+    .pg-workbar {
+      display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: center;
+      height: var(--workbar-height); padding-inline: var(--space-3);
+      background: var(--chrome-bg); border-top: 1px solid var(--border);
+    }
+    .pg-workbar .pg-stage-dock { grid-column: 2; }
+    .pg-workbar .pg-appearance { grid-column: 1; justify-self: start; }
+    .pg-appearance { position: relative; display: inline-grid; place-items: center; }
+    .pg-appearance select {
+      position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
+    }
+    .pg-appearance:has(select:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
     /* 2. Main Studio Shell */
     .shell-body {
       display: flex;
-      height: calc(100% - var(--topbar-height));
+      height: calc(100% - var(--topbar-height) - var(--workbar-height));
       width: 100%; position: relative; overflow: hidden;
     }
 
     /* 2.1 Left Collapsible Sidebar */
     .sidebar {
       width: 256px; flex-shrink: 0;
-      background: var(--sidebar);
+      background: var(--sidebar-bg);
       border-right: 1px solid var(--border);
       display: flex; flex-direction: column; height: 100%;
       transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), margin-left 0.22s cubic-bezier(0.16, 1, 0.3, 1);
       position: relative; z-index: 40; user-select: none;
     }
+    .sidebar.collapsed:not(.mobile-open) { visibility: hidden; }
     .sidebar.collapsed {
       width: 0 !important; margin-left: -256px !important;
       overflow: hidden; border-right: none;
@@ -1008,7 +947,7 @@ export async function buildWebPlaygroundHtml(
     .nav-group { display: flex; flex-direction: column; gap: 4px; }
     .nav-group-head {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 4px 6px; font-size: 11px; font-weight: 600; color: var(--ink-faint);
+      padding: 4px 6px; font-size: 11px; font-weight: 600; color: var(--ink-muted);
       text-transform: uppercase; letter-spacing: 0.05em;
     }
     .nav-list { display: flex; flex-direction: column; gap: 3px; }
@@ -1049,7 +988,7 @@ export async function buildWebPlaygroundHtml(
     }
     .sidebar-footer {
       padding: 10px 12px; border-top: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between; background: var(--sidebar);
+      display: flex; align-items: center; justify-content: space-between; background: var(--sidebar-bg);
     }
     .skill-badge-btn {
       display: inline-flex; align-items: center; gap: 6px;
@@ -1061,7 +1000,7 @@ export async function buildWebPlaygroundHtml(
     /* 2.2 Editor Pane: Card Form First (Zero Intimidation) */
     .editor-pane {
       width: 420px; flex-shrink: 0;
-      background: var(--sidebar); border-right: 1px solid var(--border);
+      background: var(--sidebar-bg); border-right: 1px solid var(--border);
       display: flex; flex-direction: column; height: 100%; min-width: 0;
       transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1);
       z-index: 30;
@@ -1111,7 +1050,7 @@ export async function buildWebPlaygroundHtml(
       height: 36px; padding: 0 12px;
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
       border-bottom: 1px solid var(--border); font-size: 11px; color: var(--ink-muted);
-      background: var(--sidebar);
+      background: var(--sidebar-bg);
     }
     .editor-head-left { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .editor-head-title { font-weight: 600; color: var(--ink); font-size: 11.5px; }
@@ -1121,13 +1060,13 @@ export async function buildWebPlaygroundHtml(
     .snippet-chips::-webkit-scrollbar { display: none; }
     .chip-btn { min-height: 26px; padding-inline: 6px; font-size: 11px; }
     .editor-code-container {
-      flex: 1; display: flex; min-height: 0; position: relative; background: var(--sidebar);
+      flex: 1; display: flex; min-height: 0; position: relative; background: var(--sidebar-bg);
     }
     .editor-gutter {
       width: 40px; padding: 12px 6px 12px 0; text-align: right;
       font-family: var(--font-mono); font-size: 11.5px; line-height: 1.6;
-      color: var(--ink-faint); user-select: none; border-right: 1px solid var(--border);
-      background: var(--sidebar); overflow: hidden;
+      color: var(--ink-muted); user-select: none; border-right: 1px solid var(--border);
+      background: var(--sidebar-bg); overflow: hidden;
     }
     .editor-textarea-wrapper { flex: 1; display: flex; min-height: 0; position: relative; }
     #md-input {
@@ -1138,13 +1077,13 @@ export async function buildWebPlaygroundHtml(
     .editor-footer {
       height: 28px; padding: 0 12px; border-top: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between;
-      font-size: 11px; color: var(--ink-faint); background: var(--sidebar);
+      font-size: 11px; color: var(--ink-muted); background: var(--sidebar-bg);
     }
 
     /* Preview layout */
     .stage-pane {
       flex: 1; min-width: 0; min-height: 0;
-      display: grid; grid-template-rows: 42px minmax(0, 1fr) 42px;
+      display: grid; grid-template-rows: 42px minmax(0, 1fr);
       background: var(--stage-bg); overflow: hidden; padding: 0 20px;
     }
     .stage-status-bar {
@@ -1177,7 +1116,7 @@ export async function buildWebPlaygroundHtml(
     }
     .pg-dock-divider { height: 14px; border-left: 1px solid var(--border-strong); }
     .pg-dock-icon-btn { width: 26px; padding: 0; }
-    .pg-dock-icon-btn-danger:hover { color: var(--danger); }
+    .pg-dock-icon-btn-danger:hover { color: var(--hot); }
 
     /* 3. Drawers & Modals (Radar, Templates, Export, Context) */
     .drawer-backdrop {
@@ -1189,11 +1128,12 @@ export async function buildWebPlaygroundHtml(
 
     .side-drawer {
       position: fixed; top: 0; right: -560px; width: 540px; max-width: 94vw; height: 100%;
-      background: var(--sidebar); border-left: 1px solid var(--border);
+      background: var(--sidebar-bg); border-left: 1px solid var(--border);
       box-shadow: -16px 0 48px -8px rgba(0, 0, 0, 0.65);
       display: flex; flex-direction: column; z-index: 9001;
       transition: right 240ms cubic-bezier(0.16, 1, 0.3, 1);
     }
+    .side-drawer[inert] { visibility: hidden; }
     .side-drawer.show { right: 0; }
     .drawer-header {
       height: 48px; padding: 0 16px; border-bottom: 1px solid var(--border);
@@ -1281,7 +1221,7 @@ export async function buildWebPlaygroundHtml(
     }
     .fullscreen-mode .pg-stage-dock {
       position: fixed; z-index: 10001; bottom: 12px; left: 50%;
-      transform: translateX(-50%); padding: 0 6px; background: var(--sidebar);
+      transform: translateX(-50%); padding: 0 6px; background: var(--sidebar-bg);
     }
     .spin { animation: spin 0.8s linear infinite; }
     @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -1312,10 +1252,12 @@ export async function buildWebPlaygroundHtml(
       .sidebar.mobile-open.collapsed { width: min(280px, 88vw) !important; margin-left: 0 !important; }
       .editor-pane { width: 100%; border-right: 0; }
       #shell-body[data-pane="editor"] .stage-pane { display: none; }
-      .stage-pane { grid-template-rows: 38px minmax(0, 1fr) 42px; padding: 0 8px; }
+      .stage-pane { grid-template-rows: 38px minmax(0, 1fr); padding: 0 8px; }
       .stage-status-bar { gap: 4px; }
       .stage-tools { gap: 1px; }
-      .pg-stage-dock { gap: 2px; }
+      .pg-workbar { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-2); }
+      .pg-workbar .pg-stage-dock { gap: 2px; }
+
       .pg-quick-actions, .pg-zoom-actions, .pg-dock-divider { display: none; }
       #card-editor-pane { padding: 10px; }
       .card-pills-row > div { min-width: 0; }
@@ -1323,6 +1265,20 @@ export async function buildWebPlaygroundHtml(
       #toast { max-width: calc(100% - 16px); white-space: normal; }
     }
 
+    @media (max-width: 360px) {
+      #pg-view-mode .pg-dock-label { display: none; }
+    }
+    @media (pointer: coarse) {
+      .pg-workbar .pg-appearance, .pg-topbar :is(.icon-btn,.plain-action,.loop-step), .pg-stage-dock .plain-action,
+      .side-drawer .btn, .pg-dialog .btn { min-height: var(--touch-size); min-width: var(--touch-size); }
+      .card-input, .card-textarea { font-size: 16px; }
+    }
+    @media (max-width: 760px) and (pointer: coarse) {
+      :root { --topbar-height: 96px; --workbar-height: 48px; }
+      header.pg-topbar { grid-template-rows: 46px 46px; }
+      .stage-pane { grid-template-rows: 40px minmax(0, 1fr); }
+    }
+    ${WORKSPACE_INTERACTION_CSS}
   </style>
 </head>
 <body>
@@ -1383,10 +1339,7 @@ export async function buildWebPlaygroundHtml(
         </select>
       </div>
 
-      <button type="button" id="theme-toggle-btn" class="icon-btn pg-theme-btn" onclick="togglePlaygroundTheme()" aria-label="切换浅色 / 深色模式" title="切换浅色 / 深色模式">
-        <svg class="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-        <svg class="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-      </button>
+
     </div>
   </header>
 
@@ -1512,6 +1465,18 @@ export async function buildWebPlaygroundHtml(
         <iframe id="preview-frame" title="作品预览"></iframe>
       </div>
 
+    </section>
+  </main>
+  <footer class="pg-workbar" aria-label="工坊工具栏">
+      <label class="icon-btn pg-appearance" title="工坊外观">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
+        <select id="pg-appearance" aria-label="工坊外观">
+          <option value="system">跟随系统</option>
+          <option value="light">浅色</option>
+          <option value="paper">暖纸色</option>
+          <option value="dark">深色</option>
+        </select>
+      </label>
       <div class="pg-stage-dock" role="toolbar" aria-label="翻页与预览">
         <button class="plain-action pg-dock-icon-btn" id="pg-prev-slide" title="上一页 (← / PageUp)">
           ${lucideIcon('chevronLeft')}
@@ -1527,8 +1492,8 @@ export async function buildWebPlaygroundHtml(
 
         <!-- Quick Actions -->
         <div class="pg-quick-actions">
-          <button class="plain-action pg-dock-icon-btn" id="pg-add-slide" title="在当前位置后新增空白页 (⌘+)">${lucideIcon('plus')}</button>
-          <button class="plain-action pg-dock-icon-btn" id="pg-copy-slide" title="复制当前页 (⌘D)">${lucideIcon('copy')}</button>
+          <button class="plain-action pg-dock-icon-btn" id="pg-add-slide" title="在当前页后新增卡片" aria-label="在当前页后新增卡片">${lucideIcon('plus')}</button>
+          <button class="plain-action pg-dock-icon-btn" id="pg-copy-slide" title="复制当前页" aria-label="复制当前页">${lucideIcon('copy')}</button>
           <button class="plain-action pg-dock-icon-btn pg-dock-icon-btn-danger" id="pg-del-slide" title="删除当前页">${lucideIcon('trash')}</button>
         </div>
 
@@ -1544,7 +1509,7 @@ export async function buildWebPlaygroundHtml(
         <span class="pg-dock-divider" aria-hidden="true"></span>
 
         <!-- View Mode Switcher -->
-        <button class="plain-action" id="pg-view-mode" title="切换单页与全部页面">
+        <button class="plain-action" id="pg-view-mode" aria-label="平铺全部页面" aria-pressed="false" title="切换单页与全部页面">
           ${lucideIcon('layoutGrid')}
           <span class="pg-dock-label">单页视图</span>
         </button>
@@ -1553,8 +1518,7 @@ export async function buildWebPlaygroundHtml(
           ${lucideIcon('maximize')}
         </button>
       </div>
-    </section>
-  </main>
+  </footer>
 
   <dialog class="pg-dialog" id="local-ai-dialog" aria-labelledby="local-ai-title">
     <form method="dialog">
@@ -1573,7 +1537,7 @@ export async function buildWebPlaygroundHtml(
   <div class="drawer-backdrop" id="drawer-backdrop"></div>
 
   <!-- 36-Template Visual Drawer -->
-  <aside class="side-drawer" id="template-drawer" aria-label="设计系统与模版画廊">
+  <aside class="side-drawer" id="template-drawer" role="dialog" aria-modal="true" inert aria-label="设计系统与模版画廊">
     <div class="drawer-header">
       <div class="drawer-title-group">
         ${lucideIcon('layoutGrid')}
@@ -1599,7 +1563,7 @@ export async function buildWebPlaygroundHtml(
   </aside>
 
   <!-- Export Drawer -->
-  <aside class="side-drawer" id="export-drawer" aria-label="导出与交付">
+  <aside class="side-drawer" id="export-drawer" role="dialog" aria-modal="true" inert aria-label="导出与交付">
     <div class="drawer-header">
       <div class="drawer-title-group">
         ${lucideIcon('upload')}
@@ -1666,7 +1630,7 @@ export async function buildWebPlaygroundHtml(
     </div>
   </aside>
 
-  <aside class="side-drawer" id="context-drawer" aria-labelledby="sources-title" inert>
+  <aside class="side-drawer" id="context-drawer" role="dialog" aria-modal="true" aria-labelledby="sources-title" inert>
     <div class="drawer-header">
       <h2 class="drawer-title" id="sources-title">作品来源</h2>
       <button type="button" class="icon-btn" id="btn-close-context-drawer" aria-label="关闭作品来源">${lucideIcon('x')}</button>
@@ -1746,24 +1710,22 @@ export async function buildWebPlaygroundHtml(
         .replace(/\`([^\`]+)\`/g, '<code style="font-family:var(--mono);background:rgba(127,127,127,0.16);padding:2px 8px;border-radius:5px;">$1</code>');
     }
 
-    // Theme Switcher
-    function togglePlaygroundTheme() {
-      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-      const next = cur === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      document.documentElement.style.colorScheme = next;
-      try { localStorage.setItem('aimake-theme', next); } catch (_) {}
-
-      try {
-        if (elFrame && elFrame.contentWindow) {
-          elFrame.contentWindow.postMessage({ type: 'aimake:theme', theme: next }, '*');
-        }
-      } catch (_) {}
-
-      compileNow();
-      showToast(next === 'light' ? '已切换至工作室明亮模式' : '已切换至暗黑剧场模式');
+    // The iframe covers the canvas, so paint its surround with the workspace palette.
+    // The exported styles and the colors on the slides still come from the manuscript.
+    function syncPreviewSurround() {
+      const root = elFrame.contentDocument?.documentElement;
+      const color = getComputedStyle(document.documentElement).getPropertyValue('--stage-bg');
+      root?.style.setProperty('background-color', color, 'important');
     }
-    window.togglePlaygroundTheme = togglePlaygroundTheme;
+    elFrame.addEventListener('load', syncPreviewSurround);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncPreviewSurround);
+    const appearanceSelect = document.getElementById('pg-appearance');
+    appearanceSelect.value = document.documentElement.dataset.theme;
+    appearanceSelect.addEventListener('change', () => {
+      document.documentElement.dataset.theme = appearanceSelect.value;
+      syncPreviewSurround();
+      try { localStorage.setItem('aimake-playground-appearance', appearanceSelect.value); } catch (_) {}
+    });
 
     function readDraft() {
       try {
@@ -1960,7 +1922,11 @@ export async function buildWebPlaygroundHtml(
     window.addEventListener('resize', triggerStageResize);
 
     function setLoopStep(step) {
-      [stepIntake, stepAuthor, stepStage, stepDeliver].forEach(s => s && s.classList.remove('active'));
+      [stepIntake, stepAuthor, stepStage, stepDeliver].forEach(el => {
+        el.classList.remove('active');
+        if (el.id === 'step-' + step) el.setAttribute('aria-current', 'step');
+        else el.removeAttribute('aria-current');
+      });
       sidebarEl.classList.remove('mobile-open');
       if (step === 'intake') {
         stepIntake && stepIntake.classList.add('active');
@@ -2600,6 +2566,7 @@ export async function buildWebPlaygroundHtml(
       const parsed = parseClientMarkdown(raw);
       totalSlides = Math.max(1, parsed.slides.length);
       currentSlideIdx = Math.max(0, Math.min(totalSlides - 1, currentSlideIdx));
+      syncPageActions();
       rememberDraft();
 
       const tplId = TEMPLATE_MAP.has(parsed.fm.template) ? parsed.fm.template : 'apple-bento-launch';
@@ -2635,9 +2602,7 @@ export async function buildWebPlaygroundHtml(
       const slidesHtml = slides.join('') ||
         '<section class="aimake-slide"><div class="content-zone"><h1 class="slide-title">写下第一张卡片的标题</h1></div></section>';
 
-      const curTheme = document.documentElement.getAttribute('data-theme') || 'dark';
-      const slideTheme = ['light', 'dark'].includes(parsed.fm.theme) ? parsed.fm.theme : curTheme;
-      const frameBg = slideTheme === 'light' ? '#eceae4' : '#0c0c0e';
+      const slideTheme = ['light', 'dark'].includes(parsed.fm.theme) ? parsed.fm.theme : 'template';
 
       const stageScript = '<script>' +
         'var NATIVE_W = ' + dim.w + '; var NATIVE_H = ' + dim.h + '; var VIEW_MODE = "' + viewMode + '"; var USER_ZOOM = ' + (typeof userZoomScale === 'number' ? userZoomScale : '"auto"') + ';' +
@@ -2659,10 +2624,7 @@ export async function buildWebPlaygroundHtml(
         'window.addEventListener("resize", fitPgStage);' +
         'window.addEventListener("DOMContentLoaded", fitPgStage);' +
         'window.addEventListener("message", function(ev) {' +
-        '  if (ev.data && ev.data.type === "aimake:theme") {' +
-        '    document.documentElement.setAttribute("data-theme", ev.data.theme);' +
-        '    document.body.style.background = ev.data.theme === "light" ? "#eceae4" : "#0c0c0e";' +
-        '  } else if (ev.data && ev.data.type === "aimake:pg-zoom") {' +
+        '  if (ev.data && ev.data.type === "aimake:pg-zoom") {' +
         '    USER_ZOOM = ev.data.zoom; fitPgStage();' +
         '  }' +
         '});' +
@@ -2671,7 +2633,7 @@ export async function buildWebPlaygroundHtml(
 
       const frameStyles = tpl.css +
         '\\nhtml { width:100%; height:100%; margin:0; padding:0; }\\n' +
-        'body { width:100%; margin:0; padding:' + (viewMode === 'single' ? '0' : '24px 0 48px') + '; min-height:100vh; height:' + (viewMode === 'single' ? '100vh' : 'auto') + '; background:' + frameBg + ' !important; display:flex !important; flex-direction:column !important; align-items:center !important; justify-content:' + (viewMode === 'single' ? 'center' : 'flex-start') + ' !important; box-sizing:border-box; overflow:' + (viewMode === 'single' ? 'hidden' : 'auto') + '; }\\n' +
+        'body { width:100%; margin:0; padding:' + (viewMode === 'single' ? '0' : '24px 0 48px') + '; min-height:100vh; height:' + (viewMode === 'single' ? '100vh' : 'auto') + '; background:transparent !important; display:flex !important; flex-direction:column !important; align-items:center !important; justify-content:' + (viewMode === 'single' ? 'center' : 'flex-start') + ' !important; box-sizing:border-box; overflow:' + (viewMode === 'single' ? 'hidden' : 'auto') + '; }\\n' +
         '#aimake-deck-root { display:flex !important; flex-direction:column !important; gap:40px !important; align-items:center !important; }\\n' +
         '.aimake-slide { width:' + dim.w + 'px !important; height:' + dim.h + 'px !important; flex-shrink:0; }\\n' +
         '@media screen and (prefers-reduced-motion: no-preference) { .pg-preview .pg-enter .slide-title { animation: pg-heading-in 240ms ease-out; } .pg-preview .pg-enter .cover-backdrop { animation: pg-photo-settle 650ms ease-out; } }\\n' +
@@ -2702,7 +2664,7 @@ export async function buildWebPlaygroundHtml(
         '@media print { @page { size:' + (dim.w / 96) + 'in ' + (dim.h / 96) + 'in; margin:0; } body { background:#fff !important; padding:0 !important; height:auto !important; overflow:visible !important; } #aimake-deck-root { zoom:1 !important; gap:0 !important; } .aimake-slide { display:flex !important; break-after:page; box-shadow:none !important; print-color-adjust:exact; } }\\n';
       previewOutput = { dim, frameStyles, slides, locale, slideTheme };
       const fullHtml = '<!DOCTYPE html><html lang="' + locale + '" data-theme="' + slideTheme + '"><head><meta charset="utf-8"/><style>' + frameStyles +
-        '</style></head><body class="pg-preview" data-width="' + dim.w + '" data-height="' + dim.h + '"><div id="aimake-deck-root">' + slidesHtml + '</div>' + stageScript + '</body></html>';
+        'html { background: transparent !important; color-scheme: normal; }</style></head><body class="pg-preview" data-width="' + dim.w + '" data-height="' + dim.h + '"><div id="aimake-deck-root">' + slidesHtml + '</div>' + stageScript + '</body></html>';
 
       elFrame.srcdoc = fullHtml;
       elCharCount.textContent = raw.length + ' 字符 · ' + totalSlides + ' 页 · 模板: ' + tpl.id;
@@ -2898,54 +2860,36 @@ export async function buildWebPlaygroundHtml(
       }
     });
 
-    const btnCardAdd = document.getElementById('btn-card-add-slide');
-    if (btnCardAdd) {
-      btnCardAdd.addEventListener('click', () => {
-        const newSlide = '\\n\\n---\\n\\n<!-- scene: card-new | eyebrow: NEW SCENE -->\\n# 新增卡片标题\\n## 简短阐述核心论点\\n\\n- 要点一：核心事实与数据支撑\\n- 要点二：具体落地执行建议\\n';
-        elInput.value = elInput.value.trimEnd() + newSlide;
-        currentSlideIdx = totalSlides;
-        compileNow();
-        showToast('已新增卡片，可直接填写表单');
-      });
+    function editSlideSequence(action) {
+      const manuscript = elInput.value;
+      const { slides } = parseClientMarkdown(manuscript);
+      const slide = slides[currentSlideIdx];
+      if (action === 'delete' && slides.length <= 1) {
+        showToast('至少保留一页卡片');
+        return;
+      }
+      if (action === 'delete') {
+        const next = slides[currentSlideIdx + 1];
+        const start = next ? slide.sourceStart : slides[currentSlideIdx - 1].sourceStart + slides[currentSlideIdx - 1].raw.length;
+        const end = next ? next.sourceStart : slide.sourceStart + slide.raw.length;
+        elInput.value = manuscript.slice(0, start) + manuscript.slice(end);
+        currentSlideIdx = Math.min(currentSlideIdx, slides.length - 2);
+      } else {
+        const text = action === 'copy' && slide ? slide.raw : '# 新卡片';
+        const end = slide ? slide.sourceStart + slide.raw.length : manuscript.length;
+        elInput.value = manuscript.slice(0, end) + (slide ? '\\n\\n---\\n\\n' : '\\n') + text + manuscript.slice(end);
+        currentSlideIdx = slide ? currentSlideIdx + 1 : 0;
+      }
+      compileNow();
+      showToast({ add: '已新增一页', copy: '已复制当前页', delete: '已删除当前页' }[action]);
     }
-
-    const btnCardDup = document.getElementById('btn-card-dup-slide');
-    if (btnCardDup) {
-      btnCardDup.addEventListener('click', () => {
-        const parsed = parseClientMarkdown(elInput.value);
-        if (!parsed.rawSlides.length) return;
-        const curRaw = parsed.rawSlides[currentSlideIdx] || parsed.rawSlides[0];
-        const fmMatch = elInput.value.match(/^(---\\n[\\s\\S]*?\\n---\\n?)([\\s\\S]*)$/);
-        const fmHeader = fmMatch ? fmMatch[1] : '';
-        const slides = parsed.rawSlides.slice();
-        slides.splice(currentSlideIdx + 1, 0, curRaw);
-        elInput.value = (fmHeader ? fmHeader.trimEnd() + '\\n\\n' : '') + slides.join('\\n\\n---\\n\\n') + '\\n';
-        currentSlideIdx = currentSlideIdx + 1;
-        compileNow();
-        showToast('已复制当前卡片页');
-      });
-    }
-
-    const btnCardDel = document.getElementById('btn-card-del-slide');
-    if (btnCardDel) {
-      btnCardDel.addEventListener('click', () => {
-        const parsed = parseClientMarkdown(elInput.value);
-        if (parsed.rawSlides.length <= 1) {
-          showToast('至少保留一页卡片');
-          return;
-        }
-        const fmMatch = elInput.value.match(/^(---\\n[\\s\\S]*?\\n---\\n?)([\\s\\S]*)$/);
-        const fmHeader = fmMatch ? fmMatch[1] : '';
-        const slides = parsed.rawSlides.slice();
-        slides.splice(currentSlideIdx, 1);
-        if (currentSlideIdx >= slides.length) {
-          currentSlideIdx = Math.max(0, slides.length - 1);
-        }
-        elInput.value = (fmHeader ? fmHeader.trimEnd() + '\\n\\n' : '') + slides.join('\\n\\n---\\n\\n') + '\\n';
-        compileNow();
-        showToast('已删除当前卡片页');
-      });
-    }
+    [
+      ['add', 'btn-card-add-slide', 'pg-add-slide'],
+      ['copy', 'btn-card-dup-slide', 'pg-copy-slide'],
+      ['delete', 'btn-card-del-slide', 'pg-del-slide'],
+    ].forEach(([action, ...ids]) => {
+      ids.forEach(id => document.getElementById(id).addEventListener('click', () => editSlideSequence(action)));
+    });
 
     // Inspiration Chips Handler
 
@@ -2963,9 +2907,18 @@ export async function buildWebPlaygroundHtml(
       container.innerHTML = html;
     }
 
+    function syncPageActions() {
+      document.getElementById('pg-prev-slide').disabled = currentSlideIdx === 0;
+      document.getElementById('pg-next-slide').disabled = currentSlideIdx >= totalSlides - 1;
+      document.getElementById('pg-del-slide').disabled = totalSlides < 2;
+      document.getElementById('btn-card-del-slide').disabled = totalSlides < 2;
+    }
+
     function goToSlide(idx) {
       const previous = currentSlideIdx;
       currentSlideIdx = Math.max(0, Math.min(totalSlides - 1, idx));
+      syncPageActions();
+      rememberDraft();
       const ind = document.getElementById('pg-slide-indicator');
       if (ind) ind.textContent = String(currentSlideIdx + 1).padStart(2, '0') + ' / ' + String(totalSlides).padStart(2, '0');
 
@@ -3340,8 +3293,23 @@ export async function buildWebPlaygroundHtml(
 
     // Fullscreen Toggle
     function toggleFullscreen() {
-      document.body.classList.toggle('fullscreen-mode');
+      const active = document.body.classList.toggle('fullscreen-mode');
+      if (active) setLoopStep('stage');
+      ['btn-fullscreen','btn-dock-fullscreen'].forEach(id => document.getElementById(id).setAttribute('aria-pressed', String(active)));
     }
+    function stageShortcut(event) {
+      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      if (event.target.closest?.('input, textarea, select, [contenteditable="true"], dialog, .side-drawer')) return;
+      if (document.querySelector('dialog[open], .side-drawer.show')) return;
+      if (event.key === 'Escape' && document.body.classList.contains('fullscreen-mode')) toggleFullscreen();
+      else if (event.key === 'f' || event.key === 'F') toggleFullscreen();
+      else if (event.key === 'ArrowLeft' || event.key === 'PageUp') goToSlide(currentSlideIdx - 1);
+      else if (event.key === 'ArrowRight' || event.key === 'PageDown') goToSlide(currentSlideIdx + 1);
+      else return;
+      event.preventDefault();
+    }
+    document.addEventListener('keydown', stageShortcut);
+    elFrame.addEventListener('load', () => elFrame.contentDocument?.addEventListener('keydown', stageShortcut));
     const btnFullscreen = document.getElementById('btn-fullscreen');
     if (btnFullscreen) btnFullscreen.addEventListener('click', toggleFullscreen);
     const btnDockFullscreen = document.getElementById('btn-dock-fullscreen');
@@ -3385,6 +3353,7 @@ export async function buildWebPlaygroundHtml(
     if (btnViewMode) {
       btnViewMode.addEventListener('click', () => {
         viewMode = viewMode === 'single' ? 'grid' : 'single';
+        btnViewMode.setAttribute('aria-pressed', String(viewMode !== 'single'));
         const label = btnViewMode.querySelector('.pg-dock-label');
         if (label) label.textContent = viewMode === 'single' ? '单页视图' : '全部平铺';
         compileNow();
@@ -3397,25 +3366,39 @@ export async function buildWebPlaygroundHtml(
     const exportDrawer = document.getElementById('export-drawer');
     const contextDrawer = document.getElementById('context-drawer');
 
-    function closeAllDrawers() {
-      [templateDrawer, exportDrawer, contextDrawer].forEach(drawer => drawer.classList.remove('show'));
-      contextDrawer.inert = true;
-      sourceToggle.setAttribute('aria-expanded', 'false');
-      backdrop.classList.remove('show');
-    }
-    if (backdrop) backdrop.addEventListener('click', closeAllDrawers);
+    const drawerBackground = [document.querySelector('.pg-topbar'), shellBody, document.querySelector('.pg-workbar')];
+    let activeDrawer;
+    let drawerTrigger;
 
+    function closeAllDrawers() {
+      if (!activeDrawer) return;
+      activeDrawer.classList.remove('show');
+      activeDrawer.inert = true;
+      activeDrawer = null;
+      backdrop.classList.remove('show');
+      drawerBackground.forEach(el => { el.inert = false; });
+      sourceToggle.setAttribute('aria-expanded', 'false');
+      drawerTrigger?.focus({ preventScroll: true });
+      drawerTrigger = null;
+    }
+
+    function openDrawer(drawer) {
+      closeAllDrawers();
+      drawerTrigger = document.activeElement;
+      activeDrawer = drawer;
+      drawer.inert = false;
+      drawer.classList.add('show');
+      backdrop.classList.add('show');
+      drawerBackground.forEach(el => { el.inert = true; });
+      drawer.querySelector('button').focus({ preventScroll: true });
+    }
+
+    backdrop.addEventListener('click', closeAllDrawers);
     function openTemplateDrawer() {
-      closeAllDrawers();
       renderTemplateDrawer();
-      if (templateDrawer) templateDrawer.classList.add('show');
-      if (backdrop) backdrop.classList.add('show');
+      openDrawer(templateDrawer);
     }
-    function openExportDrawer() {
-      closeAllDrawers();
-      if (exportDrawer) exportDrawer.classList.add('show');
-      if (backdrop) backdrop.classList.add('show');
-    }
+    function openExportDrawer() { openDrawer(exportDrawer); }
     function createSourceLink(citation, label) {
       try {
         const localNotes = SAMPLE_NOTES.has(citation.split('#')[0]);
@@ -3445,13 +3428,9 @@ export async function buildWebPlaygroundHtml(
         return [item];
       });
       if (!items.length) return;
-      closeAllDrawers();
       document.getElementById('source-list').replaceChildren(...items);
-      contextDrawer.inert = false;
-      contextDrawer.classList.add('show');
-      backdrop.classList.add('show');
+      openDrawer(contextDrawer);
       sourceToggle.setAttribute('aria-expanded', 'true');
-      document.getElementById('btn-close-context-drawer').focus();
     }
 
     const btnOpenTemplates = document.getElementById('btn-open-templates');
@@ -3464,14 +3443,22 @@ export async function buildWebPlaygroundHtml(
     const btnCloseExport = document.getElementById('btn-close-export');
     if (btnCloseExport) btnCloseExport.addEventListener('click', closeAllDrawers);
 
-    function closeSourcesDrawer() {
-      closeAllDrawers();
-      sourceToggle.focus();
-    }
     sourceToggle.addEventListener('click', openSourcesDrawer);
-    document.getElementById('btn-close-context-drawer').addEventListener('click', closeSourcesDrawer);
+    document.getElementById('btn-close-context-drawer').addEventListener('click', closeAllDrawers);
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && contextDrawer.classList.contains('show')) closeSourcesDrawer();
+      if (!activeDrawer) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeAllDrawers();
+      } else if (event.key === 'Tab') {
+        const targets = Array.from(activeDrawer.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled)'))
+          .filter(el => el.getClientRects().length);
+        const edge = event.shiftKey ? targets[0] : targets.at(-1);
+        if (document.activeElement === edge) {
+          event.preventDefault();
+          (event.shiftKey ? targets.at(-1) : targets[0]).focus();
+        }
+      }
     });
 
     // Render Template Drawer
@@ -3494,7 +3481,7 @@ export async function buildWebPlaygroundHtml(
         const pal = t.palette || { bg: '#17171c', surface: '#22222a', ink: '#fff', accent: '#18181b' };
         return '<button type="button" class="drawer-card' + (isCur ? ' active' : '') + '" data-drawer-apply="' + esc(t.id) + '">' +
           '<div class="drawer-thumb-box" style="background:' + esc(pal.bg) + ';">' +
-            '<img class="drawer-thumb-img" src="../templates/' + esc(t.id) + '/preview.png" loading="lazy" alt="' + esc(zh) + '" />' +
+            '<img class="drawer-thumb-img" src="../templates/' + esc(t.id) + '/preview.png" loading="lazy" alt="" />' +
           '</div>' +
           '<div class="drawer-card-top">' +
             '<span class="drawer-card-title">' + esc(zh) + '</span>' +
@@ -3504,6 +3491,10 @@ export async function buildWebPlaygroundHtml(
       }).join('');
     }
 
+    document.getElementById('drawer-grid').addEventListener('click', event => {
+      const option = event.target.closest('[data-drawer-apply]');
+      if (option) applyTemplateFromDrawer(option.dataset.drawerApply);
+    });
     const drawerSearch = document.getElementById('drawer-search');
     if (drawerSearch) drawerSearch.addEventListener('input', renderTemplateDrawer);
 
@@ -3525,14 +3516,6 @@ export async function buildWebPlaygroundHtml(
       showToast('已切换设计模板: ' + tplId);
     }
     window.applyTemplateFromDrawer = applyTemplateFromDrawer;
-
-    try {
-      const savedTheme = localStorage.getItem('aimake-theme');
-      if (savedTheme === 'light' || savedTheme === 'dark') {
-        document.documentElement.setAttribute('data-theme', savedTheme);
-        document.documentElement.style.colorScheme = savedTheme;
-      }
-    } catch (_) {}
 
     const params = new URLSearchParams(window.location.search);
     const sample = params.get('sample');

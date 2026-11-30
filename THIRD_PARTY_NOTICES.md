@@ -161,3 +161,7 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## Obsidian note properties reference
+
+The Aimake Wiki Synth skill includes the Obsidian Properties (Frontmatter) Reference from [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills/tree/9c9560a870fd490b0e1a847f2c8401a50e2d931d/plugins/obsidian/skills/obsidian-markdown). Its [MIT license](skills/workspace-presets/aimake-wiki-synth/references/obsidian-LICENSE.txt) accompanies every materialized copy.

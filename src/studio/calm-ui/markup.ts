@@ -1,14 +1,15 @@
+import { WORKSPACE_IMAGES_MARKUP } from './workspace-images.js';
 import { lucideIcon } from './icons.js';
 
 export const CALM_STUDIO_MARKUP = `
   <header class="topbar">
     <div class="topbar-left">
-      <button class="icon-btn" id="btn-toggle-sidebar" title="收起/展开工作区栏 (⌘\\)" aria-label="切换工作区栏">
+      <button class="icon-btn" id="btn-toggle-sidebar" aria-controls="workspace-sidebar" title="收起/展开工作区栏 (⌘\\)" aria-label="切换工作区栏">
         ${lucideIcon('panelLeft', 'ic ic-lg')}
       </button>
 
       <div class="workspace-tab-list" id="workspace-tabs-list" role="tablist" aria-label="已打开的工作区"></div>
-      <button class="icon-btn workspace-menu-trigger" id="btn-workspace-switcher" aria-label="打开更多工作区" title="打开或新建工作区" aria-controls="popover-workspace" aria-expanded="false">
+      <button class="icon-btn workspace-menu-trigger" id="btn-workspace-switcher" aria-label="打开更多工作区" title="切换、打开或新建工作区" aria-haspopup="dialog" aria-controls="popover-workspace" aria-expanded="false">
         ${lucideIcon('chevronDown', 'ic ic-sm')}
       </button>
     </div>
@@ -19,11 +20,8 @@ export const CALM_STUDIO_MARKUP = `
     </nav>
 
     <div class="topbar-right">
-      <button class="btn btn-ghost" id="btn-open-ai" aria-label="AI 协作" title="选择本地 AI 工具或打开对话 (⌘J)">
+      <button class="btn btn-ghost" id="btn-open-ai" aria-label="AI 协作" aria-controls="popover-ai" aria-expanded="false" title="选择本地 AI 工具或打开对话 (⌘J)">
         ${lucideIcon('workflow')}<span>AI 协作</span>
-      </button>
-      <button class="icon-btn" id="btn-open-settings" aria-label="设置" title="设置（⌘,）" aria-controls="studio-settings" aria-expanded="false">
-        ${lucideIcon('settings')}
       </button>
       <button class="btn btn-primary loop-step" data-loop-step="deliver" id="btn-open-export" aria-label="导出" title="导出作品">
         ${lucideIcon('upload')}<span>导出</span>
@@ -34,7 +32,7 @@ export const CALM_STUDIO_MARKUP = `
   <!-- Main Workspace Shell -->
   <div class="shell-body" id="shell-body">
     <!-- Left Collapsible Workspace Rail -->
-    <aside class="sidebar" aria-label="工作区导航">
+    <aside class="sidebar" id="workspace-sidebar" aria-label="工作区导航">
       <div class="sidebar-scroll">
         <div class="sidebar-shortcuts">
           <button class="nav-item" id="btn-sidebar-radar">${lucideIcon('flame', 'ic ic-sm')} 灵感雷达</button>
@@ -83,11 +81,13 @@ export const CALM_STUDIO_MARKUP = `
       </div>
 
       <div class="sidebar-footer">
-        <button class="sidebar-skills" id="btn-open-skills" title="查看工作区技能">
-          ${lucideIcon('workflow', 'ic ic-sm')} 工作区技能 <span id="preset-skill-summary"></span>
+        <button class="sidebar-skills" id="btn-open-skills" aria-controls="drawer-plugins" title="插件">
+          ${lucideIcon('layers', 'ic ic-sm')} 插件
         </button>
       </div>
     </aside>
+
+    <div id="sidebar-scrim" class="sidebar-scrim" hidden aria-hidden="true"></div>
 
     <!-- Center 85%+ Calm Visual Stage -->
     <main class="stage-wrap">
@@ -104,6 +104,13 @@ export const CALM_STUDIO_MARKUP = `
         </span>
       </div>
 
+      <section id="workspace-empty" aria-labelledby="workspace-empty-title" hidden>
+        <h2 id="workspace-empty-title">从哪里开始？</h2>
+        <div class="empty-workspace-actions">
+          <button class="btn btn-primary" id="btn-empty-create-deck">新建作品</button>
+          <button class="btn" id="btn-empty-create-note">从模板建笔记</button>
+        </div>
+      </section>
       <div class="stage-viewport">
         <iframe id="preview-frame" title="Aimake 实时视觉舞台"></iframe>
       </div>
@@ -151,77 +158,6 @@ export const CALM_STUDIO_MARKUP = `
         </div>
       </aside>
 
-      <div class="stage-dock" role="toolbar" aria-label="舞台快捷栏">
-        <!-- 群组 1: 页码导航与快捷页面操作 -->
-        <div class="slide-nav-group" role="group" aria-label="幻灯片导航与页面管理">
-          <button class="icon-btn" id="btn-prev-slide" title="上一页 (← / PageUp)" aria-label="上一页">
-            ${lucideIcon('chevronLeft', 'ic ic-sm')}
-          </button>
-          <div class="slide-pills-wrap">
-            <div class="slide-pills" id="slide-pills"></div>
-          </div>
-          <button class="icon-btn" id="btn-next-slide" title="下一页 (→ / Space / PageDown)" aria-label="下一页">
-            ${lucideIcon('chevronRight', 'ic ic-sm')}
-          </button>
-          <div class="slide-quick-actions" role="group" aria-label="页面增删复制">
-            <button class="icon-btn" id="btn-add-slide" title="在当前页后新增一页 (+)" aria-label="新增页">
-              ${lucideIcon('plus', 'ic ic-sm')}
-            </button>
-            <button class="icon-btn" id="btn-dup-slide" title="复制当前页" aria-label="复制页">
-              ${lucideIcon('copy', 'ic ic-sm')}
-            </button>
-            <button class="icon-btn dock-icon-btn-danger" id="btn-del-slide" title="删除当前页" aria-label="删除页">
-              ${lucideIcon('trash', 'ic ic-sm')}
-            </button>
-          </div>
-        </div>
-
-        <div class="dock-divider" aria-hidden="true"></div>
-
-        <button class="btn btn-ghost btn-xs" id="btn-dock-aspect" title="切换画幅比例（16:9, 9:16, 3:4, 1:1, 4:5）">
-          <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="2"/></svg>
-          <span id="active-aspect-label">16:9</span>
-          ${lucideIcon('chevronDown', 'ic ic-sm')}
-        </button>
-
-        <!-- 群组 3: 模板快速切换触发器 -->
-        <button class="btn btn-ghost btn-xs" id="btn-dock-style" title="快速切换 36 套视觉风格或一键做同款">
-          ${lucideIcon('layers', 'ic ic-sm')}
-          <span id="active-style-label">瑞士网格</span>
-          ${lucideIcon('chevronDown', 'ic ic-sm')}
-        </button>
-
-        <div class="dock-divider" aria-hidden="true"></div>
-
-        <!-- 群组 4: 自适应缩放与全屏演示 -->
-        <button class="btn btn-ghost btn-xs" id="btn-dock-zoom" title="切换自适应缩放 / 100% 原比例">自适应</button>
-        <button class="icon-btn" id="btn-dock-fullscreen" title="全屏演示模式 (F)" aria-label="全屏演示">
-          ${lucideIcon('maximize', 'ic ic-sm')}
-        </button>
-
-        <div class="dock-divider" aria-hidden="true"></div>
-
-        <button class="btn btn-ghost btn-xs" aria-pressed="false" id="btn-toggle-chat" title="展开/收起分镜助手 (⌘J)">
-          ${lucideIcon('pencil', 'ic ic-sm')}
-          <span>分镜助手</span>
-        </button>
-
-        <!-- 群组 6: 命令面板 (⌘K) -->
-        <button class="btn btn-ghost btn-xs" id="btn-open-cmdk" title="打开命令面板 (⌘K)">⌘K</button>
-
-        <!-- Secondary preserved elements in DOM for keyboard shortcuts and event listeners -->
-        <div class="dock-actions-secondary" style="display:none;" aria-hidden="true">
-          <button class="btn btn-ghost btn-xs" id="btn-quick-copy-wechat" title="一键复制微信公众号富文本，直粘后台">
-            ${lucideIcon('copy', 'ic ic-sm')}
-            <span>复制公众号</span>
-          </button>
-          <button class="btn btn-ghost btn-xs" id="btn-dock-locale" title="切换作品排版语言">
-            <span id="active-locale-label">中文</span>
-            ${lucideIcon('chevronDown', 'ic ic-sm')}
-          </button>
-          <button class="btn btn-ghost btn-xs" id="btn-open-polish" title="去 AI 味精修、素材入库与源码编辑">微调</button>
-        </div>
-      </div>
       <!-- In-window delivery view -->
       <section class="drawer workspace-view radar-drawer" id="drawer-radar" role="region" aria-labelledby="radar-title">
         <header class="radar-heading">
@@ -331,6 +267,28 @@ export const CALM_STUDIO_MARKUP = `
       </section>
 
       <!-- In-window library, intake, and source editing -->
+      <section class="drawer workspace-view" id="drawer-plugins" role="region" aria-labelledby="plugins-title">
+        <div class="drawer-head">
+          <h2 class="drawer-title" id="plugins-title" tabindex="-1">插件</h2>
+          <button class="btn btn-ghost btn-sm" type="button" data-close-drawer>${lucideIcon('chevronLeft', 'ic ic-sm')} 返回作品</button>
+        </div>
+        <div class="drawer-body plugin-body">
+          <div class="segmented-tabs" aria-label="插件类型">
+            <button type="button" class="seg-tab active" data-plugin-view="skills" aria-pressed="true">创作技能</button>
+            <button type="button" class="seg-tab" data-plugin-view="hosts" aria-pressed="false">AI 工具接入</button>
+          </div>
+          <div id="plugins-skills-panel">
+            <div class="plugin-section-head"><p>当前工作区的技能可供 AI 工具按需读取。</p><button class="btn btn-sm" id="btn-resync-skills">同步技能</button></div>
+            <div id="skills-inspector-list"></div>
+          </div>
+          <div id="plugins-hosts-panel" hidden>
+            <p class="plugin-description">将 Aimake 的 MCP 服务接入工具，在新会话中打开并信任这个工作区。</p>
+            <div id="plugin-host-list"></div>
+            <details class="plugin-details"><summary>其他支持 MCP 的工具</summary><p>在工具的 MCP 设置中添加以下 stdio 服务。</p><pre id="plugin-mcp-config"></pre></details>
+          </div>
+          <p id="plugin-feedback" role="status"></p>
+        </div>
+      </section>
       <section class="drawer workspace-view" id="drawer-polish" aria-label="素材与作品工具">
         <div class="drawer-head">
           <div>
@@ -344,11 +302,13 @@ export const CALM_STUDIO_MARKUP = `
         <div class="drawer-body">
           <div class="workspace-tabs" role="group" aria-label="资料与编辑工具">
             <button class="workspace-tab" data-polish-tab="wiki">阅读资料</button>
+            <button class="workspace-tab" data-polish-tab="images">图片素材</button>
             <button class="workspace-tab" data-polish-tab="intake">添加素材</button>
             <button class="workspace-tab" data-polish-tab="source">源码编辑器 (⌘E)</button>
             <button class="workspace-tab active" data-polish-tab="humanize">文字精修</button>
           </div>
 
+          ${WORKSPACE_IMAGES_MARKUP}
           <div id="polish-panel-humanize">
             <div class="section-block">
               <h4>文字检查</h4>
@@ -394,8 +354,23 @@ export const CALM_STUDIO_MARKUP = `
           </div>
 
           <div id="polish-panel-wiki" style="display:none;">
+            <div class="wiki-actions"><button type="button" class="btn btn-sm" id="btn-new-wiki-note" aria-expanded="false" aria-controls="new-wiki-note">${lucideIcon('plus')} 从模板建笔记</button><button type="button" class="btn btn-sm" id="btn-organize-wiki" data-open-ai>${lucideIcon('workflow')} 用 AI 整理知识库</button></div>
+            <form id="new-wiki-note" class="wiki-note-form" hidden>
+              <label for="wiki-note-type">笔记模板</label><select id="wiki-note-type" class="form-select"></select>
+              <p class="muted" id="wiki-note-purpose"></p>
+              <label for="wiki-note-title">笔记标题</label><input id="wiki-note-title" class="text-input" required maxlength="100" placeholder="例如：补给飞船如何抵达空间站？">
+              <label for="wiki-note-body">笔记正文</label><textarea id="wiki-note-body" class="text-input" required rows="8" spellcheck="false"></textarea>
+              <div class="wiki-note-controls"><button class="btn btn-primary btn-sm" type="submit">创建笔记</button><button class="btn btn-ghost btn-sm" type="button" id="btn-hide-note">收起</button><span role="status" id="wiki-note-status"></span></div>
+            </form>
             <article class="source-reader" aria-label="资料预览">
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-source-back" hidden>返回上一份资料</button>
               <div class="source-reader-path" id="source-reader-path"></div>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-edit-note" hidden>编辑笔记</button>
+              <form id="edit-wiki-note" class="wiki-note-form" hidden>
+                <label for="edit-note-body">编辑 Markdown 正文</label><textarea id="edit-note-body" required rows="12" spellcheck="false"></textarea>
+                <div class="wiki-note-controls"><button type="submit" class="btn btn-primary btn-sm">保存笔记</button><button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-note-edit">取消编辑</button><span role="status" id="edit-note-status"></span></div>
+              </form>
+              <blockquote id="source-citation-excerpt" hidden></blockquote>
               <div id="source-reader-content" aria-live="polite">从左侧选择 Markdown 或文本资料。</div>
             </article>
             <details class="source-reader-inspection" id="wiki-inspection">
@@ -422,6 +397,7 @@ export const CALM_STUDIO_MARKUP = `
             <button data-settings-tab="tools" aria-controls="settings-tools">创作工具</button>
             <button data-settings-tab="delivery" aria-controls="settings-delivery">交付偏好</button>
             <span>当前工作区</span>
+            <button data-settings-tab="profile" aria-controls="settings-profile">作者资料</button>
             <button data-settings-tab="workspace" aria-controls="settings-workspace">工作区</button>
             <button data-settings-tab="models" aria-controls="settings-models">模型</button>
             <button data-settings-tab="sources" aria-controls="settings-sources">素材与订阅</button>
@@ -471,6 +447,22 @@ export const CALM_STUDIO_MARKUP = `
                 <p class="settings-path" id="settings-export-path"></p>
               </div>
             </section>
+            <section id="settings-profile" data-settings-panel="profile" aria-labelledby="settings-profile-title" hidden>
+              <h3 id="settings-profile-title">作者资料</h3>
+              <p class="settings-description">这个工作区新建的作品会使用此署名。</p>
+              <form id="author-form" class="settings-group author-form">
+                <div class="author-photo-row">
+                  <span class="author-monogram" id="author-preview" aria-hidden="true"></span>
+                  <button class="btn btn-sm" type="button" id="btn-author-image">选择头像</button>
+                  <button class="btn btn-ghost btn-sm" type="button" id="btn-clear-avatar" hidden>移除照片</button>
+                  <input type="file" id="author-photo-file" accept="image/png,image/jpeg,image/webp" hidden>
+                </div>
+                <label>署名<input id="author-name" class="search-input" maxlength="80" required autocomplete="off"></label>
+                <label>作者标识<input id="author-handle" class="search-input" maxlength="80" required spellcheck="false" autocomplete="off"></label>
+                <div><button class="btn btn-primary" id="btn-save-author" type="submit">保存资料</button></div>
+                <p class="settings-description" role="status" id="author-result"></p>
+              </form>
+            </section>
             <section id="settings-workspace" data-settings-panel="workspace" aria-labelledby="settings-workspace-title" hidden>
               <h3 id="settings-workspace-title">工作区</h3>
               <div class="settings-group">
@@ -478,8 +470,8 @@ export const CALM_STUDIO_MARKUP = `
                 <p class="settings-path" id="settings-workspace-path"></p>
               </div>
               <div class="settings-group">
-                <h4>预设 Skill</h4>
-                <button class="btn btn-sm" id="btn-settings-skills">查看已安装的 Skill</button>
+                <h4>插件</h4>
+                <button class="btn btn-sm" id="btn-settings-skills">管理工作区插件</button>
               </div>
             </section>
             <section id="settings-models" data-settings-panel="models" aria-labelledby="settings-models-title" hidden>
@@ -598,57 +590,122 @@ export const CALM_STUDIO_MARKUP = `
     </aside>
   </div>
 
+  <footer class="studio-bottom-bar" aria-label="工作台底栏">
+    <nav class="studio-identity" aria-label="个人与偏好">
+      <button type="button" class="author-trigger" id="btn-author-profile" aria-label="作者资料" title="当前工作区的作者资料" aria-controls="settings-profile">
+        <span class="author-monogram" id="studio-avatar" aria-hidden="true"></span>
+        <span id="studio-author-name" aria-hidden="true">作者资料</span>
+      </button>
+      <button type="button" class="icon-btn" id="btn-open-settings" aria-label="设置" title="设置（⌘,）" aria-controls="studio-settings" aria-expanded="false">
+        ${lucideIcon('settings')}
+      </button>
+    </nav>
+      <div class="stage-dock" role="toolbar" aria-label="舞台快捷栏">
+        <!-- 群组 1: 页码导航与快捷页面操作 -->
+        <div class="slide-nav-group" role="group" aria-label="幻灯片导航与页面管理">
+          <button class="icon-btn" id="btn-prev-slide" title="上一页 (← / PageUp)" aria-label="上一页">
+            ${lucideIcon('chevronLeft', 'ic ic-sm')}
+          </button>
+          <div class="slide-pills-wrap">
+            <div class="slide-pills" id="slide-pills"></div>
+          </div>
+          <button class="icon-btn" id="btn-next-slide" title="下一页 (→ / Space / PageDown)" aria-label="下一页">
+            ${lucideIcon('chevronRight', 'ic ic-sm')}
+          </button>
+          <div class="slide-quick-actions" role="group" aria-label="页面增删复制">
+            <button class="icon-btn" id="btn-add-slide" title="在当前页后新增一页 (+)" aria-label="新增页">
+              ${lucideIcon('plus', 'ic ic-sm')}
+            </button>
+            <button class="icon-btn" id="btn-dup-slide" title="复制当前页" aria-label="复制页">
+              ${lucideIcon('copy', 'ic ic-sm')}
+            </button>
+            <button class="icon-btn dock-icon-btn-danger" id="btn-del-slide" title="删除当前页" aria-label="删除页">
+              ${lucideIcon('trash', 'ic ic-sm')}
+            </button>
+          </div>
+        </div>
+
+        <div class="dock-divider" aria-hidden="true"></div>
+
+        <button class="btn btn-ghost btn-xs" id="btn-dock-aspect" title="切换画幅比例（16:9, 9:16, 3:4, 1:1, 4:5）">
+          <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="2"/></svg>
+          <span id="active-aspect-label">16:9</span>
+          ${lucideIcon('chevronDown', 'ic ic-sm')}
+        </button>
+
+        <!-- 群组 3: 模板快速切换触发器 -->
+        <button class="btn btn-ghost btn-xs" id="btn-dock-style" title="快速切换 36 套视觉风格或一键做同款">
+          ${lucideIcon('layers', 'ic ic-sm')}
+          <span id="active-style-label">瑞士网格</span>
+          ${lucideIcon('chevronDown', 'ic ic-sm')}
+        </button>
+
+        <div class="dock-divider" aria-hidden="true"></div>
+
+        <!-- 群组 4: 自适应缩放与全屏演示 -->
+        <button class="btn btn-ghost btn-xs" id="btn-dock-zoom" title="切换自适应缩放 / 100% 原比例">自适应</button>
+        <button class="icon-btn" id="btn-dock-fullscreen" title="全屏演示模式 (F)" aria-label="全屏演示">
+          ${lucideIcon('maximize', 'ic ic-sm')}
+        </button>
+
+        <div class="dock-divider" aria-hidden="true"></div>
+
+        <button class="btn btn-ghost btn-xs" aria-pressed="false" id="btn-toggle-chat" title="展开/收起分镜助手 (⌘J)">
+          ${lucideIcon('pencil', 'ic ic-sm')}
+          <span>分镜助手</span>
+        </button>
+
+        <!-- 群组 6: 命令面板 (⌘K) -->
+        <button class="btn btn-ghost btn-xs" id="btn-open-cmdk" title="打开命令面板 (⌘K)">⌘K</button>
+
+        <!-- Secondary preserved elements in DOM for keyboard shortcuts and event listeners -->
+        <div class="dock-actions-secondary" style="display:none;" aria-hidden="true">
+          <button class="btn btn-ghost btn-xs" id="btn-quick-copy-wechat" title="一键复制微信公众号富文本，直粘后台">
+            ${lucideIcon('copy', 'ic ic-sm')}
+            <span>复制公众号</span>
+          </button>
+          <button class="btn btn-ghost btn-xs" id="btn-dock-locale" title="切换作品排版语言">
+            <span id="active-locale-label">中文</span>
+            ${lucideIcon('chevronDown', 'ic ic-sm')}
+          </button>
+          <button class="btn btn-ghost btn-xs" id="btn-open-polish" title="去 AI 味精修、素材入库与源码编辑">微调</button>
+        </div>
+      </div>
+  </footer>
+
   <!-- Popover 1: Workspace Switcher -->
-  <div class="popover" id="popover-workspace">
-    <div class="popover-section-title">当前工作区</div>
-    <div style="padding: 2px 8px 8px;">
-      <div style="font-size:13px;font-weight:650;" id="pop-ws-name">—</div>
-      <div style="font-size:11px;color:var(--ink-muted);word-break:break-all;margin-top:2px;" id="pop-ws-path">—</div>
+  <div class="popover" id="popover-workspace" tabindex="-1" role="dialog" aria-label="切换工作区">
+    <input type="search" class="search-input" id="workspace-filter" aria-label="查找工作区" placeholder="按名称或路径查找工作区" autocomplete="off" />
+    <div class="workspace-menu-folders">
+      <section aria-label="已打开" id="opened-workspace-group">
+        <div class="popover-section-title">已打开</div>
+        <div id="opened-workspace-list"></div>
+      </section>
+      <section aria-label="最近打开" id="recent-workspace-group">
+        <div class="popover-section-title">最近打开</div>
+        <div id="recent-workspace-list"></div>
+      </section>
+      <div class="nav-empty" id="workspace-no-match" hidden>没有匹配的工作区</div>
     </div>
-    <div class="popover-sep"></div>
-    <div class="popover-section-title">最近工作区</div>
-    <div id="recent-workspace-list"></div>
-    <div class="popover-sep"></div>
-    <button class="nav-item" id="btn-create-workspace-modal">
-      <span class="nav-item-title" style="color:var(--accent);font-weight:600;">+ 新建创作工作区</span>
-    </button>
-    <button class="nav-item" id="btn-open-folder-workspace">
-      <span class="nav-item-title">打开本地文件夹作为工作区…</span>
-    </button>
+    <div class="workspace-menu-actions">
+      <button class="btn btn-ghost btn-sm" id="btn-open-folder-workspace">打开文件夹…</button>
+      <button class="btn btn-ghost btn-sm" id="btn-create-workspace-modal">${lucideIcon('plus', 'ic ic-sm')} 新建工作区</button>
+    </div>
   </div>
 
-  <!-- Popover 2: Beginner-Friendly AI Studio & Terminal Session Launcher -->
-  <div class="popover ai-popover" id="popover-ai">
-    <button class="nav-item" id="btn-popover-open-chat" style="background:var(--accent-soft);border-radius:8px;margin-bottom:10px;padding:8px 10px;">
-      <span class="nav-item-title" style="color:var(--accent);font-weight:600;display:inline-flex;align-items:center;gap:6px;">${lucideIcon('pencil', 'ic ic-sm')} 展开分镜助手面板 (⌘J)</span>
-    </button>
-    <div class="popover-section-title">
-      <span>① 创作需求速选（点一下即选好）</span>
+  <div class="popover ai-popover" id="popover-ai" role="region" aria-label="AI 协作">
+    <div class="ai-launch-heading"><strong>AI 协作</strong><button class="btn btn-ghost btn-sm" id="btn-popover-open-chat">在工坊内对话</button></div>
+    <label class="ai-launch-field">本地 AI 工具<select class="search-input" id="ai-host"></select></label>
+    <label class="ai-launch-field">创作任务<select class="search-input" id="ai-recipe"></select></label>
+    <label class="ai-launch-field">任务说明<textarea class="search-input" id="ai-custom-goal" rows="3" placeholder="告诉 AI 你想完成什么"></textarea></label>
+    <div class="ai-launch-actions">
+      <button class="btn btn-primary" id="btn-launch-agent">打开工具</button>
+      <button class="btn btn-sm" id="btn-copy-ready-cmd">复制终端命令</button>
+      <button class="btn btn-ghost btn-sm" id="btn-copy-ai-prompt">复制任务</button>
     </div>
-    <div class="recipe-grid" id="ai-recipe-grid"></div>
-    <input class="search-input" id="ai-custom-goal" style="height:32px;font-size:12px;margin-bottom:6px;" placeholder="或者用一句话补充你的想法（可选，例如：面向职场新人）…" />
-
-    <div class="popover-sep"></div>
-    <div class="popover-section-title">
-      <span>② 桌面图形创作工具（免终端 · 开箱即用）</span>
-    </div>
-    <div id="agent-gui-list"></div>
-
-    <div class="popover-sep"></div>
-    <div class="popover-section-title">
-      <span>③ 终端创作会话（自动用所选终端打开）</span>
-    </div>
-
-    <div id="agent-cli-list"></div>
-
-    <div class="popover-sep"></div>
-    <div style="display:flex; flex-direction:column; gap:6px; padding:2px 2px 0;">
-      <div style="display:flex; gap:6px;">
-        <button class="btn btn-sm btn-primary" style="flex:1;justify-content:center;" id="btn-copy-ready-cmd" title="复制包含富上下文 prompt 的完整 CLI 运行命令">1-Click 运行命令</button>
-        <button class="btn btn-sm btn-ghost" style="flex:1;justify-content:center;" id="btn-copy-ai-prompt" title="仅复制结构化 Prompt">仅复制创作指令</button>
-      </div>
-      <button class="btn btn-xs btn-ghost" id="btn-launcher-settings">模型与工具设置</button>
-    </div>
+    <label class="ai-launch-field" id="ai-handoff-field" hidden><span id="ai-handoff-label"></span><textarea class="search-input" id="ai-handoff-text" rows="4" readonly></textarea></label>
+    <p id="ai-handoff-status" role="status"></p>
+    <button class="btn btn-ghost btn-sm" id="btn-launcher-settings">工具设置</button>
   </div>
 
   <!-- Popover 3: Custom Locale Picker (No Ugly Native Select!) -->
@@ -804,8 +861,8 @@ export const CALM_STUDIO_MARKUP = `
     <div class="dialog-box">
       <div class="drawer-head">
         <div>
-          <h3 class="drawer-title" id="title-new-workspace">新建端到端创作工作区</h3>
-          <p class="drawer-sub">将在独立文件夹内实体预设 7 大闭环 Skill，零软链接、零全局污染</p>
+          <h3 class="drawer-title" id="title-new-workspace">新建工作区</h3>
+          <p class="drawer-sub">稿件、素材和创作设置将保存在同一个文件夹。</p>
         </div>
         <button class="icon-btn" data-close-modal aria-label="关闭">
           <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
@@ -815,35 +872,24 @@ export const CALM_STUDIO_MARKUP = `
         <label class="field-label" for="new-ws-name">工作区名称</label>
         <input class="search-input" id="new-ws-name" placeholder="例如：2026 新品发布会全案" />
 
-        <label class="field-label" for="new-ws-dir">本地存储路径（可选，留空自动创建在默认工作区目录）</label>
+        <label class="field-label" for="new-ws-dir">文件夹路径（可选）</label>
         <div style="display:flex;gap:6px;">
           <input class="search-input" id="new-ws-dir" placeholder="自动在当前工作区同级创建文件夹" />
           <button class="btn" id="btn-pick-new-ws-dir">选择…</button>
         </div>
 
-        <label class="field-label">选择工作区场景预设</label>
-        <div class="preset-grid" id="scenario-preset-grid">
-          <button type="button" class="preset-option active" data-scenario="creator-growth">
-            <strong>自媒体增长专栏</strong>
-            <span>小红书 + 公众号爆款闭环与去 AI 味规范</span>
-          </button>
-          <button type="button" class="preset-option" data-scenario="product-launch">
-            <strong>产品发布全案</strong>
-            <span>图文首发 + 苹果便当盒 PPT + 60 秒短片</span>
-          </button>
-          <button type="button" class="preset-option" data-scenario="executive-ppt">
-            <strong>高管战略汇报</strong>
-            <span>16:9 咨询矩阵与可编辑 PPTX 交付</span>
-          </button>
-          <button type="button" class="preset-option" data-scenario="educator-course">
-            <strong>课程教研备课</strong>
-            <span>双语知识闪卡与结构化课堂导学卡</span>
-          </button>
+        <label class="field-label" for="scenario-preset-grid">默认创作场景</label>
+        <select class="search-input" id="scenario-preset-grid">
+          <option value="creator-growth">创作专栏</option><option value="product-launch">产品发布</option>
+          <option value="executive-ppt">工作汇报</option><option value="educator-course">课程教研</option>
+        </select>
+        <div class="workspace-seed">
+          <div><strong>科技图刊</strong><p>2026 年 11 月存档。两期带图作品、原始资料、知识笔记和离线成品。</p></div>
+          <button class="btn btn-sm" id="btn-create-journal">使用此示例</button>
         </div>
-
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
           <button class="btn" data-close-modal>取消</button>
-          <button class="btn btn-primary" id="btn-confirm-new-workspace">创建并初始化预设 Skill</button>
+          <button class="btn btn-primary" id="btn-confirm-new-workspace">创建空白工作区</button>
         </div>
       </div>
     </div>
@@ -854,8 +900,8 @@ export const CALM_STUDIO_MARKUP = `
     <div class="dialog-box">
       <div class="drawer-head">
         <div>
-          <h3 class="drawer-title" id="title-open-workspace">打开本地文件夹作为工作区</h3>
-          <p class="drawer-sub">仅在该文件夹内写入工作区预设，绝不触碰你电脑里的其他项目</p>
+          <h3 class="drawer-title" id="title-open-workspace">打开工作区文件夹</h3>
+          <p class="drawer-sub">选择已有文件夹。首次打开时，Aimake 会在其中保存工作区设置。</p>
         </div>
         <button class="icon-btn" data-close-modal aria-label="关闭">
           <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
@@ -870,28 +916,6 @@ export const CALM_STUDIO_MARKUP = `
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
           <button class="btn" data-close-modal>取消</button>
           <button class="btn btn-primary" id="btn-confirm-open-workspace">打开工作区</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal 5: Workspace Preset Skills Inspector -->
-  <div class="modal-backdrop" id="modal-skills" role="dialog" aria-modal="true" aria-labelledby="title-skills">
-    <div class="dialog-box" style="width:600px;">
-      <div class="drawer-head">
-        <div>
-          <h3 class="drawer-title" id="title-skills">工作区实体预设 Skill（零全局污染）</h3>
-          <p class="drawer-sub">存放于当前工作区 .agents/skills/ 与 .claude/skills/，升级不覆盖你的手工定制</p>
-        </div>
-        <button class="icon-btn" data-close-modal aria-label="关闭">
-          <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
-        </button>
-      </div>
-      <div class="drawer-body">
-        <div id="skills-inspector-list"></div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
-          <span style="font-size:11.5px;color:var(--ink-muted);" id="skills-zero-symlink-note">0 软链接 · 零全局污染</span>
-          <button class="btn btn-primary btn-sm" id="btn-resync-skills">安全同步预设 Skill</button>
         </div>
       </div>
     </div>

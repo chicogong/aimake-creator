@@ -7,6 +7,7 @@ import { listTemplates } from '../renderer/html-compiler.js';
 import type { AspectRatio, DeckDocument, SupportedLocale } from '../schema/types.js';
 import { ingestSource, sha256Hex, slugify } from '../wiki/wiki-engine.js';
 import { configureWorkspaceAgents } from './agent-connector.js';
+import { JOURNAL_COVER_DECK, populateJournalStarter } from './journal-starter.js';
 import { inspectWorkspaceSkills, PRESET_SKILL_VERSION } from './preset-skills.js';
 import type {
   CreateWorkspaceDeckOptions,
@@ -540,9 +541,49 @@ export async function registerRecentWorkspace(
  * Initializes an Aimake 2.0 end-to-end creator workspace with standard state-machine folders,
  * metadata, starter deck, materialized preset skills (zero symlinks), and workspace-local AI configs.
  */
+export class WorkspaceStarterConflict extends Error {
+  constructor() { super('此文件夹已有内容。请选择空文件夹，或从「打开工作区」进入已有项目。'); }
+}
+
 export async function initWorkspace(
   workspaceDir: string,
   options: InitWorkspaceOptions = {}
+): Promise<WorkspaceSummary> {
+  if (!options.starter) return initializeWorkspaceFiles(workspaceDir, options);
+  if (options.starter !== 'blank' && options.starter !== 'tech-journal') throw new Error('未知工作区内容类型');
+  const target = path.resolve(workspaceDir);
+  const entry = await fs.lstat(target).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+    return undefined;
+  });
+  if (entry && (!entry.isDirectory() || (await fs.readdir(target)).length)) throw new WorkspaceStarterConflict();
+
+  const parent = path.dirname(target);
+  await fs.mkdir(parent, { recursive: true });
+  const staging = await fs.mkdtemp(path.join(parent, '.aimake-workspace-'));
+  try {
+    await initializeWorkspaceFiles(staging, {
+      ...options, name: options.name || path.basename(target), seedStarterDeck: false,
+      registerRecent: false, registryPath: undefined,
+    }, target);
+    if (options.starter === 'tech-journal') await populateJournalStarter(staging);
+    // rename publishes only into a missing or still-empty destination on the same volume.
+    await fs.rename(staging, target).catch((error: NodeJS.ErrnoException) => {
+      if (['ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(error.code || '')) throw new WorkspaceStarterConflict();
+      throw error;
+    });
+  } finally {
+    await fs.rm(staging, { recursive: true, force: true });
+  }
+  const summary = await readWorkspaceState(target);
+  if (options.registerRecent || options.registryPath) {
+    await registerRecentWorkspace(target, summary.config.name, options.registryPath, summary.config.scenario);
+  }
+  return summary;
+}
+
+async function initializeWorkspaceFiles(
+  workspaceDir: string, options: InitWorkspaceOptions, identityDir = workspaceDir
 ): Promise<WorkspaceSummary> {
   const absWorkspace = path.resolve(workspaceDir);
   const scenario: WorkspaceScenarioPreset = options.scenario ?? 'creator-growth';
@@ -551,6 +592,10 @@ export async function initWorkspace(
   const workspaceName = options.name?.trim() || path.basename(absWorkspace);
   const includeClaude = options.includeClaude ?? true;
   const nowIso = new Date().toISOString();
+
+  const configPath = path.join(absWorkspace, '.aimake', 'workspace.json');
+  const existingConfig = await readJsonSafe<WorkspaceConfig>(configPath);
+  const starter = existingConfig?.starter || options.starter;
 
   // 1. Create standard closed-loop directory layout
   const subdirs = ['sources', 'wiki', 'briefs', 'decks', 'exports', '.aimake'];
@@ -589,13 +634,14 @@ export async function initWorkspace(
     await fs.writeFile(
       wikiIndexPath,
       [
-        `# ${workspaceName} — Wiki Index`,
+        locale === 'zh-CN' ? '# ' + workspaceName + ' · 知识索引' : `# ${workspaceName} — Wiki Index`,
         '',
+        locale === 'zh-CN' ? '记录可供下一份作品引用的结论、来源与待核实的问题。' :
         '> Token-bounded workspace knowledge map (`<= 3,000 tokens`). Drop raw materials into `sources/` and distill grounded entity cards here.',
         '',
-        '## Active Knowledge Pages',
+        locale === 'zh-CN' ? '## 已整理的知识' : '## Active Knowledge Pages',
         '',
-        '- [[published|Published Deliverables Log]] — Compounding record of finished exports in this workspace.',
+        locale === 'zh-CN' ? '- [[published|交付记录]]' : '- [[published|Published Deliverables Log]] — Compounding record of finished exports in this workspace.',
         '',
       ].join('\n'),
       'utf8'
@@ -607,9 +653,9 @@ export async function initWorkspace(
     await fs.writeFile(
       wikiPublishedPath,
       [
-        '# Published Deliverables & Compounding Log',
+        locale === 'zh-CN' ? '# 交付记录' : '# Published Deliverables & Compounding Log',
         '',
-        '> Automatically records finished decks and exports so each release compounds future creations.',
+        locale === 'zh-CN' ? '作品交付后，在这里记录成品与编辑决定，供下一期创作参考。' : '> Automatically records finished decks and exports so each release compounds future creations.',
         '',
       ].join('\n'),
       'utf8'
@@ -621,7 +667,7 @@ export async function initWorkspace(
   const existingDecks = (await fs.readdir(decksDir)).filter((f) => f.endsWith('.deck.md'));
   let activeDeckRel: string | undefined = existingDecks[0] ? `decks/${existingDecks[0]}` : undefined;
 
-  if (existingDecks.length === 0 && options.seedStarterDeck !== false) {
+  if (!starter && existingDecks.length === 0 && options.seedStarterDeck !== false) {
     const starterFilename = `${preset.starterDeckSlug}.deck.md`;
     const starterPath = path.join(decksDir, starterFilename);
     const starterMd = preset.buildStarterDeck({
@@ -635,11 +681,9 @@ export async function initWorkspace(
   }
 
   // 6. Write / merge .aimake/workspace.json
-  const configPath = path.join(absWorkspace, '.aimake', 'workspace.json');
-  const existingConfig = await readJsonSafe<WorkspaceConfig>(configPath);
   const config: WorkspaceConfig = {
     schemaVersion: WORKSPACE_SCHEMA_VERSION,
-    id: existingConfig?.id || `ws-${crypto.createHash('sha256').update(absWorkspace).digest('hex').slice(0, 10)}`,
+    id: existingConfig?.id || `ws-${crypto.createHash('sha256').update(path.resolve(identityDir)).digest('hex').slice(0, 10)}`,
     name: existingConfig?.name || workspaceName,
     scenario: existingConfig?.scenario || scenario,
     locale: existingConfig?.locale || locale,
@@ -648,7 +692,8 @@ export async function initWorkspace(
     updatedAt: nowIso,
     presetSkillVersion: PRESET_SKILL_VERSION,
     includeClaudeSkills: includeClaude,
-    activeDeckRel: existingConfig?.activeDeckRel || activeDeckRel,
+    starter,
+    activeDeckRel: existingConfig?.activeDeckRel || (starter === 'tech-journal' ? JOURNAL_COVER_DECK : activeDeckRel),
   };
   await fs.writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
 

@@ -34,3 +34,26 @@ it('grounds the outline in current source lines, links the exact archived revisi
     await expect(distillWorkspace('sources/missing.md', opts)).rejects.toThrow(/找不到/);
   } finally { await fs.rm(workspace, { recursive: true, force: true }); }
 });
+
+it('keeps an editorial index and its notes when a new source is distilled twice', async () => {
+  const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-edited-index-'));
+  try {
+    await fs.mkdir(path.join(workspace, 'wiki'));
+    await fs.mkdir(path.join(workspace, 'sources'));
+    const index = path.join(workspace, 'wiki/index.md');
+    const introduction = '# 科技图刊\n\n本期编辑批注：区分实际发射与预计捕获。\n';
+    await fs.writeFile(index, introduction);
+    await fs.writeFile(path.join(workspace, 'sources/任务.md'), '# 任务\n\n初始轨道已确认。');
+    await distillWorkspace('任务', { workspace, template: 'xhs-warm-magazine', locale: 'zh-CN' });
+    const once = await fs.readFile(index, 'utf8');
+    await fs.appendFile(index, '\n修订：等待后续观测报告。\n');
+    await distillWorkspace('任务', { workspace, template: 'xhs-warm-magazine', locale: 'zh-CN' });
+    const twice = await fs.readFile(index, 'utf8');
+    expect(once).toContain(introduction);
+    expect(twice).toContain(introduction);
+    expect(twice).toContain('修订：等待后续观测报告。');
+    expect(twice.match(/\[\[任务\|/g)).toHaveLength(1);
+  } finally {
+    await fs.rm(workspace, { recursive: true, force: true });
+  }
+});

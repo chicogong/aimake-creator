@@ -17,6 +17,7 @@ export default defineConfig({
     'gray-matter',
     'highlight.js',
     'jsonc-parser',
+    'jszip',
     'marked',
     'picocolors',
     'pptxgenjs',

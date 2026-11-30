@@ -247,12 +247,11 @@ export async function compileDeckToHtml(
     if (s.grid && s.grid.length > 0) {
       gridHtmlMap[idx] = renderGridHtml(s.grid);
     }
-    if (photoEssay && s.layout !== 'cover') {
-      const image = await readSlideImage(doc, s);
-      if (image) figureImages[idx] = image;
-    } else {
-      const image = await readCoverImage(doc, s);
-      if (image) coverImages[idx] = image;
+    const cover = await readCoverImage(doc, s);
+    if (cover) coverImages[idx] = cover;
+    else if (s.imageUrl) {
+      const photo = await readSlideImage(doc, s);
+      if (photo) figureImages[idx] = photo;
     }
   }));
 
@@ -272,7 +271,7 @@ export async function compileDeckToHtml(
       timelineHtmlMap,
       gridHtmlMap,
       coverImages,
-      ...(photoEssay ? { figureImages } : {}),
+      figureImages,
     },
   };
 
@@ -354,6 +353,9 @@ export async function compileDeckToHtml(
     color: var(--ink, #141413);
     white-space: pre-wrap;
   }
+  .aimake-local-figure { min-height: 0; margin: 0.5em 0; max-width: 100%; }
+  .aimake-local-figure img { display: block; width: auto; height: auto; max-width: 100%; max-height: ${Math.round(effectiveH * 0.27)}px; object-fit: contain; }
+  .aimake-local-figure figcaption { font-size: 0.69em; margin-top: 0.3em; opacity: 0.78; }
   /* Offline Vector Charts */
   .aimake-chart-box {
     margin-top: 10px;
@@ -545,10 +547,25 @@ export async function compileDeckToHtml(
       const targetIdx = window.__AIMAKE_PAYLOAD__.options.singleSlideIndex !== null
         ? window.__AIMAKE_PAYLOAD__.options.singleSlideIndex
         : domIdx;
-      ${photoEssay ? `
       const slide = window.__AIMAKE_PAYLOAD__.deck.slides[targetIdx];
+      ${photoEssay ? `
       composePhotoEssayPage(slideEl, slide.cite, slide.citeLabel, enh.figureImages[targetIdx], slide.imagePrompt);
-      ` : ''}
+      ` : `
+      if (enh.figureImages[targetIdx]) {
+        const figure = document.createElement('figure');
+        figure.className = 'aimake-local-figure';
+        const image = document.createElement('img');
+        image.src = enh.figureImages[targetIdx];
+        image.alt = slide.imagePrompt || '';
+        figure.append(image);
+        if (image.alt) {
+          const caption = document.createElement('figcaption');
+          caption.textContent = image.alt;
+          figure.append(caption);
+        }
+        (slideEl.querySelector('.content-zone') || slideEl).append(figure);
+      }
+      `}
       const hlHtml = enh.highlightedCodeMap && enh.highlightedCodeMap[targetIdx];
       if (hlHtml) {
         const codeBox = slideEl.querySelector('.code-box');

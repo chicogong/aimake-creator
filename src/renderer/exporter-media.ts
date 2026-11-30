@@ -238,11 +238,18 @@ export async function waitForAssetsAndFonts(
         })
       );
 
-      // 4. Double rAF paint flush
+      // Headless/background Chromium can suspend display frames after resources are ready.
+      // Flush layout and allow two paints when available; capture itself requests a compositor frame.
+      root.getBoundingClientRect();
       await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => resolve());
-        });
+        let frame = 0;
+        const done = () => {
+          clearTimeout(timer);
+          cancelAnimationFrame(frame);
+          resolve();
+        };
+        const timer = setTimeout(done, Math.min(timeout, 250));
+        frame = requestAnimationFrame(() => { frame = requestAnimationFrame(done); });
       });
     },
     { targetArg: target, timeout: timeoutMs }

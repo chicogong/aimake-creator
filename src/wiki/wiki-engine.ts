@@ -310,13 +310,16 @@ export async function ingestSource(
     }
   }
 
-  // CLI and MCP hosts can ingest concurrently. Only serialize the vault writes, not the fetch.
+  return withWikiWriteLock(vaultDir, () => saveSourceEvidence(vaultDir, rawTitle, originUri, contentMd, options?.tags ?? []));
+}
+
+export async function withWikiWriteLock<T>(vaultDir: string, write: () => Promise<T>): Promise<T> {
   const release = await lockfile.lock(path.join(vaultDir, 'wiki'), {
     lockfilePath: path.join(vaultDir, '.ingest.lock'),
     retries: { retries: 70, minTimeout: 20, maxTimeout: 250 },
   });
   try {
-    return await saveSourceEvidence(vaultDir, rawTitle, originUri, contentMd, options?.tags ?? []);
+    return await write();
   } finally {
     await release();
   }
@@ -397,7 +400,7 @@ async function saveSourceEvidence(
     await replaceVaultFile(wikiPath, `${existing.trimEnd() || heading}\n\n${excerpt}\n`);
   }
 
-  const indexPath = await rebuildWikiIndex(vaultDir);
+  const indexPath = await rebuildWikiIndexLocked(vaultDir);
   await fs.appendFile(
     path.join(vaultDir, 'wiki', 'log.md'),
     `- \`${new Date().toISOString()}\` **INGEST** [[${slug}]] from \`${originUri}\` (\`sha256:${hash.slice(0, 12)}\`)\n`,
@@ -415,6 +418,10 @@ async function saveSourceEvidence(
 }
 
 export async function rebuildWikiIndex(vaultDir: string): Promise<string> {
+  return withWikiWriteLock(vaultDir, () => rebuildWikiIndexLocked(vaultDir));
+}
+
+async function rebuildWikiIndexLocked(vaultDir: string): Promise<string> {
   const wikiDir = path.join(vaultDir, 'wiki');
   const entries = await fs.readdir(wikiDir);
   const pageFiles = entries
@@ -445,20 +452,42 @@ export async function rebuildWikiIndex(vaultDir: string): Promise<string> {
   // Most recent first so active entries stay in index.md within token budget
   items.sort((a, b) => b.mtimeMs - a.mtimeMs);
 
-  const header = [
-    '# Aimake LLM Wiki Index',
-    '',
-    `> Token-bounded index (budget <= ${INDEX_TOKEN_BUDGET} tokens). Updated ${new Date().toISOString().slice(0, 10)}.`,
-    '',
-    '## Active Knowledge Pages',
-    '',
-  ].join('\n');
-
+  const indexPath = path.join(wikiDir, 'index.md');
+  const original = (await readVaultFile(indexPath)) ?? '# Aimake LLM Wiki Index\n';
+  const startMarker = '<!-- aimake:knowledge-index -->';
+  const endMarker = '<!-- /aimake:knowledge-index -->';
+  const start = original.indexOf(startMarker);
+  const end = original.indexOf(endMarker, start + startMarker.length);
+  let preceding = original;
+  let following = '';
+  if (start !== -1 && end !== -1) {
+    preceding = original.slice(0, start);
+    following = original.slice(end + endMarker.length);
+  } else if (original.startsWith('# Aimake LLM Wiki Index') && original.includes('> Token-bounded index (budget')) {
+    // Earlier releases generated dated entries without a section marker.
+    preceding = original.split('\n').filter(line =>
+      !/^- \[\[.+?\]\] — .* \*\(\d{4}-\d{2}-\d{2}\)\*$/.test(line) &&
+      !/^- Older \d+ entries archived in \[\[archive-index\]\]$/.test(line)
+    ).join('\n');
+  }
+  if (estimateTokens(preceding + following) > INDEX_TOKEN_BUDGET - 100) {
+    const notes = 'index-annotations/' + sha256Hex(original).slice(0, 16) + '.md';
+    await fs.mkdir(path.join(wikiDir, 'index-annotations'), { recursive: true });
+    await createVaultFile(path.join(wikiDir, notes), original);
+    preceding = '# 知识索引\n\n[查看完整索引与编辑批注](' + notes + ')\n';
+    following = '';
+  }
+  const header = preceding.trimEnd() + '\n\n' + startMarker + '\n';
+  const footer = endMarker + following;
   const activeLines: string[] = [];
   const archivedLines: string[] = [];
-  let runningText = header;
+  let runningText = header + footer;
 
   for (const item of items) {
+    const slug = path.basename(item.file, '.md');
+    const authored = preceding + following;
+    if (authored.includes('[[' + slug + '|') || authored.includes('[[' + slug + ']]') ||
+        authored.includes('](' + item.file + ')') || authored.includes('](./' + item.file + ')')) continue;
     const candidate = `${runningText}${item.line}\n`;
     if (estimateTokens(candidate) <= INDEX_TOKEN_BUDGET - 80) {
       activeLines.push(item.line);
@@ -478,8 +507,7 @@ export async function rebuildWikiIndex(vaultDir: string): Promise<string> {
     activeLines.push('', `- Older ${archivedLines.length} entries archived in [[archive-index]]`);
   }
 
-  const indexPath = path.join(wikiDir, 'index.md');
-  await fs.writeFile(indexPath, `${header}${activeLines.join('\n')}\n`, 'utf8');
+  await replaceVaultFile(indexPath, `${header}${activeLines.join('\n')}\n${footer.trimEnd()}\n`);
   return indexPath;
 }
 

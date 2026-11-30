@@ -7,6 +7,7 @@ import { compileDeckToHtml } from '../renderer/html-compiler.js';
 import { listMarketplaceCatalog, type MarketplaceTemplateEntry, type TemplatePack } from '../marketplace/index.js';
 import { buildWebPlaygroundHtml, extractTemplatePaletteFromCss } from './playground-builder.js';
 import { buildFeaturedWorks, featuredWorkPagePath, featuredWorkUrl, type FeaturedNewsWork } from './featured-works.js';
+import { journalDownloadPath, writeJournalDownload } from './workspace-download.js';
 import { writeFeaturedWorkPage } from './work-page.js';
 import { newsExpiresAt, recentNews } from '../samples/catalog.js';
 
@@ -1703,6 +1704,8 @@ function sharedSiteCss(): string {
     }
     .hero-cta-group .btn-primary:hover { opacity: 0.86; }
     .hero-cta-group .btn-secondary { box-shadow: none; }
+    .hero-workspace-link { display: inline-block; margin-top: 14px; color: var(--muted); font-size: 14px; text-underline-offset: 3px; }
+    .hero-workspace-link:hover { color: var(--ink); }
     .hero-sample { min-width: 0; margin: 0; }
     .hero-sample-art {
       display: grid;
@@ -2870,6 +2873,10 @@ function renderLandingHtml(
     : '';
 
   const firstScenario = copy.terminalScenarios[0];
+  const sampleDownload = {
+    zh: '下载科技图刊示例工作区（ZIP）', en: 'Download the science journal workspace (ZIP)',
+    ja: '科学誌のサンプルワークスペース（ZIP）', ko: '과학 저널 예제 작업공간 다운로드 (ZIP)',
+  }[lang];
   const worksLabels = {
     zh: { heading: '精选作品', cards: '社交图文', presentation: '演示文稿' },
     en: { heading: 'Featured work', cards: 'Social cards', presentation: 'Presentation' },
@@ -2921,6 +2928,7 @@ function renderLandingHtml(
           </a>
           <a class="btn-secondary" href="${MACOS_RELEASE_URL}">${esc(copy.downloadCta)}</a>
         </div>
+        <a class="hero-workspace-link" href="${journalDownloadPath}" download>${esc(sampleDownload)}</a>
       </div>
       ${heroWork ? `
       <figure class="hero-sample" data-news-expires="${newsExpiresAt(heroWork.news)}">
@@ -3351,7 +3359,7 @@ export async function buildStaticSite(outDir: string, { asOf = new Date() }: { a
     await fs.writeFile(path.join(outDir, 'brand', 'icon-192.png'), minimalPng);
   }
 
-  const featuredWorks = await buildFeaturedWorks(PACKAGE_ROOT, outDir);
+  const [featuredWorks] = await Promise.all([buildFeaturedWorks(PACKAGE_ROOT, outDir), writeJournalDownload(outDir)]);
   const currentWorks = recentNews(featuredWorks, asOf);
 
   const urls: string[] = [

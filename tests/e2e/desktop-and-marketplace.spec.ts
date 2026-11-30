@@ -43,13 +43,11 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
   try {
     await page.goto(studio.url);
     await expect(page.locator('#workspace-name-label')).toContainText('2026 新品发布工作区');
-    await expect(page.locator('#preset-skill-summary')).toHaveText('7/7');
-
-    // 1. Inspect Preset Skills Modal -> verify zero symlinks & all 7 closed-loop skills!
-    await page.locator('#btn-open-skills').click();
-    await expect(page.locator('#modal-skills')).toHaveClass(/open/);
-    await expect(page.locator('#skills-zero-symlink-note')).toContainText('0 软链接');
-    await expect(page.locator('#skills-inspector-list .agent-row')).toHaveCount(7);
+    await page.getByRole('button', { name: '插件', exact: true }).click();
+    await expect(page.locator('#drawer-plugins')).toBeVisible();
+    await expect(page.locator('#skills-inspector-list details')).toHaveCount(7);
+    await page.locator('#skills-inspector-list summary').first().click();
+    await expect(page.locator('#skills-inspector-list details[open] code')).toContainText('SKILL.md');
     await page.keyboard.press('Escape');
 
     // 2. Intake source via closed-loop step ① 素材
@@ -85,7 +83,7 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
 
     // 4. Export Narrated MP4 (offline-fixture) and verify HTTP 206 Range streaming!
     const mp4Res = await page.request.post(`${studio.url}/api/export`, {
-      data: { format: 'mp4', narrate: 'offline-fixture' },
+      data: { format: 'mp4', narrate: 'offline-fixture', fps: 12, secondsPerSlide: 1 },
     });
     expect(mp4Res.ok()).toBeTruthy();
 
@@ -106,13 +104,12 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
     // 5. Beginner-Friendly AI Studio & Terminal Picker Popover
     await page.locator('#btn-open-ai').click();
     await expect(page.locator('#popover-ai')).toHaveClass(/open/);
-    await expect(page.locator('#ai-recipe-grid .recipe-chip')).toHaveCount(5);
-    await expect(page.locator('#agent-gui-list .agent-row')).toHaveCount(4);
-    await expect(page.locator('#agent-cli-list .agent-row')).toHaveCount(3);
-
-    // Choose a recipe from the launcher and set the terminal in app settings.
-    await page.locator('#ai-recipe-grid .recipe-chip').first().click();
-    await expect(page.locator('#ai-recipe-grid .recipe-chip').first()).toHaveClass(/active/);
+    const workspace = await page.request.get(studio.url + '/api/workspace').then(response => response.json());
+    await expect(page.locator('#ai-recipe option')).toHaveCount(workspace.recipes.length + 2);
+    await expect(page.locator('#ai-recipe option[value="workspace-wiki"]')).toHaveText('整理知识库');
+    await expect(page.locator('#ai-host option')).toHaveCount(7);
+    await page.locator('#ai-recipe').selectOption('xhs-viral');
+    await expect(page.locator('#ai-recipe')).toHaveValue('xhs-viral');
     await page.locator('#btn-launcher-settings').click();
     await page.locator('#studio-settings').getByRole('button', { name: '创作工具', exact: true }).click();
     await expect(page.locator('#terminal-picker-strip .term-pill')).toHaveCount(7);

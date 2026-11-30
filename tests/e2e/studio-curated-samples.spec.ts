@@ -78,10 +78,17 @@ test('imports a manuscript and its two local photos, then reopens the same work 
   const initial = await openStudioWorkspace(workspace);
   expect(initial).toBe(previous);
   const studio = await startStudioServer({ workspaceDir: workspace, deckPath: initial });
+  let releaseState!: () => void;
+  const initialStateGate = new Promise<void>(resolve => { releaseState = resolve; });
+  await page.route('**/api/state', async route => {
+    await initialStateGate;
+    await route.continue();
+  });
   try {
     await page.goto(studio.url);
     await page.locator('#btn-import-deck').click();
     await page.locator('#import-deck-file').setInputFiles(deckFile);
+    releaseState();
     await expect(page.locator('#import-deck-status')).toContainText('2 张本地配图');
     expect(await fs.readdir(path.join(workspace, 'decks'))).toEqual(['series']);
     await page.locator('#import-deck-folder').setInputFiles(example);
@@ -96,6 +103,7 @@ test('imports a manuscript and its two local photos, then reopens the same work 
     await page.request.post(studio.url + '/api/workspace/deck/select', { data: { rel: 'decks/series/previous.deck.md' } });
     expect(await openStudioWorkspace(workspace)).toBe(previous);
   } finally {
+    releaseState();
     await studio.close();
     await fs.rm(workspace, { recursive: true, force: true });
   }

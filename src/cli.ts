@@ -1270,6 +1270,7 @@ workspaceCmd
     'creator-growth'
   )
   .option('--locale <locale>', 'Default locale (zh-CN | en | ja | ko)', 'zh-CN')
+  .option('--starter <type>', 'Create a new empty workspace (blank) or a complete archived technology journal (tech-journal)')
   .option('--no-claude', 'Skip writing .claude/skills/ mirror')
   .option('--json', 'Emit machine-readable JSON')
   .action(
@@ -1277,6 +1278,7 @@ workspaceCmd
       dir: string,
       opts: {
         name?: string;
+        starter?: 'blank' | 'tech-journal';
         scenario: WorkspaceScenarioPreset;
         locale: SupportedLocale;
         claude?: boolean;
@@ -1286,6 +1288,7 @@ workspaceCmd
       const targetDir = path.resolve(dir);
       const res = await initWorkspace(targetDir, {
         name: opts.name,
+        starter: opts.starter,
         scenario: opts.scenario,
         locale: opts.locale,
         includeClaude: opts.claude !== false,

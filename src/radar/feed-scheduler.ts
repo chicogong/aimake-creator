@@ -354,13 +354,9 @@ export async function runCatchUpPoll(
 export function startFeedPolling(workspaceDir: string) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let running = false;
+  let running: Promise<void> | undefined;
   let requested = false;
   async function tick() {
-    clearTimeout(timer);
-    if (controller.signal.aborted) return;
-    if (running) { requested = true; return; }
-    running = true;
     let delay = 60_000;
     try {
       await runCatchUpPoll(workspaceDir, 10_000, controller.signal);
@@ -371,17 +367,27 @@ export function startFeedPolling(workspaceDir: string) {
     } catch {
       // Retry workspace reads on the next tick; each upstream error has its own retry deadline.
     } finally {
-      running = false;
+      running = undefined;
       if (!controller.signal.aborted) {
-        timer = setTimeout(tick, requested ? 0 : delay);
+        timer = setTimeout(refresh, requested ? 0 : delay);
         timer.unref();
         requested = false;
       }
     }
   }
-  void tick();
+  function refresh() {
+    clearTimeout(timer);
+    if (controller.signal.aborted) return;
+    if (running) requested = true;
+    else running = tick();
+  }
+  refresh();
   return {
-    refresh: () => { void tick(); },
-    stop: () => { controller.abort(); clearTimeout(timer); },
+    refresh,
+    async stop() {
+      controller.abort();
+      clearTimeout(timer);
+      await running;
+    },
   };
 }

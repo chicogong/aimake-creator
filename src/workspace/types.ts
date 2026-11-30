@@ -46,6 +46,7 @@ export interface BeginnerTaskRecipe {
 }
 
 export interface WorkspaceBrandKit {
+  avatar?: string;
   brandName: string;
   author: string;
   handle: string;
@@ -56,7 +57,10 @@ export interface WorkspaceBrandKit {
   watermark: boolean;
 }
 
+export type WorkspaceStarter = 'blank' | 'tech-journal';
+
 export interface WorkspaceConfig {
+  starter?: WorkspaceStarter;
   schemaVersion: string;
   id: string;
   name: string;
@@ -298,6 +302,7 @@ export interface ScenarioPresetMetadata {
 }
 
 export interface InitWorkspaceOptions {
+  starter?: WorkspaceStarter;
   name?: string;
   scenario?: WorkspaceScenarioPreset;
   locale?: SupportedLocale;

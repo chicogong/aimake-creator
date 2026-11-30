@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import { createServer } from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -56,6 +57,21 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   if (server) await new Promise<void>(resolve => server.close(() => resolve()));
   if (outDir) await fs.rm(outDir, { recursive: true, force: true });
+});
+
+test('the homepage downloads a portable example workspace with offline editions and their sources', async ({ page }) => {
+  await page.goto(baseUrl);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('link', { name: '下载科技图刊示例工作区（ZIP）' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('aimake-tech-journal.zip');
+  const archive = await JSZip.loadAsync(await fs.readFile((await download.path())!));
+  const files = Object.keys(archive.files);
+  expect(files.filter(file => file.includes('/exports/') && file.endsWith('.html'))).toHaveLength(2);
+  expect(files.filter(file => file.startsWith('科技图刊/decks/') && file.endsWith('.deck.md'))).toHaveLength(2);
+  expect(await archive.file('科技图刊/wiki/补给飞船发射与捕获.md')?.async('string')).toContain('../sources/crs-25.md#L');
+  expect(files.filter(file => file.endsWith('.json') || file.includes('.codex/'))).toEqual([]);
+  expect(await archive.file('科技图刊/.aimake/last-opened-deck.txt')?.async('string')).toBe('decks/cygnus/xiaohongshu.deck.md\n');
 });
 
 test('homepage opens a shared technology sample with a photo and a portable Markdown export', async ({ page }) => {
@@ -346,7 +362,7 @@ test('sources appear as a quiet action only when the manuscript has citations', 
   await expect(sources).toBeVisible();
   await expect(sources).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await sources.click();
-  const drawer = page.getByRole('complementary', { name: '作品来源' });
+  const drawer = page.getByRole('dialog', { name: '作品来源' });
   await expect(drawer.getByRole('listitem')).toHaveCount(3);
   const firstNote = drawer.getByRole('link', { name: '编辑核验稿 · L5–8' });
   await expect(firstNote).toHaveAttribute('href', baseUrl + '/works/bonsai-27b/sources/#L5-L8');
@@ -503,6 +519,11 @@ test('PNG toolbar renders the built-in photo and paper templates retain readable
   }, 'data:image/png;base64,' + content.toString('base64'));
   expect(colors).toBeGreaterThan(100);
 
+  const markdown = page.locator('#md-input');
+  const manuscript = await markdown.inputValue();
+  await page.locator('#tab-mode-source').click();
+  await markdown.fill(manuscript.replace(/^---\n/, '---\ntheme: dark\n'));
+  await expect(frame.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.locator('#pg-next-slide').click();
   for (const template of ['xhs-morandi-cream', 'xhs-apple-notes']) {
     await page.locator('#template-select').selectOption(template);
@@ -529,4 +550,57 @@ test('blocked browser storage keeps an editable manuscript and explicit download
     page.locator('#btn-drawer-download-md button').click(),
   ]);
   expect(await fs.readFile((await download.path())!, 'utf8')).toBe(portraitDraft);
+});
+
+test('appearance, preview controls and template choices work across keyboard and pointer', async ({ page }) => {
+  await page.goto(baseUrl + '/playground/?sample=cygnus_xl');
+  const source = page.locator('#md-input');
+  const original = await source.inputValue();
+  const footer = page.getByRole('contentinfo');
+  const appearance = footer.getByRole('combobox', { name: '工坊外观' });
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+    const preferences = await appearance.boundingBox();
+    const toolbar = await footer.getByRole('toolbar', { name: '翻页与预览' }).boundingBox();
+    expect(preferences!.x).toBeLessThanOrEqual(16);
+    expect(preferences!.x + preferences!.width + 4).toBeLessThanOrEqual(toolbar!.x);
+    expect(toolbar!.x + toolbar!.width).toBeLessThanOrEqual(width);
+    expect(preferences!.y).toBeGreaterThan(toolbar!.y - preferences!.height);
+  }
+  await appearance.selectOption('paper');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
+  const pageTheme = await page.frameLocator('#preview-frame').locator('html').getAttribute('data-theme');
+  await appearance.selectOption('dark');
+  await expect(page.frameLocator('#preview-frame').locator('html')).toHaveAttribute('data-theme', pageTheme!);
+  await page.reload();
+  await expect(appearance).toHaveValue('dark');
+  await expect(page.locator('#pg-prev-slide')).toBeDisabled();
+  await footer.getByRole('button', { name: '在当前页后新增卡片' }).click();
+  await expect(page.locator('#pg-slide-indicator')).toHaveText('02 / 05');
+  await expect(source).toHaveValue(/# 新卡片/);
+  await footer.getByRole('button', { name: '复制当前页' }).click();
+  await expect(page.locator('#pg-slide-indicator')).toHaveText('03 / 06');
+  await footer.getByRole('button', { name: '删除当前页' }).click();
+  await page.locator('#pg-prev-slide').click();
+  await footer.getByRole('button', { name: '删除当前页' }).click();
+  await expect(source).toHaveValue(original);
+  const templates = page.getByRole('button', { name: '选择模板' });
+  await templates.click();
+  const dialog = page.getByRole('dialog', { name: '设计系统与模版画廊' });
+  await expect(dialog.getByRole('button', { name: '关闭' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.locator('.drawer-card').last()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(templates).toBeFocused();
+  await templates.press('Enter');
+  await dialog.locator('[data-drawer-apply="xhs-swiss-grid"]').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#template-select')).toHaveValue('xhs-swiss-grid');
+  await page.locator('#pg-next-slide').focus();
+  await page.keyboard.press('PageDown');
+  await expect(page.locator('#pg-slide-indicator')).toHaveText('03 / 04');
+  await page.keyboard.press('f');
+  await expect(page.locator('body')).toHaveClass(/fullscreen-mode/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('body')).not.toHaveClass(/fullscreen-mode/);
 });

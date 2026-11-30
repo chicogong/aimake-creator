@@ -207,12 +207,12 @@ describe('T-21 / Issue #59: Persistent Feed Scheduler & Catch-Up Poller', () => 
       polling.refresh();
       polling.refresh();
       await vi.waitFor(() => expect(requests).toBeGreaterThanOrEqual(2), { timeout: 3500, interval: 20 });
-      polling.stop();
+      await polling.stop();
       const before = requests;
       await new Promise(resolve => setTimeout(resolve, 350));
       expect(requests).toBe(before);
     } finally {
-      polling.stop();
+      await polling.stop();
       await new Promise<void>(resolve => server.close(() => resolve()));
     }
   });
