@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DeckDocument, SupportedLocale, TemplateManifest } from '../schema/types.js';
 import { compileDeckToHtml } from '../renderer/html-compiler.js';
-import { listMarketplaceCatalog, type MarketplaceTemplateEntry, type TemplatePack } from '../marketplace/index.js';
+import { listMarketplaceCatalog, marketplaceTemplateSearchText, type MarketplaceTemplateEntry, type TemplatePack } from '../marketplace/index.js';
 import { buildWebPlaygroundHtml, extractTemplatePaletteFromCss } from './playground-builder.js';
 import { buildFeaturedWorks, featuredWorkPagePath, featuredWorkUrl, type FeaturedNewsWork } from './featured-works.js';
 import { journalDownloadPath, writeJournalDownload } from './workspace-download.js';
@@ -55,6 +55,18 @@ const PACKAGE_ROOT = findPackageRoot();
 
 type SiteLang = 'zh' | 'en' | 'ja' | 'ko';
 
+const languages: Record<SiteLang, string> = { zh: '简体中文', en: 'English', ja: '日本語', ko: '한국어' };
+const categoryNames: Record<MarketplaceTemplateEntry['category'], Record<SiteLang, string>> = {
+  xiaohongshu: { zh: '小红书', en: 'RedNote', ja: '小紅書', ko: '샤오홍슈' },
+  presentation: { zh: '演示文稿', en: 'Presentations', ja: 'プレゼンテーション', ko: '프레젠테이션' },
+  wechat: { zh: '微信公众号', en: 'WeChat', ja: 'WeChat', ko: '위챗' },
+  linkedin: { zh: 'LinkedIn', en: 'LinkedIn', ja: 'LinkedIn', ko: 'LinkedIn' },
+  'short-video': { zh: '短视频', en: 'Short videos', ja: 'ショート動画', ko: '숏폼 영상' },
+  zukai: { zh: '图解', en: 'Visual explainers', ja: '図解', ko: '도해' },
+  cardnews: { zh: '新闻卡片', en: 'News cards', ja: 'ニュースカード', ko: '카드뉴스' },
+  education: { zh: '教学', en: 'Education', ja: '教育', ko: '교육' },
+};
+
 const MACOS_RELEASE_URL = 'https://github.com/chicogong/aimake-creator/releases/latest';
 
 const GSC_VERIFICATION = {
@@ -92,6 +104,11 @@ interface LangCopy {
   navRadar: string;
   navTemplates: string;
   navCli: string;
+  language: string;
+  resources: string;
+  searchTemplates: string;
+  allTemplates: string;
+  noTemplates: string;
 
   heroTitleMain: string;
   heroTitleAccent: string;
@@ -171,7 +188,12 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       'AI 协助起稿、自动排版，做成图文、演示或短视频。',
     ],
     primaryCta: '开始创作',
-    downloadCta: '下载 macOS 版',
+    downloadCta: '下载 macOS 预览版',
+    language: '语言',
+    resources: '资源',
+    searchTemplates: '搜索模板',
+    allTemplates: '全部',
+    noTemplates: '没有找到匹配的模板。试试其他关键词或分类。',
     cliCopyNotice: '已复制终端命令至剪贴板',
     heroSample: {
       title: '27B 只占 5.9 GB？',
@@ -354,7 +376,12 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       'Draft with AI and use automatic layouts to create social cards, presentations, or short videos.',
     ],
     primaryCta: 'Start creating',
-    downloadCta: 'Download for macOS',
+    downloadCta: 'Download macOS preview',
+    language: 'Language',
+    resources: 'Resources',
+    searchTemplates: 'Search templates',
+    allTemplates: 'All',
+    noTemplates: 'No matching templates. Try another keyword or category.',
     cliCopyNotice: 'Command copied to clipboard',
     heroSample: {
       title: 'Can a 27B model fit in 5.9 GB?',
@@ -537,7 +564,12 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       'AIで下書きを作り、自動レイアウトでSNSカード、スライド、短い動画に仕上げます。',
     ],
     primaryCta: '制作を始める',
-    downloadCta: 'macOS版をダウンロード',
+    downloadCta: 'macOS プレビュー版',
+    language: '言語',
+    resources: 'リソース',
+    searchTemplates: 'テンプレートを検索',
+    allTemplates: 'すべて',
+    noTemplates: '該当するテンプレートがありません。検索語またはカテゴリーを変更してください。',
     cliCopyNotice: 'コマンドをクリップボードにコピーしました',
     heroSample: {
       title: '27Bモデルが5.9 GBに収まる？',
@@ -712,7 +744,12 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       'AI로 초안을 만들고 자동 레이아웃으로 소셜 카드, 프레젠테이션, 짧은 영상을 완성하세요.',
     ],
     primaryCta: '창작 시작하기',
-    downloadCta: 'macOS용 다운로드',
+    downloadCta: 'macOS 미리보기 다운로드',
+    language: '언어',
+    resources: '리소스',
+    searchTemplates: '템플릿 검색',
+    allTemplates: '전체',
+    noTemplates: '일치하는 템플릿이 없습니다. 검색어나 카테고리를 바꿔 보세요.',
     cliCopyNotice: '명령어가 클립보드에 복사되었습니다',
     heroSample: {
       title: '27B 모델이 5.9 GB에 들어갈까?',
@@ -1239,6 +1276,13 @@ function sharedSiteCss(): string {
     }
 
     /* Dedicated Section Filter Chips (Dark & Light High Contrast) */
+    .market-controls { display: grid; gap: 12px; margin-bottom: 22px; }
+    #site-market-search {
+      width: min(100%, 28rem); padding: 10px 14px; font: inherit; color: var(--ink);
+      background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px;
+    }
+    #site-market-filters { display: flex; gap: 7px; flex-wrap: wrap; }
+    #site-market-empty { color: var(--muted); }
     .filter-chip {
       background: var(--surface);
       border: var(--hairline-dark);
@@ -1259,7 +1303,7 @@ function sharedSiteCss(): string {
       background: var(--surface-elevated);
       transform: translateY(-1px);
     }
-    .filter-chip.active {
+    .filter-chip[aria-pressed="true"] {
       background: #18181b;
       color: #ffffff;
       border-color: rgba(255, 255, 255, 0.28);
@@ -1276,7 +1320,7 @@ function sharedSiteCss(): string {
       color: #141413;
       border-color: rgba(20, 20, 19, 0.28);
     }
-    [data-theme="light"] .filter-chip.active {
+    [data-theme="light"] .filter-chip[aria-pressed="true"] {
       background: #141413;
       color: #ffffff;
       border-color: #141413;
@@ -2205,7 +2249,9 @@ function sharedSiteCss(): string {
       .footer-cols { grid-template-columns: repeat(2, 1fr); gap: 28px; }
     }
     @media (max-width: 520px) {
-      .footer-cols { grid-template-columns: 1fr; gap: 24px; }
+      .footer-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+      .footer-col:first-child, .footer-col:last-child { grid-column: 1 / -1; }
+      .footer-col:last-child ul { flex-flow: row wrap; gap: 8px 16px; }
     }
     .footer-col h4 {
       font-size: 12.5px;
@@ -2431,19 +2477,13 @@ export function renderBrandTokenSvg(size = 28, withTile = true): string {
 
 function renderTopNav(lang: SiteLang, activeSuffix = ''): string {
   const copy = UI_COPY[lang];
-  const langNames: Record<SiteLang, string> = {
-    zh: '简体中文',
-    en: 'English',
-    ja: '日本語',
-    ko: '한국어',
-  };
   const currentLangLabel: Record<SiteLang, string> = {
     zh: '中文',
     en: 'EN',
     ja: '日本語',
     ko: '한국어',
   };
-  const langs: SiteLang[] = ['zh', 'en', 'ja', 'ko'];
+  const langs = Object.keys(languages) as SiteLang[];
   const sectionLinks = [
     ['works', copy.navWorks], ['radar', copy.navRadar], ['templates', copy.navTemplates], ['cli', copy.navCli],
   ].map(([section, label]) => `<a href="/${lang}/#${section}">${esc(label)}</a>`).join('');
@@ -2463,7 +2503,7 @@ function renderTopNav(lang: SiteLang, activeSuffix = ''): string {
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
         </a>
         <div class="lang-dropdown">
-          <button type="button" class="lang-trigger" id="lang-trigger-btn" aria-haspopup="true" aria-expanded="false" aria-label="Select language">
+          <button type="button" class="lang-trigger" id="lang-trigger-btn" aria-haspopup="true" aria-expanded="false" aria-label="${esc(copy.language)}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10"></circle>
               <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"></path>
@@ -2478,7 +2518,7 @@ function renderTopNav(lang: SiteLang, activeSuffix = ''): string {
               .map(
                 (l) => `
               <a href="/${l}/${activeSuffix}" class="lang-menu-item ${l === lang ? 'active' : ''}" role="menuitem">
-                <span>${langNames[l]}</span>
+                <span>${languages[l]}</span>
                 ${l === lang ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>` : ''}
               </a>`
               )
@@ -2579,7 +2619,7 @@ function renderLandingHtml(
   heroWork?: FeaturedNewsWork
 ): string {
   const copy = UI_COPY[lang];
-  const langs: SiteLang[] = ['zh', 'en', 'ja', 'ko'];
+  const langs = Object.keys(languages) as SiteLang[];
 
   const packsHtml = packs
     .map((p) => {
@@ -2605,6 +2645,13 @@ function renderLandingHtml(
     tplCategoryCounts[t.category] = (tplCategoryCounts[t.category] || 0) + 1;
   }
 
+  const filterOptions = Object.entries(categoryNames)
+    .filter(([id]) => tplCategoryCounts[id])
+    .map(([id, names]) => ({ id, label: names[lang], count: tplCategoryCounts[id] }));
+  const filterButtons = [{ id: 'all', label: copy.allTemplates, count: templates.length }, ...filterOptions]
+    .map(({ id, label, count }) => `<button type="button" class="filter-chip" data-filter-cat="${esc(id)}" aria-pressed="${id === 'all'}">${esc(label)} (${count})</button>`)
+    .join('');
+
   const cardsHtml = templates
     .map((tpl, idx) => {
       const aspectClass =
@@ -2622,7 +2669,7 @@ function renderLandingHtml(
       const isExtra = idx >= INITIAL_VISIBLE_TEMPLATES;
       const hasPreviewImg = fsSync.existsSync(path.join(PACKAGE_ROOT, 'templates', tpl.id, 'preview.png'));
       const visualHeaderHtml = hasPreviewImg
-        ? `<a href="/playground/?template=${esc(tpl.id)}" class="tpl-thumb-box" style="background:${esc(pal.bg)};" aria-label="Open ${esc(tpl.name[lang])} in Web Playground">
+        ? `<a href="/playground/?template=${esc(tpl.id)}" class="tpl-thumb-box" style="background:${esc(pal.bg)};" aria-label="${esc(tpl.name[lang])} · ${esc(copy.tplCtaRemix)}">
             <img src="/templates/${esc(tpl.id)}/preview.png" alt="${esc(tpl.name[lang])} visual preview" class="tpl-thumb-img" loading="lazy" />
             <span class="tpl-palette-pill" aria-hidden="true">
               <span class="tpl-palette-dot" style="background:${esc(pal.bg)};"></span>
@@ -2630,7 +2677,7 @@ function renderLandingHtml(
               <span class="tpl-palette-dot" style="background:${esc(pal.accent)};"></span>
             </span>
           </a>`
-        : `<a href="/playground/?template=${esc(tpl.id)}" class="tpl-swatch" style="background:${esc(pal.bg)};color:${esc(pal.ink)};" aria-label="Open ${esc(tpl.name[lang])} in Web Playground">
+        : `<a href="/playground/?template=${esc(tpl.id)}" class="tpl-swatch" style="background:${esc(pal.bg)};color:${esc(pal.ink)};" aria-label="${esc(tpl.name[lang])} · ${esc(copy.tplCtaRemix)}">
             <span class="tpl-swatch-bar" style="background:${esc(pal.accent)};"></span>
             <div class="tpl-swatch-lines">
               <div class="tpl-swatch-h" style="background:${esc(pal.ink)};"></div>
@@ -2644,7 +2691,7 @@ function renderLandingHtml(
           </a>`;
 
       return `
-      <div class="tpl-card${isExtra ? ' is-collapsed-extra' : ''}" data-market-card="true"${isExtra ? ' data-extra-tpl="true"' : ''} data-cat="${esc(tpl.category)}" data-aspect="${esc(tpl.aspect)}" data-loc="${esc(tpl.defaultLocale)}" data-search="${esc((tpl.id + ' ' + tpl.name.zh + ' ' + tpl.name.en + ' ' + tpl.styleFamily + ' ' + tpl.tags.join(' ')).toLowerCase())}">
+      <div class="tpl-card${isExtra ? ' is-collapsed-extra' : ''}" data-market-card="true"${isExtra ? ' data-extra-tpl="true"' : ''} data-cat="${esc(tpl.category)}" data-aspect="${esc(tpl.aspect)}" data-loc="${esc(tpl.defaultLocale)}" data-search="${esc(marketplaceTemplateSearchText(tpl) + ' ' + categoryNames[tpl.category][lang].toLowerCase())}">
         <div>
           ${visualHeaderHtml}
           <div class="meta-row">
@@ -2942,32 +2989,20 @@ function renderLandingHtml(
   <section id="templates" class="section-block">
     <div class="container">
       <div class="section-head">
-        <div class="eyebrow">TEMPLATE MARKETPLACE &amp; ONE-CLICK REMIX</div>
         <h2>${esc(copy.galleryHeading)}</h2>
         <p>${esc(copy.gallerySub)}</p>
       </div>
 
-      <!-- Filters & Search -->
-      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:22px;">
-        <input id="site-market-search" type="search" placeholder="搜索 ${templates.length} 套设计系统 / 平台 / 语种 (Search templates)..." style="flex:1;min-width:240px;background:var(--surface);color:var(--ink);border:1px solid var(--border-strong);border-radius:9px;padding:10px 15px;font-size:13.5px;outline:none;" />
-        <div style="display:flex;gap:7px;flex-wrap:wrap;" id="site-market-filters">
-          <button type="button" class="filter-chip active" data-filter-cat="all">全部 (${templates.length})</button>
-          ${tplCategoryCounts['xiaohongshu'] ? `<button type="button" class="filter-chip" data-filter-cat="xiaohongshu">小红书 3:4 (${tplCategoryCounts['xiaohongshu']})</button>` : ''}
-          ${tplCategoryCounts['presentation'] ? `<button type="button" class="filter-chip" data-filter-cat="presentation">PPT 16:9 (${tplCategoryCounts['presentation']})</button>` : ''}
-          ${tplCategoryCounts['wechat'] ? `<button type="button" class="filter-chip" data-filter-cat="wechat">微信公众号 (${tplCategoryCounts['wechat']})</button>` : ''}
-          ${tplCategoryCounts['linkedin'] ? `<button type="button" class="filter-chip" data-filter-cat="linkedin">LinkedIn 4:5 (${tplCategoryCounts['linkedin']})</button>` : ''}
-          ${tplCategoryCounts['short-video'] ? `<button type="button" class="filter-chip" data-filter-cat="short-video">短视频 9:16 (${tplCategoryCounts['short-video']})</button>` : ''}
-          ${tplCategoryCounts['zukai'] ? `<button type="button" class="filter-chip" data-filter-cat="zukai">日本図解 (${tplCategoryCounts['zukai']})</button>` : ''}
-          ${tplCategoryCounts['cardnews'] ? `<button type="button" class="filter-chip" data-filter-cat="cardnews">韩国卡片 (${tplCategoryCounts['cardnews']})</button>` : ''}
-          ${tplCategoryCounts['education'] ? `<button type="button" class="filter-chip" data-filter-cat="education">教学知识 (${tplCategoryCounts['education']})</button>` : ''}
-        </div>
+      <div class="market-controls">
+        <input id="site-market-search" type="search" placeholder="${esc(copy.searchTemplates)}" aria-label="${esc(copy.searchTemplates)}" aria-controls="site-market-grid" />
+        <div id="site-market-filters">${filterButtons}</div>
       </div>
-
+      <p id="site-market-empty" role="status" hidden>${esc(copy.noTemplates)}</p>
       <div class="grid" id="site-market-grid">${cardsHtml}</div>
       ${
         templates.length > INITIAL_VISIBLE_TEMPLATES
           ? `<div class="section-expand-wrap" id="templates-expand-wrap">
-        <button type="button" class="btn-expand-more" id="btn-expand-templates" data-expanded="false" data-total="${templates.length}" data-initial="${INITIAL_VISIBLE_TEMPLATES}" data-txt-open="${esc(copy.tplExpandAll.replace('{total}', String(templates.length)).replace('{rem}', String(templates.length - INITIAL_VISIBLE_TEMPLATES)))}" data-txt-close="${esc(copy.tplCollapse.replace('{count}', String(INITIAL_VISIBLE_TEMPLATES)))}">
+        <button type="button" class="btn-expand-more" id="btn-expand-templates" aria-expanded="false" aria-controls="site-market-grid" data-txt-open="${esc(copy.tplExpandAll.replace('{total}', String(templates.length)).replace('{rem}', String(templates.length - INITIAL_VISIBLE_TEMPLATES)))}" data-txt-close="${esc(copy.tplCollapse.replace('{count}', String(INITIAL_VISIBLE_TEMPLATES)))}">
           <span>${esc(copy.tplExpandAll.replace('{total}', String(templates.length)).replace('{rem}', String(templates.length - INITIAL_VISIBLE_TEMPLATES)))}</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
@@ -3023,48 +3058,30 @@ function renderLandingHtml(
         </div>
 
         <div class="footer-col">
-          <h4>产品与工坊</h4>
+          <h4>${esc(copy.navPlayground)}</h4>
           <ul>
-            <li><a href="/playground/">在线工坊 (Web Studio)</a></li>
-            <li><a href="${MACOS_RELEASE_URL}">macOS 客户端</a></li>
-            <li><a href="/${lang}/#radar">创作灵感雷达 API</a></li>
-            <li><a href="/${lang}/#templates">36 套设计模板</a></li>
-            <li><a href="/${lang}/#works">全模态时事爆款实战</a></li>
+            <li><a href="/playground/">${esc(copy.primaryCta)}</a></li>
+            <li><a href="#works">${esc(copy.navWorks)}</a></li>
+            <li><a href="#templates">${esc(copy.navTemplates)}</a></li>
+            <li><a href="${MACOS_RELEASE_URL}">${esc(copy.downloadCta)}</a></li>
           </ul>
         </div>
-
         <div class="footer-col">
-          <h4>架构与协议</h4>
+          <h4>${esc(copy.resources)}</h4>
           <ul>
-            <li><a href="/${lang}/#ecosystem">${esc(copy.familyHeading)}</a></li>
-            <li><a href="/${lang}/#cli">CLI 终端工作流</a></li>
-            <li><a href="/${lang}/#cli">MCP 智能体协议</a></li>
-            <li><a href="/api/radar.json" target="_blank" rel="noopener">开放 REST API</a></li>
-            <li><a href="https://github.com/chicogong/aimake-creator" target="_blank" rel="noopener">剪映 / CapCut 协议</a></li>
+            <li><a href="#radar">${esc(copy.navRadar)}</a></li>
+            <li><a href="#cli">${esc(copy.navCli)}</a></li>
+            <li><a href="#ecosystem">${esc(copy.familyHeading)}</a></li>
+            <li><a href="https://github.com/chicogong/aimake-creator">GitHub</a></li>
           </ul>
         </div>
-
         <div class="footer-col">
-          <h4>国际化与开源</h4>
-          <ul>
-            <li><a href="/zh/">简体中文 (zh-CN)</a></li>
-            <li><a href="/en/">English (en)</a></li>
-            <li><a href="/ja/">日本語 (ja)</a></li>
-            <li><a href="/ko/">한국어 (ko)</a></li>
-            <li><a href="https://github.com/chicogong/aimake-creator" target="_blank" rel="noopener">GitHub 开源仓库</a></li>
-          </ul>
+          <h4>${esc(copy.language)}</h4>
+          <ul>${langs.map(code => `<li><a href="/${code}/" lang="${UI_COPY[code].htmlLang}"${code === lang ? ' aria-current="page"' : ''}>${languages[code]}</a></li>`).join('')}</ul>
         </div>
       </div>
-
       <div class="footer-bottom-bar">
-        <div>© 2026 Aimake Studio · Local-first editing and rendering</div>
-        <div style="display:flex;gap:16px;align-items:center;font-family:var(--mono);font-size:11px;">
-          <span>v2.1.0-release</span>
-          <span>·</span>
-          <span>Zero-Telemetry</span>
-          <span>·</span>
-          <span>Local-First OS</span>
-        </div>
+        <div>© 2026 Aimake Studio</div>
       </div>
     </div>
   </footer>
@@ -3108,19 +3125,23 @@ function renderLandingHtml(
       var cards = document.querySelectorAll('[data-market-card]');
       var btnExpandTpl = document.getElementById('btn-expand-templates');
       var tplExpandWrap = document.getElementById('templates-expand-wrap');
+      var emptyResult = document.getElementById('site-market-empty');
       var activeCat = 'all';
       var tplExpanded = false;
 
       function applyMarketFilter() {
         var q = searchEl ? searchEl.value.trim().toLowerCase() : '';
-        var isFiltering = activeCat !== 'all' || q.length > 0;
+        var tokens = q.split(/\\s+/).filter(Boolean);
+        var isFiltering = activeCat !== 'all' || tokens.length > 0;
+        var matchingCards = 0;
         cards.forEach(function (card) {
           var cat = card.getAttribute('data-cat') || '';
           var hay = card.getAttribute('data-search') || '';
           var okCat = activeCat === 'all' || cat === activeCat;
-          var okQ = !q || hay.indexOf(q) !== -1;
+          var okQ = tokens.every(function (term) { return hay.includes(term); });
           var isExtra = card.getAttribute('data-extra-tpl') === 'true';
           if (okCat && okQ) {
+            matchingCards++;
             card.style.display = 'flex';
             if (isExtra) {
               if (isFiltering || tplExpanded) {
@@ -3133,6 +3154,7 @@ function renderLandingHtml(
             card.style.display = 'none';
           }
         });
+        if (emptyResult) emptyResult.hidden = matchingCards > 0;
         if (tplExpandWrap) {
           tplExpandWrap.style.display = isFiltering ? 'none' : 'flex';
         }
@@ -3141,8 +3163,7 @@ function renderLandingHtml(
       if (searchEl) searchEl.addEventListener('input', applyMarketFilter);
       filterBtns.forEach(function (btn) {
         btn.addEventListener('click', function () {
-          filterBtns.forEach(function (b) { b.classList.remove('active'); });
-          btn.classList.add('active');
+          filterBtns.forEach(function (option) { option.setAttribute('aria-pressed', String(option === btn)); });
           activeCat = btn.getAttribute('data-filter-cat') || 'all';
           applyMarketFilter();
         });
@@ -3150,17 +3171,10 @@ function renderLandingHtml(
       if (btnExpandTpl) {
         btnExpandTpl.addEventListener('click', function () {
           tplExpanded = !tplExpanded;
-          var total = btnExpandTpl.getAttribute('data-total') || '36';
-          var initial = parseInt(btnExpandTpl.getAttribute('data-initial') || '9', 10);
-          var rem = Math.max(0, parseInt(total, 10) - initial);
-          btnExpandTpl.setAttribute('data-expanded', String(tplExpanded));
+          btnExpandTpl.setAttribute('aria-expanded', String(tplExpanded));
           var labelSpan = btnExpandTpl.querySelector('span');
           var iconSvg = btnExpandTpl.querySelector('svg');
-          var txtOpen = btnExpandTpl.getAttribute('data-txt-open') || ('展开全部 ' + total + ' 套设计系统 (剩余 ' + rem + ' 套)');
-          var txtClose = btnExpandTpl.getAttribute('data-txt-close') || ('收起部分设计系统 (保留精选 ' + initial + ' 套)');
-          if (labelSpan) {
-            labelSpan.textContent = tplExpanded ? txtClose : txtOpen;
-          }
+          if (labelSpan) labelSpan.textContent = btnExpandTpl.getAttribute(tplExpanded ? 'data-txt-close' : 'data-txt-open');
           if (iconSvg) iconSvg.style.transform = tplExpanded ? 'rotate(180deg)' : '';
           applyMarketFilter();
         });
@@ -3172,8 +3186,15 @@ function renderLandingHtml(
       });
       var newsEmpty = document.getElementById('news-empty');
       if (newsEmpty) newsEmpty.hidden = Boolean(document.querySelector('#radar .radar-card:not([hidden])'));
-      var works = document.getElementById('works');
-      if (works) works.hidden = !works.querySelector('.featured-work:not([hidden])');
+      var works = document.querySelector('section#works');
+      if (works && !works.querySelector('.featured-work:not([hidden])')) {
+        works.hidden = true;
+        var showcase = document.querySelector('.hero-sample');
+        if (showcase) {
+          works.removeAttribute('id');
+          showcase.id = 'works';
+        }
+      }
     })();
   </script>
 </body>
@@ -3187,7 +3208,7 @@ export async function buildStaticSite(outDir: string, { asOf = new Date() }: { a
   const catalog = await listMarketplaceCatalog();
   const templates = catalog.templates;
   const packs = catalog.packs;
-  const langs: SiteLang[] = ['zh', 'en', 'ja', 'ko'];
+  const langs = Object.keys(languages) as SiteLang[];
   await fs.mkdir(outDir, { recursive: true });
   await fs.mkdir(path.join(outDir, 'brand'), { recursive: true });
 

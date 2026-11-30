@@ -573,6 +573,14 @@ export async function listMarketplaceCatalog(opts?: {
   };
 }
 
+export function marketplaceTemplateSearchText(template: MarketplaceTemplateEntry): string {
+  return [
+    template.id, ...Object.values(template.name), ...Object.values(template.description),
+    template.category, template.styleFamily, template.defaultLocale, template.aspect,
+    ...template.tags, ...template.previewBadges,
+  ].join(' ').toLowerCase();
+}
+
 /**
  * Multi-facet Marketplace search across keywords (id + 4-locale name/description + tags + styleFamily),
  * locale, category, styleFamily, aspect ratio, export format, and pack membership.
@@ -599,26 +607,7 @@ export async function searchMarketplace(
     if (query.packId && !tpl.packIds.includes(query.packId)) return false;
 
     if (tokens.length > 0) {
-      const haystack = [
-        tpl.id,
-        tpl.name.zh,
-        tpl.name.en,
-        tpl.name.ja,
-        tpl.name.ko,
-        tpl.description.zh,
-        tpl.description.en,
-        tpl.description.ja,
-        tpl.description.ko,
-        tpl.category,
-        tpl.styleFamily,
-        tpl.defaultLocale,
-        tpl.aspect,
-        ...tpl.tags,
-        ...tpl.previewBadges,
-      ]
-        .join(' ')
-        .toLowerCase();
-
+      const haystack = marketplaceTemplateSearchText(tpl);
       for (const tok of tokens) {
         if (!haystack.includes(tok)) return false;
       }

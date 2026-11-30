@@ -63,6 +63,22 @@ test.afterAll(async () => {
   if (outDir) await fs.rm(outDir, { recursive: true, force: true });
 });
 
+test('localized template search finds the displayed title and recovers from an empty result', async ({ page }) => {
+  await page.goto(baseUrl + '/ko/');
+  const cards = page.locator('[data-market-card]:visible');
+  const search = page.getByRole('searchbox', { name: '템플릿 검색' });
+  await page.getByRole('button', { name: /^교육 / }).click();
+  const title = await cards.first().getByRole('heading').innerText();
+  await search.fill(title);
+  await expect(cards.first().getByRole('heading')).toHaveText(title);
+  await search.fill('no-such-template');
+  await expect(page.locator('#site-market-empty')).toBeVisible();
+  await search.fill('');
+  await page.getByRole('button', { name: /^전체 / }).click();
+  await expect(page.locator('#site-market-empty')).toBeHidden();
+  await expect(cards).toHaveCount(9);
+});
+
 test('the homepage downloads a portable example workspace with offline editions and their sources', async ({ page }) => {
   await page.goto(baseUrl);
   const [download] = await Promise.all([
@@ -88,7 +104,7 @@ test('homepage opens a shared technology sample with a photo and a portable Mark
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('header.hero h1')).toHaveText(/尽管想象，\s*自由创作/);
-  await expect(page.getByRole('link', { name: '开始创作', exact: true })).toHaveAttribute('href', '/playground/');
+  await expect(page.locator('header.hero').getByRole('link', { name: '开始创作', exact: true })).toHaveAttribute('href', '/playground/');
   await expect(page.locator('#works .featured-work')).toHaveCount(recentNews(CURATED_TECH_SAMPLES, asOf).length);
   const remix = page.locator('a[href*="sample=bonsai_27b"]').first();
   await expect(remix).toBeVisible();
@@ -563,7 +579,8 @@ test('expires news in an existing site build while keeping explicit sample links
   const latest = recentNews(CURATED_TECH_SAMPLES, asOf)[0]!;
   await page.clock.setFixedTime(new Date(newsExpiresAt(latest.news)));
   await page.goto(baseUrl);
-  await expect(page.locator('#works')).toBeHidden();
+  await expect(page.locator('.featured-work:visible')).toHaveCount(0);
+  await expect(page.locator('#works.hero-sample')).toBeVisible();
   await expect(page.locator('#news-empty')).toBeVisible();
   await expect(page.locator('.hero-sample-cover')).toBeVisible();
   await page.goto(baseUrl + '/playground/');
