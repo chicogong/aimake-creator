@@ -220,9 +220,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         id: 'init',
         label: '1. 初始化工作区',
         cmd: 'aimake init my-workspace --scenario creator-growth',
-        desc: '在本地新建包含 7 大预设 Skill（零软链接污染）、Karpathy Wiki 骨架与示例原稿的独立创作工作区。',
+        desc: '在本地新建包含 8 个预设 Skill（零软链接污染）、Karpathy Wiki 骨架与示例原稿的独立创作工作区。',
         output: `✔ Created local workspace at ./my-workspace
-✔ Materialized 7 preset skills (0 symlinks) into .agents/skills/
+✔ Materialized 8 preset skills (0 symlinks) into .agents/skills/
 ✔ Initialized Karpathy LLM Wiki skeleton in wiki/
 ✔ Generated starter storyboard in decks/welcome.deck.md
 ✓ Done! Run 'cd my-workspace && aimake studio' to open canvas.`,
@@ -419,9 +419,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         id: 'init',
         label: '1. Initialize Workspace',
         cmd: 'aimake init my-workspace --scenario creator-growth',
-        desc: 'Scaffolds an isolated local workspace with 7 materialized preset skills (zero symlinks), Karpathy Wiki, and a starter storyboard.',
+        desc: 'Scaffolds an isolated local workspace with 8 materialized preset skills (zero symlinks), Karpathy Wiki, and a starter storyboard.',
         output: `✔ Created local workspace at ./my-workspace
-✔ Materialized 7 preset skills (0 symlinks) into .agents/skills/
+✔ Materialized 8 preset skills (0 symlinks) into .agents/skills/
 ✔ Initialized Karpathy LLM Wiki skeleton in wiki/
 ✔ Generated starter storyboard in decks/welcome.deck.md
 ✓ Done! Run 'cd my-workspace && aimake studio' to open canvas.`,
@@ -610,9 +610,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         id: 'init',
         label: '1. ワークスペース初期化',
         cmd: 'aimake init my-workspace --scenario creator-growth',
-        desc: '7つのプリセットSkill（0シンボリックリンク）、Karpathy Wiki、サンプル原稿を含む独立環境を即座に作成。',
+        desc: '8つのプリセットSkill（0シンボリックリンク）、Karpathy Wiki、サンプル原稿を含む独立環境を即座に作成。',
         output: `✔ Created local workspace at ./my-workspace
-✔ Materialized 7 preset skills (0 symlinks) into .agents/skills/
+✔ Materialized 8 preset skills (0 symlinks) into .agents/skills/
 ✔ Initialized Karpathy LLM Wiki skeleton in wiki/
 ✔ Generated starter storyboard in decks/welcome.deck.md
 ✓ Done! Run 'cd my-workspace && aimake studio' to open canvas.`,
@@ -801,9 +801,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         id: 'init',
         label: '1. 워크스페이스 초기화',
         cmd: 'aimake init my-workspace --scenario creator-growth',
-        desc: '7가지 프리셋 Skill(0 심볼릭 링크), Karpathy 위키 골격, 시작 예제 원고가 포함된 독립 환경을 생성합니다.',
+        desc: '8가지 프리셋 Skill(0 심볼릭 링크), Karpathy 위키 골격, 시작 예제 원고가 포함된 독립 환경을 생성합니다.',
         output: `✔ Created local workspace at ./my-workspace
-✔ Materialized 7 preset skills (0 symlinks) into .agents/skills/
+✔ Materialized 8 preset skills (0 symlinks) into .agents/skills/
 ✔ Initialized Karpathy LLM Wiki skeleton in wiki/
 ✔ Generated starter storyboard in decks/welcome.deck.md
 ✓ Done! Run 'cd my-workspace && aimake studio' to open canvas.`,

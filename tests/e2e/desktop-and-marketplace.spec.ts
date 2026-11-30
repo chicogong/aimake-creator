@@ -43,16 +43,17 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
   try {
     await page.goto(studio.url);
     await expect(page.locator('#workspace-name-label')).toContainText('2026 新品发布工作区');
-    await expect(page.locator('#preset-skill-summary')).toContainText('7/7 预设 Skill 就绪');
+    await expect(page.locator('#preset-skill-summary')).toContainText('8/8 预设 Skill 就绪');
     await expect(page.locator('#exports-count')).toHaveText('(0)');
     await expect(page.locator('#export-list')).toContainText('暂无导出文件');
     await expect(page.locator('#export-list [data-preview-media]')).toHaveCount(0);
 
-    // 1. Inspect Preset Skills Modal -> verify zero symlinks & all 7 closed-loop skills!
+    // 1. Inspect Preset Skills Modal -> verify zero symlinks & the installed presets!
     await page.locator('#btn-open-skills').click();
     await expect(page.locator('#modal-skills')).toHaveClass(/open/);
     await expect(page.locator('#skills-zero-symlink-note')).toContainText('0 软链接');
-    await expect(page.locator('#skills-inspector-list .agent-row')).toHaveCount(7);
+    await expect(page.locator('#skills-inspector-list .agent-row')).toHaveCount(8);
+    await expect(page.locator('#skills-inspector-list')).toContainText('aimake-design-craft');
     await page.keyboard.press('Escape');
 
     // 2. Intake source via closed-loop step ① 素材
@@ -61,7 +62,7 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
     const intakeRes = await page.request.post(`${studio.url}/api/workspace/source/ingest`, {
       data: {
         title: '新品发布会实录',
-        content: '纯本地端到端闭环工作区，7 大预设 Skill 零全局污染。',
+        content: '预设 Skill 保存在本地工作区。',
       },
     });
     expect(intakeRes.ok()).toBeTruthy();

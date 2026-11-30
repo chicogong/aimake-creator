@@ -1981,9 +1981,9 @@ export async function buildWebPlaygroundHtml(
       </div>
 
       <div class="sidebar-footer">
-        <button class="skill-badge-btn" id="btn-open-skills" title="查看并管理预设的 7 大闭环 Skill">
+        <button class="skill-badge-btn" id="btn-open-skills" title="查看工作区预设 Skill">
           <span class="live-pulse-dot"></span>
-          <span id="preset-skill-summary">7/7 预设 Skill 就绪 · 纯前端零云端</span>
+          <span id="preset-skill-summary">工作区预设 Skill</span>
         </button>
       </div>
     </aside>

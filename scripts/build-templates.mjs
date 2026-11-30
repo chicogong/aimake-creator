@@ -4273,7 +4273,7 @@ Bento 便当盒规范 :: 严谨非对称栅格导向 | 双字体族高对比度�
 # 极简 CLI 与全生态 AI Agent 兼容
 
 - 原生兼容 OpenCode、WorkBuddy、Codex、AGY 与 Claude Code
-- 预设 7 大闭环 Skill，实体化沉淀在本地工作区
+- 预设创作 Skill 随工作区安装
 
 \`\`\`bash
 aimake new my-launch --template apple-bento-launch

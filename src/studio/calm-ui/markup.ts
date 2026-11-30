@@ -173,10 +173,10 @@ export const CALM_STUDIO_MARKUP = `
       </div>
 
       <div class="sidebar-footer">
-        <button class="skill-badge-btn" id="btn-open-skills" title="查看并管理当前工作区实体预设的 7 大闭环 Skill（零全局污染）">
+        <button class="skill-badge-btn" id="btn-open-skills" title="查看和同步工作区预设 Skill">
           <span class="skill-badge-left">
             <span class="live-dot"></span>
-            <span id="preset-skill-summary">7/7 预设 Skill 就绪</span>
+            <span id="preset-skill-summary">预设 Skill</span>
           </span>
           <svg class="ic ic-sm" style="color:var(--ink-muted)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.5 10 8l-3.5 3.5"></path></svg>
         </button>
@@ -453,7 +453,7 @@ export const CALM_STUDIO_MARKUP = `
     <div id="recent-workspace-list"></div>
     <div class="popover-sep"></div>
     <button class="nav-item" id="btn-create-workspace-modal">
-      <span class="nav-item-title" style="color:var(--accent);font-weight:600;">+ 新建创作工作区（自动预设 7 大闭环 Skill）</span>
+      <span class="nav-item-title" style="color:var(--accent);font-weight:600;">+ 新建创作工作区</span>
     </button>
     <button class="nav-item" id="btn-open-folder-workspace">
       <span class="nav-item-title">打开本地文件夹作为工作区…</span>
@@ -809,7 +809,7 @@ export const CALM_STUDIO_MARKUP = `
       <div class="drawer-head">
         <div>
           <h3 class="drawer-title" id="title-new-workspace">新建端到端创作工作区</h3>
-          <p class="drawer-sub">将在独立文件夹内实体预设 7 大闭环 Skill，零软链接、零全局污染</p>
+          <p class="drawer-sub">预设 Skill 会写入新工作区</p>
         </div>
         <button class="icon-btn" data-close-modal aria-label="关闭">
           <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>

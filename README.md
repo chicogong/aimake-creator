@@ -28,6 +28,8 @@ The [desk-lighting creator kit](./examples/desk-lighting/) includes a video cove
 
 ## Edit a draft with an AI agent
 
+New workspaces include eight local presets for workflow routing, intake, wiki synthesis, briefs, deck composition, [visual design](./skills/workspace-presets/aimake-design-craft/SKILL.md), copy editing, and delivery. Use the Studio preset panel or `aimake workspace skills <workspace> --sync` to add presets to an existing workspace and retain customized files.
+
 Codex, OpenCode, Claude Code and other file-capable agents can edit the same `.deck.md` you open in Studio. Use `aimake render --json` to get the actual output paths and inspect the resulting files. [Try the agent handoff on a sourced draft](./examples/chinese-public-stories/desktop-session/README.md#edit-with-an-agent) · [Chinese creator examples](./examples/chinese-public-stories/README.md)
 
 ## From source material to a deliverable

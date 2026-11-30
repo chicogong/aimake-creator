@@ -77,9 +77,9 @@ async function main() {
       }
       presetCount++;
     }
-    if (presetCount < 7) {
+    if (presetCount < 8) {
       throw new Error(
-        `Expected >= 7 valid workspace preset skills in skills/workspace-presets/, found ${presetCount}`
+        `Expected >= 8 valid workspace preset skills in skills/workspace-presets/, found ${presetCount}`
       );
     }
   }

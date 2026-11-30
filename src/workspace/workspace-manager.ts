@@ -652,7 +652,7 @@ export async function initWorkspace(
   };
   await fs.writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
 
-  // 7. Materialize all 7 preset skills + write workspace-local AI host configs (ZERO symlinks, ZERO ~/ writes)
+  // 7. Materialize the bundled preset skills + write workspace-local AI host configs (ZERO symlinks, ZERO ~/ writes)
   await configureWorkspaceAgents(absWorkspace, {
     cliPath: options.cliPath,
     includeClaude,

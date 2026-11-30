@@ -102,16 +102,16 @@ async function main() {
   }
   console.log(`  ✓ ${templateManifestFiles.length}/36 template manifests verified in tarball`);
 
-  // Verify all 7 preset skills are present in tarball
+  // Verify bundled preset skills are present in tarball
   const skillFiles = filePaths.filter(
     (p) => p.startsWith('skills/workspace-presets/') && p.endsWith('/SKILL.md')
   );
-  if (skillFiles.length < 7) {
+  if (skillFiles.length < 8) {
     throw new Error(
-      `Expected at least 7 workspace preset SKILL.md in tarball, found ${skillFiles.length}`
+      `Expected at least 8 workspace preset SKILL.md in tarball, found ${skillFiles.length}`
     );
   }
-  console.log(`  ✓ ${skillFiles.length}/7 preset skills verified in tarball`);
+  console.log(`  ✓ ${skillFiles.length} preset skills verified in tarball`);
 
   // 4. Verify CLI execution from clean directory
   console.log('  🚀 Testing CLI execution from /tmp...');

@@ -46,11 +46,11 @@ async function main() {
     '--json',
   ]);
 
-  // Verify 7 preset skills materialized as REAL files inside .agents/skills/ (0 symlinks!)
+  // Verify preset skills materialized as REAL files inside .agents/skills/ (0 symlinks!)
   await verifyZeroSymlinks(path.join(sandboxWs, '.agents', 'skills'));
   const skillDirs = await fs.readdir(path.join(sandboxWs, '.agents', 'skills'));
-  if (skillDirs.length < 7) {
-    throw new Error(`Expected >= 7 materialized preset skills, found ${skillDirs.length}`);
+  if (skillDirs.length < 8) {
+    throw new Error(`Expected >= 8 materialized preset skills, found ${skillDirs.length}`);
   }
   console.log(`[OpenCode E2E] Verified ${skillDirs.length} materialized workspace skills (0 symlinks).`);
 

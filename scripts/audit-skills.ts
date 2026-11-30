@@ -269,11 +269,11 @@ async function auditSkills(): Promise<AuditIssue[]> {
         });
       }
     }
-    if (count < 7) {
+    if (count < 8) {
       issues.push({
         section: 'skills',
         target: 'skills/workspace-presets',
-        message: `Expected at least 7 workspace preset skills, found ${count}`,
+        message: `Expected at least 8 workspace preset skills, found ${count}`,
         severity: 'error',
       });
     }
@@ -416,7 +416,7 @@ async function main() {
   console.log('✅ Audit Passed Cleanly:');
   console.log(`  - All 36 templates compliant with schema & dark/light theme contract`);
   console.log(`  - Every template has manifest.json, template.html, and sample.deck.md`);
-  console.log(`  - All 7 workspace preset skills and core SKILL.md validated`);
+  console.log(`  - Workspace preset skills and core SKILL.md validated`);
   console.log(`  - 2026 Trending works (Bento Grid, Physical AI, DeepSeek benchmark, Swiss Grid) verified`);
 }
 

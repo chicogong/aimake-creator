@@ -36,7 +36,7 @@
 | :--- | :--- | :--- |
 | [**design/UI_DESIGN_SYSTEM.md**](./design/UI_DESIGN_SYSTEM.md) | **四端统一 UI 设计系统**：Showcase/Atelier 双面色板、CSS Tokens、四语种断行、快捷键与增量组件 | `Active` |
 | [**ARCHITECTURE.md**](./ARCHITECTURE.md) | Aimake Studio 旗舰工坊、核心引擎与 ACP/MCP 协议栈全景架构 | `Active` |
-| [**AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md**](./AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md) | 2.0 Calm Studio 沉浸式单窗工作台与工作区 7 大预设 Skill 交互设计规范 | `Active` |
+| [**AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md**](./AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md) | 2.0 Calm Studio 沉浸式单窗工作台与工作区预设 Skill 交互设计规范 | `Active` |
 | [**INTAKE_ECOSYSTEM_RESEARCH.md**](./INTAKE_ECOSYSTEM_RESEARCH.md) | 多源素材（X、微信、表格、字幕）摄入架构与零凭证抓取技术设计 | `Active` |
 
 ---

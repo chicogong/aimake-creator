@@ -480,11 +480,9 @@ export const CALM_STUDIO_SCRIPT = `
         : '<div class="nav-empty">暂无其他最近工作区</div>';
     }
 
-    if (state.skills) {
-      const total = state.skills.skills ? state.skills.skills.length : 7;
-      const ready = state.skills.skills
-        ? state.skills.skills.filter((s) => s.status === 'synced' || s.status === 'customized').length
-        : total;
+    if (state.skills && state.skills.skills) {
+      const total = state.skills.skills.length;
+      const ready = state.skills.skills.filter((s) => s.status === 'synced' || s.status === 'customized').length;
       const summaryEl = $('preset-skill-summary');
       if (summaryEl) summaryEl.textContent = ready + '/' + total + ' 预设 Skill 就绪';
     }
@@ -2432,7 +2430,7 @@ export const CALM_STUDIO_SCRIPT = `
       closeAllModals();
       await refreshState(true);
       await refreshWorkspaceAndEcosystem();
-      showToast('已创建工作区「' + name + '」并实体预设 7 大闭环 Skill');
+      showToast('已创建工作区「' + name + '」并写入预设 Skill');
     } catch (err) {
       showToast('创建工作区失败：' + err.message);
     }
@@ -2578,7 +2576,7 @@ export const CALM_STUDIO_SCRIPT = `
       const res = await apiJson('/api/workspace/agents/configure', { method: 'POST', body: JSON.stringify({}) });
       await refreshWorkspaceAndEcosystem();
       const preserved = (res.preservedCustomFiles || []).length;
-      showToast(preserved ? '已安全同步预设 Skill（保留了 ' + preserved + ' 个手工定制文件）' : '7 大闭环预设 Skill 已全部同步');
+      showToast(preserved ? '已安全同步预设 Skill（保留了 ' + preserved + ' 个手工定制文件）' : '预设 Skill 已同步');
     } catch (err) {
       showToast('同步失败：' + err.message);
     }

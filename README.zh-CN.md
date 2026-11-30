@@ -28,6 +28,8 @@ aimake studio --demo
 
 AI 工具可以直接编辑工作区里的 `.deck.md`，使用 `aimake render --json` 拿到成品文件列表。桌面端打开同一工作区，作者可以检查改动和实际画面。[可复制的 AI 改稿流程](./examples/chinese-public-stories/desktop-session/README.md#用-ai-工具一起改稿)
 
+新工作区自带 8 个本地预设 Skill，覆盖流程导航、采集、Wiki 萃取、策划、分镜、[视觉设计](./skills/workspace-presets/aimake-design-craft/SKILL.md)、文案润色和交付。已有工作区可在桌面端「预设 Skill」面板同步，也可以运行 `aimake workspace skills <工作区目录> --sync`。同步保留手工修改过的文件。
+
 ## 从资料到成品
 
 | 阶段 | 现在可以做什么 |
