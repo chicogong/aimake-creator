@@ -181,7 +181,15 @@ gh pr merge <pr-number> --squash --delete-branch
 
 ## macOS 桌面开发、安装与验收
 
-正式包 `Aimake.app` 使用 `cc.aimake.desktop`，默认打开用户作品。开发时用系统临时目录下的测试工作树，从一个明确的测试工作区启动。打开几个作品或工作区时，使用 Studio 左上角切换；应用在原窗口里切换作品、素材清单和工作区文件路径。
+### 平时打开哪一个
+
+| 用途 | 入口 | 如何更新 |
+| --- | --- | --- |
+| 日常创作 | 「应用程序」里的 **Aimake**，从 [GitHub Releases](https://github.com/chicogong/aimake-creator/releases/latest) 安装 | 新版本发布后下载新的 DMG，退出旧版，再将新版拖进「应用程序」替换。作品保存在现有工作区。 |
+| 体验尚在 PR 的桌面改动 | 用户应用程序目录 `~/Applications` 里的 **Aimake Dev** | 从待验收的 PR 提交重新构建，退出再打开。默认打开独立样稿工作区，平时可以直接双击。 |
+| 调试 UI 或改作品源码 | 终端启动本地 Studio 源码服务 | 保存 `.deck.md` 后画布自动更新。修改 TypeScript、HTML 或 CSS 后，等待 watch 重启服务，再刷新页面。 |
+
+多份作品或多个工作区都从 Studio 左上角切换。原窗口会加载工作区对应的作品与素材。安装包文件由 Release 提供，PR 上的 CI 结果用于验收当前提交。
 
 ### 两种开发入口
 
@@ -194,15 +202,15 @@ cp examples/zh-creator-flywheel.deck.md "$test_workspace/decks/trial.deck.md"
 pnpm exec tsx watch src/cli.ts studio --workspace "$test_workspace" "$test_workspace/decks/trial.deck.md"
 ```
 
-涉及 Swift、菜单栏、系统对话框等功能时，构建单独的 `Aimake Dev.app`，其标识是 `cc.aimake.desktop.dev`，使用独立的最近工作区记录。开发版启动不带工作区参数会提示选择测试目录，另可用 `--url` 连接测试用的本地源码服务。
+涉及 Swift、菜单栏、系统对话框等功能时，构建单独的 `Aimake Dev.app`。开发版使用 `cc.aimake.desktop.dev` 与独立的最近工作区记录，首次双击会在 `~/Library/Application Support/Aimake Dev/Workspace` 建立可编辑的样稿工作区。按需用 `--workspace` 打开指定测试目录，或用 `--url` 连接测试用的本地源码服务。
 
 ```sh
 pnpm build
-node scripts/build-macos-app.mjs --dev
-open "$PWD/dist-desktop/Aimake Dev.app" --args --workspace "$test_workspace"
+node scripts/build-macos-app.mjs --dev --out "$HOME/Applications"
+open "$HOME/Applications/Aimake Dev.app"
 ```
 
-修改 Swift 后先退出开发版，再重新构建与打开。普通的 `open` 会复用正在运行的应用实例。`open -n` 会强制启动另一个进程，仅在明确验证独立实例且绑定独立测试目录时有用。开发版与正式版使用不同名称，正式版保留 `aimake://` 的系统注册。
+修改 Swift 后，先用 `⌘Q` 退出开发版，再重新构建与打开。普通的 `open` 会复用同一个运行实例。`open -n` 留给需要独立进程的测试。正式版保留 `aimake://` 的系统注册。
 
 ### 桌面交互复验
 

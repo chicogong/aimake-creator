@@ -156,7 +156,7 @@ private func jsonObjectLiteral(_ dict: [String: Any]) -> String {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSWindowDelegate {
-    private let options: LaunchOptions
+    private var options: LaunchOptions
     private var window: NSWindow!
     private var webView: WKWebView!
     private var statusItem: NSStatusItem?
@@ -222,11 +222,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let mainMenu = NSMenu()
 
         // 1. Aimake menu
-        let appMenuItem = NSMenuItem(title: "Aimake", action: nil, keyEquivalent: "")
-        let appMenu = NSMenu(title: "Aimake")
-        appMenu.addItem(withTitle: "About Aimake", action: #selector(orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let appName = isDevelopmentBuild ? "Aimake Dev" : "Aimake"
+        let appMenuItem = NSMenuItem(title: appName, action: nil, keyEquivalent: "")
+        let appMenu = NSMenu(title: appName)
+        appMenu.addItem(withTitle: "About \(appName)", action: #selector(orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide Aimake", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Hide \(appName)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         let hideOthers = appMenu.addItem(
             withTitle: "Hide Others",
             action: #selector(NSApplication.hideOtherApplications(_:)),
@@ -235,7 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         hideOthers.keyEquivalentModifierMask = [.command, .option]
         appMenu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit Aimake", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit \(appName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
 
@@ -498,6 +499,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     // MARK: - Studio Target Connection / Child Process Lifecycle
 
+    private func prepareDevelopmentWorkspace() throws -> String {
+        let files = FileManager.default
+        let support = try files.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let workspace = support.appendingPathComponent("Aimake Dev/Workspace", isDirectory: true)
+        let decks = workspace.appendingPathComponent("decks", isDirectory: true)
+        try files.createDirectory(at: decks, withIntermediateDirectories: true)
+        if options.deckPath == nil,
+           let example = Bundle.main.resourceURL?.appendingPathComponent("examples/zh-creator-flywheel.deck.md"),
+           try files.contentsOfDirectory(atPath: decks.path).allSatisfy({ !$0.hasSuffix(".deck.md") }) {
+            try files.copyItem(at: example, to: decks.appendingPathComponent("studio-tour.deck.md"))
+        }
+        return workspace.path
+    }
+
     private func startTargetSession() {
         if let rawUrl = options.url, let parsed = URL(string: rawUrl) {
             setStudioOrigin(from: parsed)
@@ -507,8 +522,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
 
         if isDevelopmentBuild && options.workspaceDir == nil {
-            showErrorRecoveryScreen(title: "请选择测试工作区", message: "用 --workspace 指定测试目录，或用 --url 连接本地 Studio。")
-            return
+            do {
+                options.workspaceDir = try prepareDevelopmentWorkspace()
+            } catch {
+                showErrorRecoveryScreen(title: "无法准备测试工作区", message: "检查「Application Support/Aimake Dev」的写入权限，或用 --workspace 指定测试目录。")
+                return
+            }
         }
 
         if let resolvedCli = resolveCliAndDeck() {
