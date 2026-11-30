@@ -1,4 +1,4 @@
-import { deckOutputName, defaultStudioDeckTitle } from '../workspace/deck-output-name.js';
+import { deckOutputName, defaultStudioDeckTitle, mediaDownloadName } from '../workspace/deck-output-name.js';
 import { defaultWorkspaceVault } from '../wiki/workspace-vault.js';
 import { readHandoffPage } from '../workspace/draft-handoff.js';
 import crypto from 'node:crypto';
@@ -452,15 +452,11 @@ function classifyMediaFormat(fileName: string): MediaItem['format'] | null {
   return null;
 }
 
-function mediaContentDisposition(relativePath: string): string {
-  const base = path.posix.basename(relativePath);
-  const folder = path.posix.dirname(relativePath);
-  const displayName = /^slide-\d+\.png$/i.test(base) && folder.endsWith('-slides')
-    ? folder.slice(0, -'-slides'.length).split('/').join('-') + '-' + base : base;
+function mediaContentDisposition(displayName: string, disposition: 'attachment' | 'inline'): string {
   const name = displayName.replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069/\\]/g, '_');
   const fallback = name.replace(/[^\w. -]/g, '_');
   const encoded = encodeURIComponent(name).replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16).toUpperCase());
-  return `inline; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+  return `${disposition}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
 function mimeTypeForFile(filePath: string): string {
@@ -2758,15 +2754,18 @@ export async function startStudioServer(
       }
 
       if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname === '/api/media/file') {
+        const workspace = workspaceDir;
         const scope = url.searchParams.get('workspace');
-        if (scope && scope !== sha256Text(workspaceDir)) throw new HttpError(409, '请打开导出这份成品的工作区');
+        if (scope && scope !== sha256Text(workspace)) throw new HttpError(409, '请打开导出这份成品的工作区');
         const base = exportBase;
         const rel = url.searchParams.get('rel') || '';
         const realFilePath = await resolveContainedExistingFile(base, rel);
         const stat = await fs.stat(realFilePath);
         const fileSize = stat.size;
         const mimeType = mimeTypeForFile(realFilePath);
-        res.setHeader('Content-Disposition', mediaContentDisposition(toRelPosix(base, realFilePath)));
+        const downloadName = await mediaDownloadName(workspace, toRelPosix(base, realFilePath));
+        const disposition = url.searchParams.get('download') === '1' ? 'attachment' : 'inline';
+        res.setHeader('Content-Disposition', mediaContentDisposition(downloadName, disposition));
         const rangeHeader = req.headers.range;
 
         if (rangeHeader) {

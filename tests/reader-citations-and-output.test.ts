@@ -6,7 +6,7 @@ import { parseDeckMarkdown, serializeDeckMarkdown } from '../src/renderer/deck-p
 import { compileDeckToHtml } from '../src/renderer/html-compiler.js';
 import { readerCitation } from '../src/renderer/reader-citation.js';
 import { createWorkspaceDeck } from '../src/workspace/workspace-manager.js';
-import { deckOutputName } from '../src/workspace/deck-output-name.js';
+import { deckOutputName, mediaDownloadName } from '../src/workspace/deck-output-name.js';
 
 describe('reader citations and titled exports', () => {
   it('uses author labels and only exposes shareable URLs as links', () => {
@@ -41,6 +41,13 @@ describe('reader citations and titled exports', () => {
       expect(await deckOutputName(workspace, chosen.deckPath, title)).toEqual({ stem: chosen.slug, folder: '' });
       const custom = await createWorkspaceDeck(workspace, { title: '另一个稿件', slug: 'measurement' });
       expect(await deckOutputName(workspace, custom.deckPath, title)).toEqual({ stem: 'measurement', folder: '' });
+      expect(await mediaDownloadName(workspace, `${second.slug}/${title}-slides/slide-02.png`)).toBe(title + '-slide-02.png');
+      expect(await mediaDownloadName(workspace, `${chosen.slug}-slides/slide-02.png`)).toBe(chosen.slug + '-slide-02.png');
+      expect(await mediaDownloadName(workspace, first.slug + '/' + title + '.html')).toBe(title + '.html');
+      const edition = path.join(workspace, 'decks', first.slug);
+      await fs.mkdir(edition);
+      await fs.writeFile(path.join(edition, 'custom.deck.md'), '# Custom');
+      expect(await mediaDownloadName(workspace, first.slug + '/custom-slides/slide-02.png')).toBe(first.slug + '-custom-slide-02.png');
     } finally {
       await fs.rm(workspace, { recursive: true, force: true });
     }

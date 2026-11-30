@@ -1440,11 +1440,12 @@ export const CALM_STUDIO_SCRIPT = `
       media = '<img src="' + url + '" alt="' + esc(fileName) + '" />';
     }
     const inline = ['html', 'wechat', 'wechat.html', 'pdf'].includes(format);
+    const actionUrl = inline ? url : url + '&amp;download=1';
     stage.innerHTML = '<div class="export-preview-card">' +
       '<strong>' + esc(fileName) + '</strong>' +
       '<span class="delivery-note">' + esc(exportFormatLabel(format) + (meta ? ' · ' + meta : '')) + '</span>' +
       media +
-      '<a href="' + url + '" target="_blank" rel="noopener"' + (inline ? '' : ' download') + ' class="btn btn-sm">' +
+      '<a href="' + actionUrl + '" target="_blank" rel="noopener" class="btn btn-sm">' +
       (inline ? '打开文件' : '下载文件') + '</a></div>';
     stage.querySelector('img, video')?.addEventListener('error', (event) => {
       const message = document.createElement('p');

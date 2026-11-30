@@ -62,6 +62,9 @@ test('uses installed pack members, opens the actual WeChat file and downloads na
     const download = preview.getByRole('link', { name: '下载文件' });
     await expect(download).toBeVisible();
     releaseMedia();
+    const downloadUrl = new URL((await download.getAttribute('href'))!, studio.url);
+    expect((await page.request.head(downloadUrl.href)).headers()['content-disposition']).toMatch(/^attachment;/);
+    expect((await page.request.head(studio.url + receipt.fileUrl)).headers()['content-disposition']).toMatch(/^inline;/);
     const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
     expect(file.suggestedFilename()).toBe('蓝色 星图-slide-01.png');
     const pngFile = await file.path();

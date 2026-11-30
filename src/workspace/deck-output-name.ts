@@ -37,3 +37,23 @@ export async function deckOutputName(workspace: string, deckPath: string, title:
   if (/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = '_' + name;
   return { stem: name, folder: stem };
 }
+
+export async function mediaDownloadName(workspace: string, relativePath: string): Promise<string> {
+  const base = path.posix.basename(relativePath);
+  const album = path.posix.dirname(relativePath);
+  if (!/^slide-\d+\.png$/i.test(base) || !album.endsWith('-slides')) return base;
+
+  const parts = album.slice(0, -'-slides'.length).split('/');
+  if (parts.length === 2 && placeholderStem.test(parts[0])) {
+    // Automatic drafts keep a private folder on disk. A real nested manuscript keeps its edition name.
+    const edition = path.join(workspace, 'decks', parts[0]);
+    const stems = [parts[1], parts[1].replace(/-capcut$/, '')];
+    const entries = await fs.readdir(edition).catch((error: NodeJS.ErrnoException): string[] | undefined =>
+      error.code === 'ENOENT' || error.code === 'ENOTDIR' ? [] : undefined
+    );
+    if (entries && !stems.some(stem => entries.includes(stem + '.deck.md') || entries.includes(stem + '.md'))) {
+      return parts[1] + '-' + base;
+    }
+  }
+  return [...parts, base].join('-');
+}
