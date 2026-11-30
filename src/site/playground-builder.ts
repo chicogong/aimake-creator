@@ -3538,7 +3538,7 @@ export async function buildWebPlaygroundHtml(
       if (SAMPLE_NOTES.has(citation.split('#')[0])) {
         const url = new URL(citation, location.href);
         const range = url.hash.slice(1).replace('-L', '–');
-        return readerCitationElement(readerCitation(url.href, label || '编辑核验稿' + (range ? ' · ' + range : '')));
+        return readerCitationElement({ href: url.href, text: label || '编辑核验稿' + (range ? ' · ' + range : '') });
       }
       return readerCitationElement(readerCitation(citation, label));
     }
