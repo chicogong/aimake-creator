@@ -1,18 +1,15 @@
 ---
 name: design-craft
-description: Authoritative design system and aesthetic craft skill synthesizing Calm Technology, Dieter Rams' principles, Swiss Typographic Style, and modern software craft (Linear, Apple Pro, Pitch). Enforces anti-AI-slop visual discipline, obsidian depth, mathematical grid layouts, quiet elegance, and typographic perfection across UI, web, and presentation storyboards.
+description: Design and review Aimake Studio interfaces and published work. Use for workflows, layout, typography, colors, asset selection, and visual acceptance in the actual app or delivered format.
 version: "1.0.0"
 author: Chico Gong & Aimake Core Design
 standard: "HKUDS/CLI-Anything"
 tags: [design-system, ui-craft, calm-tech, swiss-style, typography, dieter-rams, linear-style, anti-ai]
 ---
 
-# Design Craft — 静默设计与高阶界面美学工程指南
+# Aimake 设计与验收
 
-> **“The best interface is quiet, precise, and respectful of human cognition.”**  
-> 优秀的工具如同精心调校的机械腕表或高保真光学镜头：它以极致的准确度放大人类的意图，却从不抢夺用户的注意力。
-
-本规范是 Aimake 创作者操作系统及其派生客户端、演示画布、文档与展示站点的**最高视觉与排印宪章**。它旨在彻底终结当前工业界泛滥的“AI 塑料感”（AI Slop）——浮夸的霓虹紫渐变、闪烁的魔杖 Emoji、虚妄的颠覆式营销黑话、以及廉价的卡片堆叠，转而回归经得起时间考验的**经典设计哲学**与**现代软件手艺（Software Craftsmanship）**。
+先定位用户的任务、当前环境和交付目标。修改 Studio，从真实窗口里的操作路径开始。创作作品，从读者、事实、题材和渠道开始。项目内已有工作台样式可在 [UI 设计系统](../../docs/design/UI_DESIGN_SYSTEM.md) 查阅。下文的色板、网格和示例供构图与排版参考，实际验收以本页第 5 节为准。
 
 ---
 
@@ -102,7 +99,7 @@ tags: [design-system, ui-craft, calm-tech, swiss-style, typography, dieter-rams,
 
 1. **绝对禁止“霓虹彩虹色”（Rainbow Neon Gradients）**：
    * 严禁紫色、青色、桃红色（Purple-Cyan-Magenta）的刺眼渐变边框和文字。
-   * 强调色全界面面积占比**严禁超过 5%**。绝大部分界面由层次丰富的单色黑白灰与极微的色温构成。
+   * 工作台用语义色识别操作和状态。作品配色由题材、平台和品牌决定。
 2. **绝对禁止“滥用魔法星星”（The Sparkle Epidemic）**：
    * 严禁在普通按钮、输入框、标题旁边随意添加 `✨`、`🪄`、`🔮`、`🚀`、`🔥`。
    * 界面图标统一采用精确的 1.25px / 1.5px 线条几何图标（如 Radix Icons, Lucide, SF Symbols 风格）。
@@ -142,7 +139,7 @@ tags: [design-system, ui-craft, calm-tech, swiss-style, typography, dieter-rams,
   --border-highlight: rgba(255, 255, 255, 0.18);      /* 活动元素边界 */
   --inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.06); /* 顶部 0.5px 金属高光 */
 
-  /* 极为克制的强调色 (严格控制在总面积 3%-5% 之内) */
+  /* 工作台强调色，供主操作、选中与状态使用 */
   --accent-creator-violet: #6366f1;    /* 创作主色（沉稳的靛青紫） */
   --accent-calm-teal: #14b8a6;         /* 成功 / 就绪 / 静默运行 */
   --accent-amber-focus: #f59e0b;       /* 警示 / 需要人工介入 */
@@ -315,20 +312,21 @@ theme: obsidian
 
 ---
 
-## 5. 十项设计精工验收门禁 (The 10-Point Craft Gate)
+## 5. 交互与作品验收
 
-在提交任何 UI 组件、页面代码或生成的故事板之前，执行严格的**十项军规审查**：
+### Studio 工作台
 
-- [ ] **1. 无 AI 塑料感 (No AI Slop)**：文本中绝对不含“AI 颠覆/神器/一键暴富/赋能/闭环”等词汇；界面无紫色荧光弥散、无随意点缀的 `✨` 星星。
-- [ ] **2. 严密网格对齐 (Strict 8pt Grid)**：所有外边距、内衬 Padding、间距 Gap 全部为 4 或 8 的整数倍，容器边缘严丝合缝。
-- [ ] **3. 零孤字悬挂 (Zero Widows & Orphans)**：检查所有中文段落末行，绝无单字独占一行；标题容器开启 `text-wrap: balance`。
-- [ ] **4. 色彩服务于内容 (Color Discipline)**：工作台用强调色标记选中项、主操作和状态。作品根据题材选择色彩比例，检查文字与背景的对比度。
-- [ ] **5. 发丝边框精密 (Hairline Refraction)**：卡片边框采用 1px 半透明线条配合顶部 0.5px 内发丝高光，层次分明，绝不使用死黑边框。
-- [ ] **6. 字体层级有序 (Typographic Hierarchy)**：Display、Headline、Body、Caption 之间字号与字重阶梯明确，行高随字号增大而收紧（1.1 -> 1.55）。
-- [ ] **7. 数据与度量等宽 (Tabular Metrics)**：数字、百分比、时间戳均配置 `font-variant-numeric: tabular-nums`，无位移跳动。
-- [ ] **8. 物理阻尼微动 (Tactile Motion)**：动效曲线统一为 `cubic-bezier(0.16, 1, 0.3, 1)`，耗时在 140ms-220ms 之间，无弹性乱颤。
-- [ ] **9. 外围静默状态 (Calm Peripheral State)**：状态反馈低调优雅（呼吸微光、微型状态胶囊），无突兀阻断型模态框。
-- [ ] **10. 双模式完美适配 (Dual-Mode Fidelity)**：深色模式具备黑曜石暗房深景深；浅色模式具备建筑暖纸灰质感，绝非生硬黑白反转。
+- [ ] 在实际改动的客户端走一遍任务，例如「点开一份资料 → 改当前作品 → 导出并打开成品」。在初始、空、加载、失败与成功状态核对当前作品、下一步、反馈和恢复入口。
+- [ ] 同一个动作使用同一个名称和明确入口。日常阅读、编辑和交付保留在当前窗口。局部状态用文字或图标反馈，只有覆盖作品、发布或外部写入等关键动作需要确认。
+- [ ] 复用实际页面的字号、字重、语义色和控件。用对齐与间距分组，标签保留给真实状态与筛选。检查普通和窄窗口、亮暗模式、长标题及键盘焦点，尤其是返回后能否继续原任务。
+
+### 发布作品
+
+- [ ] 先写清读者能获得什么，再选结构。突发新闻优先给事实、时间和来源；教程给步骤或操作截图；科普图有证据或结构；海报和视频靠恰当的主视觉与节奏组织。套用模板后根据图文实际密度调整版面。
+- [ ] 用题材和传播意图选图、字体和色彩。对照两个差异明显的同类任务，检查封面、构图、节奏是否随内容变化。判断留白是否帮助阅读，特别检查小图预览和首尾页面。
+- [ ] 用真实导出文件验收。图卡与海报看目标比例和缩略图，富文本看手机宽度、长文和图注，视频看首帧、关键帧、字幕位置和有声版本，演示文稿打开导出的文件。回查数据、署名、来源链接和图片裁切。
+
+交付时写清测试了哪个页面或文件、尺寸或平台、发现并修正了哪一处。程序校验结果用于说明构建可运行，实际画面与操作用于确认设计效果。
 
 ---
 
