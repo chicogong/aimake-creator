@@ -13,9 +13,9 @@ Aimake 将界面划分为定位清晰的两大表现层，共享同一组**Creat
 | 维度 | Showcase 表现层 (`aimake.cc` 官网 & Playground) | Atelier 表现层 (Calm Studio 工作台 & 原生桌面端) |
 | :--- | :--- | :--- |
 | **核心场景** | 品牌首印象、36 套模板展廊、在线极速试用 | 长时间深度创作、画布微调、知识沉淀、导出交付 |
-| **视觉基调** | **Deep Abyss** 深海暗色 + 极光微光 (`Aurora Mesh`)，强化科技冲击力与传播感 | **Atelier Vellum** 暖建筑纸灰（浅） / **Optical Darkroom** 光学暗房（深），最大化让位给用户作品画布（85%+ 视口占比） |
+| **视觉基调** | **Deep Abyss** 深海暗色 + 极光微光 (`Aurora Mesh`)，强化科技冲击力与传播感 | 白色主界面、浅灰导航与画布底板。深色选项保留相同信息层级 |
 | **主交互强调色** | **Creator Violet (`#6951ff`)** 主按钮 + 悬停极光扩散阴影 | 中性墨黑/米白主按钮保持画面纯净；**Creator Violet (`#6951ff`)** 统一承载**品牌标、焦点环、AI 实时同步脉冲点、闭环步骤高亮与选中外框** |
-| **外观跟随机制** | `localStorage` + 默认深色切换（消除首屏主题闪烁） | 默认跟随系统 `prefers-color-scheme` + macOS 标题栏融合，支持手动覆盖并桥接至原生壳体 (`aimakeNative`) |
+| **外观跟随机制** | `localStorage` + 默认深色切换（消除首屏主题闪烁） | 默认浅色。顶部外观设置支持浅色、深色、跟随系统。macOS 保存选择并同步窗口外观 |
 
 ---
 
@@ -53,21 +53,21 @@ Aimake 将界面划分为定位清晰的两大表现层，共享同一组**Creat
   --motion-drawer: 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Atelier Light: Warm Architectural Mat (Studio Default Light) */
+/* Studio default light appearance */
 :root[data-surface="atelier"],
 :root[data-surface="atelier"][data-theme="light"] {
-  --stage-bg: #eceae4;
+  --stage-bg: #f6f7f9;
   --stage-dot: rgba(20, 20, 19, 0.055);
-  --chrome-bg: rgba(248, 247, 243, 0.90);
-  --sidebar-bg: #f5f4ef;
+  --chrome-bg: #ffffff;
+  --sidebar-bg: #f8f9fb;
   --surface: #ffffff;
   --surface-elev: #ffffff;
-  --surface-subtle: #eeede8;
+  --surface-subtle: #f2f4f7;
   --border: rgba(20, 20, 19, 0.085);
   --border-strong: rgba(20, 20, 19, 0.145);
-  --ink: #141413;
-  --ink-secondary: #57554f;
-  --ink-muted: #8c887f;
+  --ink: #181b21;
+  --ink-secondary: #4f5661;
+  --ink-muted: #656d79;
   --accent: #18181b;
   --accent-ink: #fafaf9;
   --focus-ring: 0 0 0 2px var(--am-violet-glow), 0 0 0 1px var(--am-violet);
@@ -139,10 +139,12 @@ Aimake 将界面划分为定位清晰的两大表现层，共享同一组**Creat
 +----------------------------------------------------------------------------------+
 ```
 
+资料库与交付使用工作台主区域。资料库保持固定阅读行宽，用下划线标注当前标签。交付页并列格式与预览，窄窗口按顺序纵排。视频参数与剪映草稿按需展开，侧栏只列工作区中的实际导出文件。
+
 ### 增量组件设计蓝图（对应 `v2.0.1` → `v2.3.0`）
 1. **动态灵感雷达入口卡**（修复 #19）：消除硬编码周数，由 `/api/radar` 动态绑定最近抓取时间戳与真实条目数量（如 `灵感雷达 · 16 条实时热点`）。
 2. **异步导出进度横幅与取消控件**（对应 #20，吸收 AutoClip 状态契约）：
-   - 当执行 `mp4` 渲染、多页 `png` 截图或 `mlx-audio` 语音克隆时，导出抽屉展示统一进度条：`stage`（当前阶段文案）+ `progress`（`0–100%`）+ `eta`（预计剩余秒数）+ **`取消任务`** 按钮。
+   - 当执行 `mp4` 渲染、多页 `png` 截图或语音合成时，交付页展示统一进度条：`stage`（当前阶段文案）+ `progress`（`0–100%`）+ `eta`（预计剩余秒数）+ **`取消任务`** 按钮。
 3. **CapCut 6 轨草稿导出卡**（对应 #10 & #18）：
    - 实时检测本机 `剪映专业版` / `CapCut Desktop` 草稿目录是否存在；提供「一键注入剪映本地草稿库」与「导出独立草稿文件夹」双按钮，展示场景数与精确总时长。
 4. **幻灯片底栏拖拽排序与画布 Undo/Redo**（对应 #20）：

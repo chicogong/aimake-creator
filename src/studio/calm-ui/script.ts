@@ -14,6 +14,7 @@ export const CALM_STUDIO_SCRIPT = `
     if (!val || typeof val !== 'object') return '';
     return val[preferred || 'zh'] || val.zh || val['zh-CN'] || val.en || Object.values(val)[0] || '';
   };
+  const emptyExportPreview = $('export-preview-stage').innerHTML;
   const LOCALE_LABELS = { 'zh-CN': '中文', en: 'EN', ja: '日本語', ko: '한국어' };
 
   const state = {
@@ -34,6 +35,7 @@ export const CALM_STUDIO_SCRIPT = `
     radarCategory: 'all',
     market: { templates: [], packs: [], installedIds: [] },
     media: [],
+    previewSourceRel: '',
     galleryTab: 'templates',
     galleryCategory: '',
     galleryQuery: '',
@@ -41,7 +43,7 @@ export const CALM_STUDIO_SCRIPT = `
     selectedNewDeckTpl: 'xhs-bold-headline',
     selectedRecipeId: '',
     selectedTerminal: localStorage.getItem('aimake-terminal') || '',
-    appearance: localStorage.getItem('aimake-theme') || 'system',
+    appearance: localStorage.getItem('aimake-theme') || window.__AIMAKE_DESKTOP__?.appearance || 'light',
     activeSlideIndex: 0,
     zoomMode: 'fit',
     chatConfig: null,
@@ -90,30 +92,34 @@ export const CALM_STUDIO_SCRIPT = `
     return data;
   }
 
-  function applyAppearance(mode) {
-    state.appearance = mode || 'system';
-    localStorage.setItem('aimake-theme', state.appearance);
-    const root = document.documentElement;
-    if (state.appearance === 'system') {
-      root.removeAttribute('data-theme');
-    } else {
-      root.setAttribute('data-theme', state.appearance);
+  let appearanceChanged = false;
+
+  function applyAppearance(mode, persist = true) {
+    const appearance = ['light', 'dark', 'system'].includes(mode) ? mode : 'light';
+    state.appearance = appearance;
+    document.documentElement.dataset.theme = appearance;
+    document.querySelectorAll('input[name="studio-appearance"]').forEach((input) => {
+      input.checked = input.value === appearance;
+    });
+    if (!persist) return;
+    appearanceChanged = true;
+    localStorage.setItem('aimake-theme', appearance);
+    if (typeof window.__aimakeInvokeNative === 'function') {
+      window.__aimakeInvokeNative('setAppearance', { mode: appearance });
     }
-    try {
-      if (typeof window.__aimakeInvokeNative === 'function') {
-        window.__aimakeInvokeNative('setAppearance', { mode: state.appearance });
-      } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.aimakeNative) {
-        window.webkit.messageHandlers.aimakeNative.postMessage({
-          action: 'setAppearance',
-          mode: state.appearance,
-          payload: { mode: state.appearance },
-        });
-      }
-    } catch (_) {}
+  }
+
+  function initAppearance() {
+    applyAppearance(state.appearance, false);
+    if (typeof window.__aimakeInvokeNative !== 'function') return;
+    window.__aimakeInvokeNative('getNativeState').then((native) => {
+      if (native?.ok && !appearanceChanged) applyAppearance(native.appearance, false);
+    }).catch(() => {});
   }
 
   function closeAllPopovers() {
     document.querySelectorAll('.popover.open').forEach((el) => el.classList.remove('open'));
+    $('btn-open-appearance').setAttribute('aria-expanded', 'false');
   }
 
   function closeAllDrawers() {
@@ -160,6 +166,10 @@ export const CALM_STUDIO_SCRIPT = `
     const wasOpen = target.classList.contains('open');
     closeAllPopovers();
     if (!wasOpen) target.classList.add('open');
+    if (popId === 'popover-appearance') {
+      $('btn-open-appearance').setAttribute('aria-expanded', String(!wasOpen));
+      if (!wasOpen) target.querySelector('input:checked')?.focus();
+    }
   }
 
   function setActiveLoopStep(step) {
@@ -361,54 +371,6 @@ export const CALM_STUDIO_SCRIPT = `
       }
     }
 
-    const PRESET_DELIVERABLES = [
-      {
-        title: '📕 小红书 3:4 超清卡片',
-        file: 'slide-01~04.png',
-        meta: '3x Retina · 1.4 MB',
-        badge: '小红书',
-        platform: 'xhs',
-        format: 'png',
-        rel: 'exports/slide-01~04.png',
-      },
-      {
-        title: '🟢 微信公众号富文本排版',
-        file: 'vibe-coding-wechat.html',
-        meta: '内联高定样式 · 48 KB',
-        badge: '公众号',
-        platform: 'wechat',
-        format: 'wechat',
-        rel: 'exports/vibe-coding-wechat.html',
-      },
-      {
-        title: '📊 微软原生可编辑演示',
-        file: 'karpathy-vibe-coding.pptx',
-        meta: '矢量形状 · 2.1 MB',
-        badge: 'PPTX',
-        platform: 'pptx',
-        format: 'pptx',
-        rel: 'exports/karpathy-vibe-coding.pptx',
-      },
-      {
-        title: '📄 印刷级矢量高清文档',
-        file: 'karpathy-vibe-coding.pdf',
-        meta: 'Vector · 3.8 MB',
-        badge: 'PDF',
-        platform: 'pdf',
-        format: 'pdf',
-        rel: 'exports/karpathy-vibe-coding.pdf',
-      },
-      {
-        title: '🎬 60fps 动效短视频草稿',
-        file: 'karpathy-vibe-coding.mp4',
-        meta: '1080p H.264 · 14.6 MB',
-        badge: '短视频',
-        platform: 'video',
-        format: 'mp4',
-        rel: 'exports/karpathy-vibe-coding.mp4',
-      },
-    ];
-
     const sourceListEl = $('source-list');
     if (sourceListEl) {
       const wikiPages = state.workspace && state.workspace.wikiPages || [];
@@ -418,7 +380,7 @@ export const CALM_STUDIO_SCRIPT = `
       ];
       if (sc) sc.textContent = '(' + items.length + ')';
       sourceListEl.innerHTML = items.map((entry) =>
-        '<button class="nav-item" data-source-rel="' + esc(entry.rel) + '">' +
+        '<button class="nav-item" data-source-rel="' + esc(entry.rel) + '" aria-current="' + (state.previewSourceRel === entry.rel) + '">' +
         '<span class="nav-item-main"><span class="nav-item-header-row">' +
         '<span class="nav-item-title">' + esc(entry.name.replace(/\.md$/i, '')) + '</span>' +
         '<span class="nav-item-badge">' + entry.label + '</span></span>' +
@@ -428,41 +390,14 @@ export const CALM_STUDIO_SCRIPT = `
 
     const exportListEl = $('export-list');
     if (exportListEl) {
-      const realExports = exportsList.map((m) => {
-        let title = m.name;
-        let badge = m.format.toUpperCase();
-        if (m.format === 'png') { title = '📕 小红书 3:4 超清卡片'; badge = '小红书'; }
-        else if (m.format === 'html' || m.format === 'wechat') { title = '🟢 微信公众号富文本排版'; badge = '公众号'; }
-        else if (m.format === 'pptx') { title = '📊 微软原生可编辑演示'; badge = 'PPTX'; }
-        else if (m.format === 'pdf') { title = '📄 印刷级矢量高清文档'; badge = 'PDF'; }
-        else if (m.format === 'mp4') { title = '🎬 60fps 动效短视频草稿'; badge = '短视频'; }
-        return {
-          title,
-          file: m.name,
-          meta: (m.format.toUpperCase() + ' · ' + Math.max(1, Math.round(m.size / 1024)) + ' KB'),
-          badge,
-          platform: m.format,
-          format: m.format,
-          rel: m.rel,
-        };
-      });
-
-      const realRelSet = new Set(realExports.map((e) => e.rel));
-      const deliverablesToRender = [
-        ...PRESET_DELIVERABLES.filter((p) => !realRelSet.has(p.rel)),
-        ...realExports,
-      ];
-      if (ec) ec.textContent = '(' + deliverablesToRender.length + ')';
-
-      exportListEl.innerHTML = deliverablesToRender
-        .map((exp) => (
-          '<button class="nav-item" data-preview-media="' + esc(exp.rel) + '" data-media-format="' + esc(exp.format) + '" data-media-title="' + esc(exp.title) + '" data-media-meta="' + esc(exp.meta) + '">' +
-          '<span class="nav-item-main">' +
-          '<span class="nav-item-header-row"><span class="nav-item-title">' + esc(exp.title) + '</span><span class="nav-item-badge">' + esc(exp.badge) + '</span></span>' +
-          '<span class="nav-item-sub">' + esc(exp.file + ' · ' + exp.meta) + '</span>' +
-          '</span></button>'
-        ))
-        .join('');
+      if (ec) ec.textContent = '(' + exportsList.length + ')';
+      exportListEl.innerHTML = exportsList.map((file) => {
+        const format = file.format.toUpperCase();
+        const meta = Math.max(1, Math.round(file.size / 1024)) + ' KB';
+        return '<button class="nav-item" data-preview-media="' + esc(file.rel) + '" data-media-format="' + esc(file.format) + '" data-media-title="' + esc(file.name) + '" data-media-meta="' + esc(meta) + '">' +
+          '<span class="nav-item-main"><span class="nav-item-header-row"><span class="nav-item-title">' + esc(file.name) + '</span><span class="nav-item-badge">' + esc(format) + '</span></span>' +
+          '<span class="nav-item-sub">' + esc(meta) + '</span></span></button>';
+      }).join('') || '<div class="nav-empty">导出后的文件会出现在这里。</div>';
     }
 
     const recentEl = $('recent-workspace-list');
@@ -835,7 +770,10 @@ export const CALM_STUDIO_SCRIPT = `
     state.editorBaseHash = data.rawMarkdownHash;
     state.templates = data.templates || [];
     state.activeManifest = data.activeManifest;
-    if (state.workspaceDir !== (data.workspaceDir || '')) resetSourcePreview();
+    if (state.workspaceDir !== (data.workspaceDir || '')) {
+      resetSourcePreview();
+      $('export-preview-stage').innerHTML = emptyExportPreview;
+    }
     state.workspaceDir = data.workspaceDir || '';
     state.activeDeckRel = data.activeDeckRel || '';
     state.editorWorkspaceDir = data.workspaceDir || '';
@@ -886,6 +824,7 @@ export const CALM_STUDIO_SCRIPT = `
 
   function resetSourcePreview() {
     sourcePreviewRequest++;
+    state.previewSourceRel = '';
     $('source-reader-path').textContent = '';
     $('source-reader-content').textContent = '从左侧选择 Markdown 或文本资料。';
     $('wiki-inspection').open = false;
@@ -893,6 +832,10 @@ export const CALM_STUDIO_SCRIPT = `
 
   async function showSourcePreview(rel) {
     const request = ++sourcePreviewRequest;
+    state.previewSourceRel = rel;
+    document.querySelectorAll('[data-source-rel]').forEach((item) => {
+      item.setAttribute('aria-current', String(item.dataset.sourceRel === rel));
+    });
     const reader = $('source-reader-content');
     $('source-reader-path').textContent = rel;
     if (!/\.(md|txt)$/i.test(rel)) {
@@ -1004,9 +947,9 @@ export const CALM_STUDIO_SCRIPT = `
       { label: '编辑 Markdown 源码 (.deck.md)', kbd: '⌘E', run: () => { openPolishTab('source'); openDrawer('drawer-polish', 'stage'); } },
       { label: '管理工作区实体预设 Skill（零全局污染）', kbd: 'S', run: () => { renderSkillsModal(); openModal('modal-skills'); } },
       { label: '新建端到端创作工作区', kbd: 'W', run: () => openModal('modal-new-workspace') },
-      { label: '外观：跟随电脑系统自动切换（推荐）', kbd: '系统', run: () => { applyAppearance('system'); showToast('外观已设为跟随系统'); } },
-      { label: '外观：切换为浅色纸感模式', kbd: '浅色', run: () => { applyAppearance('light'); showToast('已切换为浅色模式'); } },
-      { label: '外观：切换为深灰暗房模式', kbd: '深色', run: () => { applyAppearance('dark'); showToast('已切换为深色模式'); } },
+      { label: '外观：跟随系统', kbd: '系统', run: () => { applyAppearance('system'); showToast('外观已设为跟随系统'); } },
+      { label: '外观：浅色', kbd: '浅色', run: () => { applyAppearance('light'); showToast('已切换为浅色模式'); } },
+      { label: '外观：深色', kbd: '深色', run: () => { applyAppearance('dark'); showToast('已切换为深色模式'); } },
       { label: '收起 / 展开左侧工作区栏', kbd: '⌘\\\\', run: () => $('shell-body').classList.toggle('sidebar-collapsed') },
     ];
   }
@@ -1051,121 +994,27 @@ export const CALM_STUDIO_SCRIPT = `
 
   function previewExportItem(rel, format, title, meta) {
     const stage = $('export-preview-stage');
-    if (!stage) return;
     const url = '/api/media/file?rel=' + encodeURIComponent(rel);
-    title = title || rel;
-    meta = meta || (format ? format.toUpperCase() : 'DELIVERABLE');
-
+    const fileName = title || rel.split('/').pop();
+    let media = '';
     if (format === 'mp4') {
-      stage.innerHTML =
-        '<div class="export-preview-card">' +
-        '<div class="export-preview-meta-badge">🎬 60fps 动效短视频草稿 · 1080p H.264</div>' +
-        '<video controls preload="metadata" src="' + url + '" style="max-width:100%;border-radius:8px;background:#000;display:block;margin-bottom:8px;"></video>' +
-        '<div style="font-size:12px;font-weight:600;color:var(--ink);">' + esc(rel) + '</div>' +
-        '<div style="font-size:11px;color:var(--ink-secondary);margin:4px 0 10px;">1080p 60fps 原生视频轨道 · 包含微秒级镜头切片与对齐字幕</div>' +
-        '<div class="export-preview-actions">' +
-        '<button class="btn btn-primary btn-sm" id="btn-preview-inject-capcut">注入剪映 / CapCut</button>' +
-        '<a href="' + url + '" target="_blank" download class="btn btn-sm">下载 MP4</a>' +
-        '</div>' +
-        '</div>';
-      setTimeout(() => {
-        const injectBtn = $('btn-preview-inject-capcut');
-        if (injectBtn) injectBtn.addEventListener('click', () => {
-          const capcutBtn = $('btn-export-capcut-inject');
-          if (capcutBtn) capcutBtn.click();
-          else showToast('正在注入剪映 / CapCut 草稿箱…');
-        });
-      }, 30);
+      media = '<video controls preload="metadata" src="' + url + '"></video>';
     } else if (format === 'png') {
-      stage.innerHTML =
-        '<div class="export-preview-card">' +
-        '<div class="export-preview-meta-badge">📕 小红书 3:4 超清卡片 · 3x Retina</div>' +
-        '<img src="' + url + '" alt="' + esc(rel) + '" id="export-preview-img-target" style="max-width:100%;max-height:280px;object-fit:contain;border-radius:8px;box-shadow:var(--shadow-md);display:block;margin:0 auto 10px;" />' +
-        '<div style="font-size:12px;font-weight:600;color:var(--ink);">' + esc(rel) + '</div>' +
-        '<div style="font-size:11px;color:var(--ink-secondary);margin:4px 0 10px;">小红书原生 3:4 超清卡片组 · 3x 视网膜高清防拉伸排版</div>' +
-        '<div class="export-preview-actions">' +
-        '<button class="btn btn-primary btn-sm" id="btn-preview-view-canvas">在舞台居中查看</button>' +
-        '<a href="' + url + '" target="_blank" download class="btn btn-sm">保存高清图片</a>' +
-        '</div>' +
-        '</div>';
-      setTimeout(() => {
-        const previewImg = $('export-preview-img-target');
-        if (previewImg) previewImg.addEventListener('error', () => { previewImg.style.display = 'none'; });
-      }, 30);
-      setTimeout(() => {
-        const viewBtn = $('btn-preview-view-canvas');
-        if (viewBtn) viewBtn.addEventListener('click', () => {
-          closeAllDrawers();
-          focusSlideInFrame(0);
-          showToast('已在舞台载入小红书 3:4 卡片');
-        });
-      }, 30);
-    } else if (format === 'wechat' || (typeof rel === 'string' && rel.endsWith('.html'))) {
-      stage.innerHTML =
-        '<div class="export-preview-card">' +
-        '<div class="export-preview-meta-badge">🟢 微信公众号富文本排版 · 内联高定样式</div>' +
-        '<div style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:6px;">' + esc(rel) + '</div>' +
-        '<div style="font-size:11px;color:var(--ink-secondary);margin-bottom:12px;line-height:1.5;">全量 CSS 内联高定排版（零三方排版器依赖），直接复制即可无缝粘贴进微信公众平台后台编辑器。</div>' +
-        '<div class="export-preview-actions">' +
-        '<button class="btn btn-primary btn-sm" id="btn-preview-copy-wechat">一键复制微信公众号富文本</button>' +
-        '<a href="' + url + '" target="_blank" class="btn btn-sm">在浏览器打开</a>' +
-        '</div>' +
-        '</div>';
-      setTimeout(() => {
-        const copyBtn = $('btn-preview-copy-wechat');
-        if (copyBtn) copyBtn.addEventListener('click', () => {
-          const quickCopy = $('btn-quick-copy-wechat') || $('btn-export-wechat');
-          if (quickCopy) quickCopy.click();
-          else showToast('已复制微信公众号内联富文本');
-        });
-      }, 30);
-    } else if (format === 'pptx') {
-      stage.innerHTML =
-        '<div class="export-preview-card">' +
-        '<div class="export-preview-meta-badge">📊 微软原生可编辑演示 · 矢量形状</div>' +
-        '<div style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:6px;">' + esc(rel) + '</div>' +
-        '<div style="font-size:11px;color:var(--ink-secondary);margin-bottom:12px;line-height:1.5;">包含原生 PPTX 形状、可编辑文本框与母版对齐，可在 Keynote、PowerPoint 中自由修改。</div>' +
-        '<div class="export-preview-actions">' +
-        '<a href="' + url + '" target="_blank" download class="btn btn-primary btn-sm">打开 / 导出 PPTX</a>' +
-        '<button class="btn btn-sm" id="btn-preview-regen-pptx">重新生成</button>' +
-        '</div>' +
-        '</div>';
-      setTimeout(() => {
-        const regenBtn = $('btn-preview-regen-pptx');
-        if (regenBtn) regenBtn.addEventListener('click', () => {
-          const pptxBtn = $('btn-export-pptx');
-          if (pptxBtn) pptxBtn.click();
-        });
-      }, 30);
-    } else if (format === 'pdf') {
-      stage.innerHTML =
-        '<div class="export-preview-card">' +
-        '<div class="export-preview-meta-badge">📄 印刷级矢量高清文档 · Vector PDF</div>' +
-        '<div style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:6px;">' + esc(rel) + '</div>' +
-        '<div style="font-size:11px;color:var(--ink-secondary);margin-bottom:12px;line-height:1.5;">支持文字无损缩放与高精度矢量打印输出，完美适合投屏演说与客户分发。</div>' +
-        '<div class="export-preview-actions">' +
-        '<a href="' + url + '" target="_blank" class="btn btn-primary btn-sm">打开 / 导出 PDF</a>' +
-        '<button class="btn btn-sm" id="btn-preview-regen-pdf">重新生成</button>' +
-        '</div>' +
-        '</div>';
-      setTimeout(() => {
-        const regenBtn = $('btn-preview-regen-pdf');
-        if (regenBtn) regenBtn.addEventListener('click', () => {
-          const pdfBtn = $('btn-export-pdf');
-          if (pdfBtn) pdfBtn.click();
-        });
-      }, 30);
-    } else {
-      stage.innerHTML =
-        '<div class="export-preview-card">' +
-        '<div class="export-preview-meta-badge">' + esc(meta) + '</div>' +
-        '<div style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:6px;">' + esc(title) + '</div>' +
-        '<div style="font-size:11px;color:var(--ink-secondary);margin-bottom:12px;">文件路径：' + esc(rel) + '</div>' +
-        '<div class="export-preview-actions">' +
-        '<a href="' + url + '" target="_blank" download class="btn btn-primary btn-sm">打开 / 下载成品</a>' +
-        '</div>' +
-        '</div>';
+      media = '<img src="' + url + '" alt="' + esc(fileName) + '" />';
     }
+    const inline = ['html', 'wechat', 'wechat.html', 'pdf'].includes(format);
+    stage.innerHTML = '<div class="export-preview-card">' +
+      '<strong>' + esc(fileName) + '</strong>' +
+      '<span class="delivery-note">' + esc(format.toUpperCase() + (meta ? ' · ' + meta : '')) + '</span>' +
+      media +
+      '<a href="' + url + '" target="_blank" rel="noopener"' + (inline ? '' : ' download') + ' class="btn btn-sm">' +
+      (inline ? '打开文件' : '下载文件') + '</a></div>';
+    stage.querySelector('img, video')?.addEventListener('error', (event) => {
+      const message = document.createElement('p');
+      message.className = 'delivery-note';
+      message.textContent = '预览加载失败。';
+      event.currentTarget.replaceWith(message);
+    }, { once: true });
   }
 
   function triggerButtonFeedback(btn, tempHtml, duration = 2200) {
@@ -1229,7 +1078,7 @@ export const CALM_STUDIO_SCRIPT = `
   async function runExport(format, narrate) {
     let activeBtn = null;
     if (format === 'mp4' && narrate) {
-      activeBtn = $('btn-export-narrate-mp4') || $('btn-export-mp4');
+      activeBtn = $('btn-export-mp4-narrated');
     } else {
       const btnMap = {
         png: $('btn-export-png'),
@@ -1255,9 +1104,8 @@ export const CALM_STUDIO_SCRIPT = `
         body: JSON.stringify({ format, fps, secondsPerSlide, narrate }),
       });
       await refreshWorkspaceAndEcosystem();
-      if (state.media && state.media.length > 0) {
-        previewExportItem(state.media[0].rel, state.media[0].format);
-      }
+      const exportedFile = state.media.find((file) => file.absPath === res.artifacts?.[0]);
+      if (exportedFile) previewExportItem(exportedFile.rel, exportedFile.format);
       if (activeBtn) {
         activeBtn.classList.remove('btn-loading-anim');
         triggerButtonFeedback(activeBtn, '${lucideIcon('check', 'ic ic-sm')} 导出成功 ✓');
@@ -1283,39 +1131,34 @@ export const CALM_STUDIO_SCRIPT = `
         if (badge) {
           if (res.capcut && res.capcut.ready) {
             badge.textContent = '已就绪 · ' + res.capcut.appName;
-            badge.className = 'status-pill-tiny capcut-card-badge-installed';
           } else {
             badge.textContent = '支持导出工程目录';
-            badge.className = 'status-pill-tiny capcut-card-badge-uninstalled';
           }
         }
         if (doctorBadge) {
           const allReady = res.browser.ready && res.ffmpeg.ready;
           if (allReady) {
-            doctorBadge.textContent = '环境就绪 ✓';
-            doctorBadge.className = 'status-pill-tiny capcut-card-badge-installed';
+            doctorBadge.textContent = '导出环境就绪';
           } else {
-            doctorBadge.textContent = res.browser.ready ? '图文/PPT就绪' : '部分格式需配置组件';
-            doctorBadge.className = 'status-pill-tiny';
+            doctorBadge.textContent = res.browser.ready ? '图片和文档可导出' : '部分格式需配置组件';
           }
         }
         return;
       }
-    } catch (_) {}
+    } catch (_) {
+      if (doctorBadge) doctorBadge.textContent = '暂时无法检查导出环境';
+    }
 
     if (!badge) return;
     try {
       const res = await apiJson('/api/export/capcut-status');
       if (res && res.installed) {
         badge.textContent = '已就绪 · ' + res.appName;
-        badge.className = 'status-pill-tiny capcut-card-badge-installed';
       } else {
         badge.textContent = '支持导出工程目录';
-        badge.className = 'status-pill-tiny capcut-card-badge-uninstalled';
       }
     } catch (_) {
       badge.textContent = '支持导出工程目录';
-      badge.className = 'status-pill-tiny capcut-card-badge-uninstalled';
     }
   }
 
@@ -1401,6 +1244,12 @@ export const CALM_STUDIO_SCRIPT = `
     togglePopover('popover-locale');
   });
   $('btn-open-export').addEventListener('click', () => openDrawer('drawer-export', 'deliver'));
+  $('btn-open-appearance').addEventListener('click', (event) => {
+    event.stopPropagation();
+    togglePopover('popover-appearance');
+  });
+  $('popover-appearance').addEventListener('change', (event) => applyAppearance(event.target.value));
+
   $('btn-open-polish').addEventListener('click', () => {
     openPolishTab('humanize');
     openDrawer('drawer-polish', 'stage');
@@ -2223,6 +2072,11 @@ export const CALM_STUDIO_SCRIPT = `
       return;
     }
     if (e.key === 'Escape') {
+      if ($('popover-appearance').classList.contains('open')) {
+        closeAllPopovers();
+        $('btn-open-appearance').focus();
+        return;
+      }
       closeAllModals();
       closeAllDrawers();
       closeAllPopovers();
@@ -2931,7 +2785,7 @@ export const CALM_STUDIO_SCRIPT = `
         showToast('生成草稿失败：' + err.message);
       } finally {
         btnIntakeToDeck.disabled = false;
-        btnIntakeToDeck.textContent = '🪄 转化为分镜草稿';
+        btnIntakeToDeck.textContent = '生成作品草稿';
       }
     });
   }
@@ -3099,7 +2953,7 @@ export const CALM_STUDIO_SCRIPT = `
   });
 
   // Boot
-  applyAppearance(state.appearance);
+  initAppearance();
   Promise.all([
     refreshState(true),
     refreshWorkspaceAndEcosystem(),

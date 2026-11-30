@@ -168,7 +168,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var selfTestStarted = false
     private var pendingDeepLinks: [String] = []
     private var selfTestWatchdog: DispatchWorkItem?
-    private var appearanceMode: String = "system"
+    private var appearanceMode = "light"
+    private static let appearanceKey = "studioAppearance"
 
     private var isDevelopmentBuild: Bool {
         Bundle.main.bundleIdentifier == "cc.aimake.desktop.dev"
@@ -188,7 +189,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.appearance = nil
+        let stored = UserDefaults.standard.string(forKey: Self.appearanceKey) ?? "light"
+        if ["system", "light", "dark"].contains(stored) {
+            appearanceMode = stored
+        }
         setupMainMenu()
         setupStatusBarItem()
         setupMainWindowAndWebView()
@@ -374,7 +378,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
           window.__AIMAKE_DESKTOP__ = {
             platform: "macos",
             shell: "\(Self.desktopShellId)",
-            version: "\(Self.desktopVersion)"
+            version: "\(Self.desktopVersion)",
+            appearance: "\(appearanceMode)"
           };
           window.__aimakePendingReplies = window.__aimakePendingReplies || new Map();
           window.__aimakeLastReply = null;
@@ -433,7 +438,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         )
         win.isRestorable = false
         win.title = isDevelopmentBuild ? "Aimake Dev" : Self.defaultWindowTitle
-        win.appearance = nil
         win.backgroundColor = NSColor.windowBackgroundColor
         win.titlebarAppearsTransparent = true
         win.contentMinSize = NSSize(width: 1080, height: 720)
@@ -445,6 +449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
         self.webView = webView
         self.window = win
+        applyNativeAppearance(appearanceMode)
 
         if isSelfTestMode {
             win.orderFrontRegardless()
@@ -1325,40 +1330,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
     }
 
-    private func handleSetAppearance(requestId: String, mode: String) {
+    private func applyNativeAppearance(_ mode: String) {
+        let appearance: NSAppearance?
         switch mode {
-        case "system":
-            NSApp.appearance = nil
-            window.appearance = nil
-            appearanceMode = "system"
-            replyToWeb(id: requestId, payload: [
-                "ok": true,
-                "mode": "system",
-            ])
         case "light":
-            let light = NSAppearance(named: .aqua)
-            NSApp.appearance = light
-            window.appearance = light
-            appearanceMode = "light"
-            replyToWeb(id: requestId, payload: [
-                "ok": true,
-                "mode": "light",
-            ])
+            appearance = NSAppearance(named: .aqua)
         case "dark":
-            let dark = NSAppearance(named: .darkAqua)
-            NSApp.appearance = dark
-            window.appearance = dark
-            appearanceMode = "dark"
-            replyToWeb(id: requestId, payload: [
-                "ok": true,
-                "mode": "dark",
-            ])
+            appearance = NSAppearance(named: .darkAqua)
         default:
+            appearance = nil
+        }
+        NSApp.appearance = appearance
+        window.appearance = appearance
+        appearanceMode = mode
+    }
+
+    private func handleSetAppearance(requestId: String, mode: String) {
+        guard ["system", "light", "dark"].contains(mode) else {
             replyToWeb(id: requestId, payload: [
                 "ok": false,
                 "error": "Unsupported appearance mode: \(mode). Expected system, light, or dark.",
             ])
+            return
         }
+        applyNativeAppearance(mode)
+        if !isSelfTestMode {
+            UserDefaults.standard.set(mode, forKey: Self.appearanceKey)
+        }
+        replyToWeb(id: requestId, payload: ["ok": true, "mode": mode])
     }
 
     private func handlePickFolder(requestId: String, title: String?, prompt: String?, defaultPath: String?) {

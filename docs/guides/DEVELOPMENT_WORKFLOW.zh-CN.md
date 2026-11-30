@@ -187,7 +187,9 @@ gh pr merge <pr-number> --squash --delete-branch
 | --- | --- | --- |
 | 日常创作 | 「应用程序」里的 **Aimake**，从 [GitHub Releases](https://github.com/chicogong/aimake-creator/releases/latest) 安装 | 新版本发布后下载新的 DMG，退出旧版，再将新版拖进「应用程序」替换。作品保存在现有工作区。 |
 | 体验尚在 PR 的桌面改动 | 用户应用程序目录 `~/Applications` 里的 **Aimake Dev** | 从待验收的 PR 提交重新构建，退出再打开。默认打开独立样稿工作区，平时可以直接双击。 |
-| 调试 UI 或改作品源码 | 终端启动本地 Studio 源码服务 | 保存 `.deck.md` 后画布自动更新。修改 TypeScript、HTML 或 CSS 后，等待 watch 重启服务，再刷新页面。 |
+| 调试 UI 或改作品源码 | 终端启动本地 Studio 源码服务，浏览器或 Aimake Dev 连接该服务 | 保存 `.deck.md` 会刷新画布。修改 TypeScript、HTML 或 CSS 后，由 watch 重启服务，再刷新窗口。 |
+
+仓库里的 `dist-desktop/Aimake.app` 是打包产物，在 Spotlight 里也会显示为「Aimake」。构建和验收在临时工作树里做，日常启动用上表的入口。独立运行的 Aimake Dev 使用自己的缓存和内置程序。PR 更新后，重建再打开它即可体验新代码。
 
 多份作品或多个工作区都从 Studio 左上角切换。原窗口会加载工作区对应的作品与素材。安装包文件由 Release 提供，PR 上的 CI 结果用于验收当前提交。
 
@@ -199,7 +201,7 @@ gh pr merge <pr-number> --squash --delete-branch
 test_workspace=$(mktemp -d /tmp/aimake-workspace.XXXXXX)
 mkdir -p "$test_workspace/decks"
 cp examples/zh-creator-flywheel.deck.md "$test_workspace/decks/trial.deck.md"
-pnpm exec tsx watch src/cli.ts studio --workspace "$test_workspace" "$test_workspace/decks/trial.deck.md"
+pnpm exec tsx watch src/cli.ts studio --port 4319 --no-open --workspace "$test_workspace" "$test_workspace/decks/trial.deck.md"
 ```
 
 涉及 Swift、菜单栏、系统对话框等功能时，构建单独的 `Aimake Dev.app`。开发版使用 `cc.aimake.desktop.dev` 与独立的最近工作区记录，首次双击会在 `~/Library/Application Support/Aimake Dev/Workspace` 建立可编辑的样稿工作区。按需用 `--workspace` 打开指定测试目录，或用 `--url` 连接测试用的本地源码服务。
@@ -210,12 +212,15 @@ node scripts/build-macos-app.mjs --dev --out "$HOME/Applications"
 open "$HOME/Applications/Aimake Dev.app"
 ```
 
+需要在原生窗口里调 UI 时，先退出正在运行的开发版，再执行 `open "$HOME/Applications/Aimake Dev.app" --args --url http://127.0.0.1:4319`。修改界面代码后，等源码服务重启，再在窗口按 `⌘R`。
+
 修改 Swift 后，先用 `⌘Q` 退出开发版，再重新构建与打开。普通的 `open` 会复用同一个运行实例。`open -n` 留给需要独立进程的测试。正式版保留 `aimake://` 的系统注册。
 
 ### 桌面交互复验
 
 | 入口 | 本轮检查 | 后续问题 |
 | --- | --- | --- |
+| 外观 | 顶部齿轮提供浅色、深色与跟随系统。退出并重开，验证选择保留。 | 检查工作台文字、控件和原生标题栏。 |
 | 工作区 | 从左上角切换，保持同一窗口。检查作品、资料预览和输出位置跟随工作区。 | 开发版与正式版同时打开时，继续检查最近记录与各自子进程。 |
 | 素材 | 左栏点文件，在中间阅读 Markdown 标题、列表、表格、代码和外链；引用检查折叠在阅读页内。 | 相对图片和 Wiki 双链预览可以继续补齐。 |
 | 创作与舞台 | 创作打开对话；舞台保留画布、页码与缩放。切换到创作时，关闭上一个资料或交付页面。画布快捷键不接管资料页的阅读滚动。 | 继续处理[字段级改稿 #97](https://github.com/chicogong/aimake-creator/issues/97)和[编辑确认 #41](https://github.com/chicogong/aimake-creator/issues/41)。 |

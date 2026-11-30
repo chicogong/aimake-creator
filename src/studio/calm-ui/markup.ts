@@ -52,6 +52,10 @@ export const CALM_STUDIO_MARKUP = `
         <span>风格与同款</span>
       </button>
 
+      <button class="icon-btn" id="btn-open-appearance" aria-label="外观设置" title="外观设置" aria-controls="popover-appearance" aria-expanded="false">
+        ${lucideIcon('settings')}
+      </button>
+
       <button class="btn btn-primary" id="btn-open-export" title="一键导出高清图、公众号、PDF、PPTX 或口播视频">
         ${lucideIcon('upload')}
         <span>导出</span>
@@ -64,45 +68,9 @@ export const CALM_STUDIO_MARKUP = `
     <!-- Left Collapsible Workspace Rail -->
     <aside class="sidebar" aria-label="工作区导航">
       <div class="sidebar-scroll">
-        <!-- Quick Entry to Timely 2026 Current-News Showcase Works & Weekly Radar -->
-        <div class="sidebar-promos">
-          <button class="trending-promo-btn radar-promo-card" id="btn-sidebar-radar" title="浏览全网实时热点（X/Twitter、知乎、36Kr），一键生成新作品">
-            <span class="nav-item-main">
-              <span class="nav-item-title">
-                <span class="live-pulse-dot"></span>
-                <span id="sidebar-radar-badge">灵感雷达 · <span id="sidebar-radar-week">${(() => { const d = new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())); d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7)); const y = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); return 'W' + Math.ceil(((d.getTime() - y.getTime()) / 86400000 + 1) / 7); })()}</span></span>
-              </span>
-              <span class="nav-item-sub" id="sidebar-radar-sub"><span id="sidebar-radar-count">16</span> 篇 X 前沿 · 实时更新</span>
-            </span>
-            <span class="sidebar-meta-tag">实时更新</span>
-          </button>
-          <script>
-            (function() {
-              fetch('/api/radar?limit=16')
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                  if (!data) return;
-                  if (data.week) {
-                    var w = document.getElementById('sidebar-radar-week');
-                    if (w) w.textContent = data.week;
-                  }
-                  var count = typeof data.count === 'number' ? data.count : (Array.isArray(data.items) ? data.items.length : null);
-                  if (count !== null) {
-                    var c = document.getElementById('sidebar-radar-count');
-                    if (c) c.textContent = String(count);
-                  }
-                })
-                .catch(function() {});
-            })();
-          </script>
-
-          <button class="trending-promo-btn" id="btn-open-trending" title="浏览 2026 最新科技时事成品，一键导入或做同款">
-            <span class="nav-item-main">
-              <span class="nav-item-title">时事灵感成品</span>
-              <span class="nav-item-sub">6 套高保真热点成品 · 点一下做同款</span>
-            </span>
-            <span class="sidebar-meta-tag">6 套精选</span>
-          </button>
+        <div class="sidebar-shortcuts">
+          <button class="nav-item" id="btn-sidebar-radar">${lucideIcon('flame', 'ic ic-sm')} 灵感雷达</button>
+          <button class="nav-item" id="btn-open-trending">${lucideIcon('layoutGrid', 'ic ic-sm')} 示例作品</button>
         </div>
 
         <!-- Claude-Style Unified Category Filter Pills -->
@@ -138,40 +106,11 @@ export const CALM_STUDIO_MARKUP = `
 
         <div class="nav-group">
           <div class="nav-group-head">
-            <span>已导出成品 <span id="exports-count">(5)</span></span>
+            <span>已导出成品 <span id="exports-count">(0)</span></span>
             <button class="nav-add-btn" id="btn-refresh-exports">刷新</button>
           </div>
           <div class="nav-list" id="export-list">
-            <button class="nav-item" data-preview-media="exports/slide-01.png" data-media-format="png" data-media-title="📕 小红书 3:4 超清卡片" data-media-meta="PNG · 246 KB">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">📕 小红书 3:4 超清卡片</span><span class="nav-item-badge">小红书</span></span>
-                <span class="nav-item-sub">slide-01.png · PNG · 246 KB</span>
-              </span>
-            </button>
-            <button class="nav-item" data-preview-media="exports/karpathy-vibe-coding.wechat.html" data-media-format="wechat" data-media-title="🟢 微信公众号富文本排版" data-media-meta="HTML · 11 KB">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">🟢 微信公众号富文本排版</span><span class="nav-item-badge">公众号</span></span>
-                <span class="nav-item-sub">karpathy-vibe-coding.wechat.html · HTML · 11 KB</span>
-              </span>
-            </button>
-            <button class="nav-item" data-preview-media="exports/karpathy-vibe-coding.pptx" data-media-format="pptx" data-media-title="📊 微软原生可编辑演示" data-media-meta="PPTX · 45 KB">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">📊 微软原生可编辑演示</span><span class="nav-item-badge">PPTX</span></span>
-                <span class="nav-item-sub">karpathy-vibe-coding.pptx · PPTX · 45 KB</span>
-              </span>
-            </button>
-            <button class="nav-item" data-preview-media="exports/karpathy-vibe-coding.pdf" data-media-format="pdf" data-media-title="📄 印刷级矢量高清文档" data-media-meta="PDF · 800 KB">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">📄 印刷级矢量高清文档</span><span class="nav-item-badge">PDF</span></span>
-                <span class="nav-item-sub">karpathy-vibe-coding.pdf · PDF · 800 KB</span>
-              </span>
-            </button>
-            <button class="nav-item" data-preview-media="exports/karpathy-vibe-coding.mp4" data-media-format="mp4" data-media-title="🎬 60fps 动效短视频草稿" data-media-meta="MP4 · 483 KB">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">🎬 60fps 动效短视频草稿</span><span class="nav-item-badge">短视频</span></span>
-                <span class="nav-item-sub">karpathy-vibe-coding.mp4 · MP4 · 483 KB</span>
-              </span>
-            </button>
+            <div class="nav-empty">正在查找已导出文件…</div>
           </div>
         </div>
       </div>
@@ -367,72 +306,63 @@ export const CALM_STUDIO_MARKUP = `
             <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
           </button>
         </div>
-        <div class="drawer-body">
-          <div class="section-block">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-              <h4 style="margin:0;">图文与文档交付</h4>
-              <span class="status-pill-tiny" id="export-doctor-badge" style="font-size:11px;">0 依赖就绪</span>
-            </div>
-            <div class="export-grid">
-              <button class="btn btn-primary btn-wide" id="btn-export-wechat">复制公众号富文本 HTML</button>
-              <button class="btn" id="btn-export-png">导出 3x 高清图组</button>
-              <button class="btn" id="btn-export-pdf">导出矢量 PDF</button>
-              <button class="btn btn-wide" id="btn-export-pptx">导出原生可编辑 PPTX</button>
-            </div>
+        <div class="drawer-body delivery-layout">
+          <div class="delivery-formats">
+            <section class="delivery-section" aria-labelledby="export-document-title">
+              <div class="delivery-section-head">
+                <h4 id="export-document-title">图片和文档</h4>
+                <span class="delivery-note" id="export-doctor-badge">检查导出环境…</span>
+              </div>
+              <div class="export-grid">
+                <button class="btn btn-primary" id="btn-export-png">PNG 高清图组</button>
+                <button class="btn" id="btn-export-pdf">PDF</button>
+                <button class="btn" id="btn-export-pptx">可编辑 PPTX</button>
+                <button class="btn" id="btn-export-wechat">复制公众号富文本</button>
+              </div>
+            </section>
+
+            <section class="delivery-section" aria-labelledby="export-video-title">
+              <h4 id="export-video-title">视频</h4>
+              <div class="export-grid">
+                <button class="btn" id="btn-export-mp4">静音 MP4</button>
+                <button class="btn" id="btn-export-mp4-narrated">MP4 · 配音与字幕</button>
+              </div>
+              <details class="delivery-options">
+                <summary>视频参数</summary>
+                <div class="export-grid">
+                  <label for="export-fps">帧率
+                    <select id="export-fps" class="search-input">
+                      <option value="24">24 fps</option>
+                      <option value="30">30 fps</option>
+                      <option value="60">60 fps</option>
+                    </select>
+                  </label>
+                  <label for="export-sps">每页时长（秒）
+                    <input id="export-sps" type="number" min="1" max="15" value="2" class="search-input" />
+                  </label>
+                </div>
+              </details>
+            </section>
+
+            <details class="delivery-section delivery-capcut">
+              <summary>剪映 / CapCut 草稿</summary>
+              <p class="delivery-note" id="capcut-install-badge">检查剪映…</p>
+              <div class="export-grid">
+                <button class="btn" id="btn-export-capcut-folder">导出草稿文件夹</button>
+                <button class="btn" id="btn-export-capcut-inject">写入剪映草稿箱</button>
+              </div>
+            </details>
           </div>
 
-          <div class="section-block">
-            <h4>短视频与口播合成</h4>
-            <p>本地确定性帧步进渲染，支持离线合成配音与时间轴字幕。</p>
-            <div style="display:flex;gap:8px;margin-bottom:10px;">
-              <label style="flex:1;font-size:11.5px;color:var(--ink-secondary);">
-                帧率 (FPS)
-                <select id="export-fps" class="search-input" style="height:32px;margin-top:4px;">
-                  <option value="24">24 fps（电影感）</option>
-                  <option value="30">30 fps（标准）</option>
-                  <option value="60">60 fps（丝滑）</option>
-                </select>
-              </label>
-              <label style="flex:1;font-size:11.5px;color:var(--ink-secondary);">
-                每页时长（秒）
-                <input id="export-sps" type="number" min="1" max="15" value="2" class="search-input" style="height:32px;margin-top:4px;" />
-              </label>
+          <section class="delivery-preview" aria-labelledby="export-preview-title">
+            <div class="delivery-section-head">
+              <h4 id="export-preview-title">成品预览</h4>
+              <button class="btn btn-sm" id="btn-compound-wiki">存入知识库</button>
             </div>
-            <div class="export-grid">
-              <button class="btn" id="btn-export-mp4">导出静音 MP4</button>
-              <button class="btn btn-primary" id="btn-export-mp4-narrated">导出带配音字幕 MP4</button>
+            <div id="export-preview-stage" class="media-preview-box" aria-live="polite">
+              <p class="delivery-empty">导出后会在这里看到文件。也可以从左侧打开已有成品。</p>
             </div>
-          </div>
-
-          <div class="capcut-export-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-              <h4 style="margin:0;display:flex;align-items:center;gap:6px;font-size:13.5px;">
-                <span>剪映 / CapCut 视频草稿工程</span>
-              </h4>
-              <span class="status-pill-tiny" id="capcut-install-badge">检测中...</span>
-            </div>
-            <p style="margin:0 0 12px;font-size:12px;color:var(--ink-secondary);line-height:1.55;">
-              一键生成包含完整 6 轨时间轴、微秒级镜头切片与对齐字幕的本地草稿。打开剪映/CapCut 即可在首屏草稿箱中二次微调。
-            </p>
-            <div class="export-grid">
-              <button class="btn btn-primary btn-wide" id="btn-export-capcut-inject">
-                一键注入剪映 / CapCut 草稿箱
-              </button>
-              <button class="btn btn-wide" id="btn-export-capcut-folder">
-                📁 导出草稿工程目录至 exports/
-              </button>
-            </div>
-          </div>
-
-          <div class="section-block">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-              <h4 style="margin:0;">交付成品预览与闭环归档</h4>
-              <button class="btn btn-sm" id="btn-compound-wiki">沉淀到知识库</button>
-            </div>
-            <div id="export-preview-stage" class="media-preview-box">
-              <p style="margin:0;color:var(--ink-muted);">点击左侧「已导出成品」或上方导出按钮，即可在此直接播放视频与预览成图。</p>
-            </div>
-          </div>
+          </section>
         </div>
       </section>
 
@@ -448,20 +378,20 @@ export const CALM_STUDIO_MARKUP = `
           </button>
         </div>
         <div class="drawer-body">
-          <div class="chip-row" style="margin-bottom:14px;">
-            <button class="filter-chip" data-polish-tab="wiki">阅读资料</button>
-            <button class="filter-chip" data-polish-tab="intake">添加素材</button>
-            <button class="filter-chip" data-polish-tab="source">源码编辑器 (⌘E)</button>
-            <button class="filter-chip active" data-polish-tab="humanize">文字精修</button>
+          <div class="workspace-tabs" role="group" aria-label="资料与编辑工具">
+            <button class="workspace-tab" data-polish-tab="wiki">阅读资料</button>
+            <button class="workspace-tab" data-polish-tab="intake">添加素材</button>
+            <button class="workspace-tab" data-polish-tab="source">源码编辑器 (⌘E)</button>
+            <button class="workspace-tab active" data-polish-tab="humanize">文字精修</button>
           </div>
 
           <div id="polish-panel-humanize">
             <div class="section-block">
-              <h4>四语种去 AI 味检查（Humanizer）</h4>
-              <p>自动检测并精修空洞排比、过度连接词与模板化营销腔，让文字像真人一样克制有力。</p>
+              <h4>文字检查</h4>
+              <p>检查套话和重复表达。</p>
               <div style="display:flex;gap:8px;">
-                <button class="btn" id="btn-humanize-audit">先体检评分</button>
-                <button class="btn btn-primary" id="btn-humanize-apply">一键精修并应用</button>
+                <button class="btn" id="btn-humanize-audit">检查文字</button>
+                <button class="btn btn-primary" id="btn-humanize-apply">应用润色</button>
               </div>
               <div id="humanize-result" style="margin-top:10px;font-size:12px;color:var(--ink-secondary);line-height:1.55;"></div>
             </div>
@@ -469,8 +399,8 @@ export const CALM_STUDIO_MARKUP = `
 
           <div id="polish-panel-intake" style="display:none;">
             <div class="section-block">
-              <h4>采集工作区素材（支持直接拖入文件）</h4>
-              <p>粘贴文章、笔记、采访实录或把本地 <code>.md / .txt</code> 文件直接拖入窗口，自动保存到 <code>sources/</code> 并沉淀为工作区知识卡片。</p>
+              <h4>添加素材</h4>
+              <p>粘贴正文，或拖入 Markdown 和文本文件。</p>
               <label class="field-label" for="intake-title">素材标题</label>
               <input class="search-input" id="intake-title" placeholder="例如：2026 Q3 用户访谈纪要" />
               <label class="field-label" for="intake-source-url">来源链接（可选）</label>
@@ -478,8 +408,8 @@ export const CALM_STUDIO_MARKUP = `
               <label class="field-label" for="intake-content">素材正文</label>
               <textarea class="textarea-clean" id="intake-content" placeholder="粘贴原始正文、关键数据或想法碎片…"></textarea>
               <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;">
-                <button class="btn" id="btn-intake-to-deck" title="以当前素材为事实依据一键生成幻灯片草稿">🪄 转化为分镜草稿</button>
-                <button class="btn btn-primary" id="btn-submit-intake">存入素材库并建立索引</button>
+                <button class="btn" id="btn-intake-to-deck" title="以当前素材为事实依据一键生成幻灯片草稿">生成作品草稿</button>
+                <button class="btn btn-primary" id="btn-submit-intake">保存素材</button>
               </div>
             </div>
           </div>
@@ -501,7 +431,7 @@ export const CALM_STUDIO_MARKUP = `
               <div class="source-reader-path" id="source-reader-path"></div>
               <div id="source-reader-content" aria-live="polite">从左侧选择 Markdown 或文本资料。</div>
             </article>
-            <details class="section-block" id="wiki-inspection">
+            <details class="source-reader-inspection" id="wiki-inspection">
               <summary>引用校验</summary>
               <div id="wiki-summary-box" style="font-size:12px;color:var(--ink-secondary);line-height:1.6;">正在读取工作区知识库…</div>
               <div style="margin-top:10px;display:flex;gap:8px;">
@@ -603,6 +533,15 @@ export const CALM_STUDIO_MARKUP = `
   </div>
 
   <!-- Popover 1: Workspace Switcher -->
+  <div class="popover appearance-popover" id="popover-appearance">
+    <fieldset>
+      <legend>外观</legend>
+      <label><input type="radio" name="studio-appearance" value="light" />浅色</label>
+      <label><input type="radio" name="studio-appearance" value="dark" />深色</label>
+      <label><input type="radio" name="studio-appearance" value="system" />跟随系统</label>
+    </fieldset>
+  </div>
+
   <div class="popover" id="popover-workspace" style="left: 48px; width: 326px;">
     <div class="popover-section-title">当前工作区</div>
     <div style="padding: 2px 8px 8px;">

@@ -363,15 +363,13 @@ aspect: 3:4
 });
 
 describe('macOS Native Shell (AimakeApp.swift) System Appearance & Workspace Bridge', () => {
-  it('syncs system appearance by default and implements setAppearance, pickFolder, launchAgent & self-test contract', async () => {
+  it('restores appearance and implements setAppearance, pickFolder, launchAgent & self-test contract', async () => {
     const swiftPath = path.resolve(process.cwd(), 'desktop', 'macos', 'AimakeApp.swift');
     const source = await fs.readFile(swiftPath, 'utf8');
 
-    // System-synced appearance by default (no forced darkAqua at startup)
-    expect(source).toContain('NSApp.appearance = nil');
-    expect(source).toContain('win.appearance = nil');
-    expect(source).not.toContain('NSApp.appearance = NSAppearance(named: .darkAqua)');
-    expect(source).not.toContain('win.appearance = NSAppearance(named: .darkAqua)');
+    expect(source).toContain('UserDefaults.standard.string(forKey: Self.appearanceKey) ?? "light"');
+    expect(source).toContain('applyNativeAppearance(appearanceMode)');
+    expect(source).toContain('UserDefaults.standard.set(mode, forKey: Self.appearanceKey)');
     expect(source).toContain('win.backgroundColor = NSColor.windowBackgroundColor');
     expect(source).toContain('win.titlebarAppearsTransparent = true');
     expect(source).toContain('Aimake Studio · 爱创工坊');
@@ -459,7 +457,8 @@ describe('macOS Native Shell (AimakeApp.swift) System Appearance & Workspace Bri
     // Must invoke __aimakeInvokeNative or aimakeNative for setAppearance & pickFolder
     expect(scriptSource).toContain('__aimakeInvokeNative');
     expect(scriptSource).toContain('aimakeNative');
-    expect(scriptSource).toContain("action: 'setAppearance'");
+    expect(scriptSource).toContain("__aimakeInvokeNative('setAppearance', { mode: appearance })");
+    expect(scriptSource).toContain("__aimakeInvokeNative('getNativeState')");
     expect(scriptSource).toContain("action: 'pickFolder'");
     expect(scriptSource).toContain('aimake:deeplink');
     expect(scriptSource).toContain('__aimakeHandleDeepLink');
