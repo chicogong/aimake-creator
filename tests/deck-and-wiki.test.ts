@@ -428,7 +428,7 @@ describe('Universal Host Symlink Installer, MCP Server & Static Site Builder', (
   it('builds 4-language static Programmatic SEO showcase site cleanly', async () => {
     const tmpSite = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-site-'));
     try {
-      const stats = await buildStaticSite(tmpSite);
+      const stats = await buildStaticSite(tmpSite, { asOf: new Date('2026-11-30T12:00:00Z') });
       // 4 langs * (1 index + 36 * 2 template pages) + 1 root + playground + studio = 295 HTML files
       expect(stats.pagesWritten).toBeGreaterThanOrEqual(293);
       expect(stats.sitemapUrlCount).toBeGreaterThanOrEqual(148);
@@ -449,12 +449,22 @@ describe('Universal Host Symlink Installer, MCP Server & Static Site Builder', (
       expect(rootHtml).toContain('https://github.com/chicogong/aimake-creator/releases/latest');
       expect(rootHtml).not.toContain('hero-stage-frame');
       expect(rootHtml).not.toContain('台灯位置自查');
+      expect(rootHtml).toContain('近 30 天的科技讨论');
+      expect(rootHtml).not.toContain('每周一 08:00 自动更新');
+      const radar = JSON.parse(await fs.readFile(path.join(tmpSite, 'api', 'radar.json'), 'utf8'));
+      expect(radar.items.map((item: { publishedAt: string }) => item.publishedAt)).toEqual([
+        '2026-11-24', '2026-11-18', '2026-11-17',
+      ]);
+      expect(radar.items.every((item: { url: string; discussionUrl: string }) =>
+        item.url.startsWith('https://') && item.discussionUrl.startsWith('https://')
+      )).toBe(true);
       for (const asset of [
         'brand/showcase/bonsai-27b.webp',
         'brand/showcase/bonsai-benchmarks.webp',
-        'brand/showcase/safe-ai-edit.webp',
-        'brand/showcase/raster-export.webp',
+        'brand/showcase/genie-4-weather.webp',
+        'brand/showcase/gpt-62-context.webp',
         'samples/news-bonsai-27b/compression.jpg',
+        'samples/news-genie-4/weather-shift.jpg',
       ]) {
         expect((await fs.stat(path.join(tmpSite, asset))).size).toBeGreaterThan(0);
       }

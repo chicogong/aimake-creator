@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { startStudioServer } from '../../src/studio/studio-server.js';
+import { CURATED_TECH_SAMPLES, recentNews } from '../../src/samples/catalog.js';
 
 test('Studio opens the shared technology samples with local sources, artwork, and editable copies', async ({ page }) => {
   const workspaceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-curated-samples-'));
@@ -16,17 +17,23 @@ test('Studio opens the shared technology samples with local sources, artwork, an
 
     await page.locator('#btn-open-samples').click();
     const gallery = page.locator('#gallery-samples-grid');
-    expect(await gallery.getByRole('heading').allTextContents()).toEqual([
-      '27B 只占 5.9 GB？',
-      'AI 改稿，确认后再写入',
-      '2× 导出，多了什么？',
-    ]);
+    const currentNews = recentNews(CURATED_TECH_SAMPLES);
+    await expect(gallery.getByRole('article')).toHaveCount(currentNews.length);
+    for (const [index, item] of currentNews.entries()) {
+      await expect(gallery.getByRole('article').nth(index)).toContainText(item.news.publishedAt.slice(5).replace('-', '.'));
+    }
     await expect.poll(() => gallery.locator('img').evaluateAll((images) =>
       images.every((image) => image instanceof HTMLImageElement && image.naturalWidth > 0)
     )).toBe(true);
 
-    await gallery.getByRole('article').filter({ hasText: '27B 只占 5.9 GB？' })
-      .getByRole('button', { name: '打开样稿', exact: true }).click();
+    if (currentNews.some(item => item.key === 'bonsai_27b')) {
+      await gallery.getByRole('article').filter({ hasText: '27B 只占 5.9 GB？' })
+        .getByRole('button', { name: '打开样稿', exact: true }).click();
+    } else {
+      const archived = await page.request.post(studio.url + '/api/samples/import', { data: { id: 'bonsai_27b', mode: 'import' } });
+      expect(archived.ok()).toBe(true);
+      await page.reload();
+    }
     const preview = page.frameLocator('#preview-frame');
     await expect(preview.getByRole('heading', { name: '27B 只占 5.9 GB？', exact: true })).toBeVisible();
     await expect(preview.locator('img.cover-backdrop').first()).toHaveAttribute('src', /^data:image\/jpeg;base64,/);

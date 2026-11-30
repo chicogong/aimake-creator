@@ -46,6 +46,31 @@ const post = (server: StudioServerHandle, route: string, payload: object) =>
   });
 
 describe('Studio source proposals and drafts', () => {
+  it('shares the workspace Wiki with the Studio and the explicit AI runner', async () => {
+    const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-shared-wiki-'));
+    const deckPath = path.join(workspace, 'current.deck.md');
+    const deckMarkdown = '---\ntitle: Project brief\n---\n\n# Keep precise evidence\n';
+    await fs.mkdir(path.join(workspace, 'wiki'));
+    await fs.writeFile(path.join(workspace, 'wiki', 'index.md'), '# Project knowledge\n\n- [Evidence](wiki/evidence.md)\n');
+    await fs.writeFile(path.join(workspace, 'wiki', 'evidence.md'), '# Evidence\n\nLocal project evidence.\n');
+    await fs.writeFile(deckPath, deckMarkdown);
+    const server = await startStudioServer({ deckPath, workspaceDir: workspace });
+    try {
+      const overview = await fetch(server.url + '/api/wiki/overview').then(reply => reply.json());
+      expect(await fs.realpath(overview.vaultDir)).toBe(await fs.realpath(workspace));
+      const run = (includeWikiContext: boolean) => post(server, '/api/ai/run', {
+        prompt: '请校对当前稿', driver: 'deterministic', includeWikiContext,
+      }).then(reply => reply.json());
+      expect((await run(true)).suggestedDeckMarkdown).toContain('cite: wiki/evidence.md');
+      expect((await run(false)).suggestedDeckMarkdown).not.toContain('cite: wiki/evidence.md');
+      expect(await fs.readFile(deckPath, 'utf8')).toBe(deckMarkdown);
+      await expect(fs.stat(path.join(workspace, 'wiki', 'wiki', 'index.md'))).rejects.toHaveProperty('code', 'ENOENT');
+    } finally {
+      await server.close();
+      await fs.rm(workspace, { recursive: true, force: true });
+    }
+  });
+
   it('changes one requested title without reformatting any other source bytes', async () => {
     const deck = parseDeckMarkdown(fixture);
     const message = '只把第二张的标题改短，保留原文链接';

@@ -940,14 +940,14 @@ export const CALM_STUDIO_SCRIPT = `
             '<div class="tpl-thumb-wrap"><img src="' + esc(sample.previewUrl) + '" alt="" loading="lazy" /></div>' +
             '<div class="tpl-card-body">' +
             '<h4 class="tpl-card-name">' + esc(sample.title) + '</h4>' +
-            '<span class="context-detail">' + esc(sample.aspect) + ' · ' + esc(sample.pages) + ' 页</span>' +
+            '<span class="context-detail">' + esc(sample.publishedAt.slice(5).replace('-', '.')) + ' · ' + esc(sample.aspect) + ' · ' + esc(sample.pages) + ' 页</span>' +
             '<p class="tpl-card-desc">' + esc(sample.summary) + '</p>' +
             '<div class="tpl-card-actions">' +
             '<button type="button" class="btn btn-xs" data-sample-id="' + esc(sample.id) + '" data-sample-mode="import">打开样稿</button>' +
             '<button type="button" class="btn btn-ghost btn-xs" data-sample-id="' + esc(sample.id) + '" data-sample-mode="remix">套用风格</button>' +
             '</div></div></article>'
           )).join('')
-        : '<div class="nav-empty">暂无科技样稿。</div>';
+        : '<div class="nav-empty">近 30 天暂无已核验的新闻样稿。</div>';
     }
 
     // 3. Industry Packs Grid

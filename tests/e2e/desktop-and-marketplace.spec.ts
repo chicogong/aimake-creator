@@ -143,9 +143,15 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
     // 6. Open one of the shared technology examples as a new workspace copy.
     await page.locator('#btn-open-samples').click();
     await expect(page.locator('#drawer-gallery')).toHaveClass(/open/);
-    await expect(page.locator('#gallery-samples-grid article')).toHaveCount(3);
-    await page.locator('[data-sample-id="safe_ai_edit"][data-sample-mode="import"]').click();
-    await expect(page.locator('#toast')).toContainText('已将「AI 改稿，确认后再写入」复制到工作区');
+    const samples = await page.request.get(studio.url + '/api/samples').then((res) => res.json());
+    await expect(page.locator('#gallery-samples-grid article')).toHaveCount(samples.items.length);
+    if (samples.items.length) {
+      await page.locator('#gallery-samples-grid [data-sample-mode="import"]').first().click();
+      await expect(page.locator('#toast')).toContainText('已将「' + samples.items[0].title + '」复制到工作区');
+    } else {
+      await expect(page.locator('#gallery-samples-grid')).toContainText('近 30 天暂无已核验的新闻样稿');
+      await page.keyboard.press('Escape');
+    }
 
     // 7. Command Palette (⌘K) appearance switching (Light / Dark / System)
     await page.locator('#btn-open-cmdk').click();

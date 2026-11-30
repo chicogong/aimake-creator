@@ -13,6 +13,7 @@
 - [Open Bench 样稿](../examples/open-bench/README.md)包含演示文稿、竖版借用卡、封面素材和来源笔记。
 - [桌面端体验讨论](https://github.com/chicogong/aimake-creator/discussions/47)汇总桌面实测与原生窗口截图。
 - [首次体验记录](./qa/2026-11-30-first-use.md)和[修复与 GitHub 事项核对](./qa/2026-11-30-first-use-follow-up.md)。
+- [外部 AI 协作与上下文](./guides/AI_COLLABORATION_CONTEXT.zh-CN.md)说明 CLI、MCP、ACP、工作区记忆和 Wiki 注入的实际行为。
 - [采集与分发方案](https://github.com/chicogong/aimake-creator/discussions/58)跟踪定时采集、分平台草稿与发布回执的规划。[项目看板](https://github.com/users/chicogong/projects/3)
 
 ## 一、 治理、审计与任务看板 (Governance, Audit & Backlog)

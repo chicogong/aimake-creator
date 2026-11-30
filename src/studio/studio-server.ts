@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderSourcePreview } from './source-preview.js';
-import { CURATED_TECH_SAMPLES, type CuratedTechSample } from '../samples/catalog.js';
+import { CURATED_TECH_SAMPLES, recentNews, type CuratedTechSample } from '../samples/catalog.js';
 import type {
   AspectRatio,
   DeckDocument,
@@ -50,9 +50,7 @@ import {
   synthesizeDeckSpeech,
 } from '../speech/index.js';
 import {
-  CURATED_TREND_FIXTURES,
   generateDeckFromRadarItem,
-  runTrendRadar,
   runRecentNews,
 } from '../radar/radar-engine.js';
 import {
@@ -566,6 +564,13 @@ function resolveTemplatesRoot(): string {
   return fallback;
 }
 
+function defaultWorkspaceVault(workspaceDir: string): string {
+  const wikiDir = path.join(workspaceDir, 'wiki');
+  if (fsSync.existsSync(path.join(wikiDir, 'index.md'))) return workspaceDir;
+  if (fsSync.existsSync(path.join(wikiDir, 'wiki', 'index.md'))) return wikiDir;
+  return path.join(workspaceDir, 'vault');
+}
+
 async function resolveSampleFiles(sample: CuratedTechSample) {
   const example = path.join(PACKAGE_ROOT, 'examples', sample.folder);
   const deckPath = await resolveContainedExistingFile(example, sample.deck);
@@ -722,14 +727,8 @@ export async function startStudioServer(
   try {
     fsSync.mkdirSync(exportBase, { recursive: true });
   } catch (_) {}
-  let vaultDir = options.vaultDir
-    ? path.resolve(options.vaultDir)
-    : fsSync.existsSync(path.join(workspaceDir, 'wiki'))
-      ? path.join(workspaceDir, 'wiki')
-      : path.join(workspaceDir, 'vault');
-
   const explicitExportBase = Boolean(options.exportBaseDir);
-  const explicitVaultDir = Boolean(options.vaultDir);
+  const explicitVaultDir = options.vaultDir ? path.resolve(options.vaultDir) : undefined;
   const registryPath = options.registryPath;
 
   let actualPort = options.port ?? 0;
@@ -917,12 +916,6 @@ export async function startStudioServer(
         fsSync.mkdirSync(exportBase, { recursive: true });
       } catch (_) {}
     }
-    if (!explicitVaultDir) {
-      vaultDir = fsSync.existsSync(path.join(workspaceDir, 'wiki'))
-        ? path.join(workspaceDir, 'wiki')
-        : path.join(workspaceDir, 'vault');
-    }
-
     setupWatchers();
     await writeRuntimeDiscoveryFile();
     broadcastSse({
@@ -974,6 +967,7 @@ export async function startStudioServer(
       }
 
       const url = new URL(req.url || '/', `http://127.0.0.1:${actualPort}`);
+      const vaultDir = explicitVaultDir ?? defaultWorkspaceVault(workspaceDir);
 
       // =======================================================================
       // LIVE SSE STREAM & EXTERNAL AI STAGE FOCUS NOTIFICATIONS
@@ -1076,7 +1070,7 @@ export async function startStudioServer(
 
       // Curated examples use the same source Markdown as the public maker.
       if (req.method === 'GET' && ['/api/samples', '/api/trending'].includes(url.pathname)) {
-        const items = await Promise.all(CURATED_TECH_SAMPLES.map(async (sample) => {
+        const items = await Promise.all(recentNews(CURATED_TECH_SAMPLES).map(async (sample) => {
           try {
             const { deck } = await resolveSampleFiles(sample);
             return {
@@ -1085,6 +1079,7 @@ export async function startStudioServer(
               aspect: deck.frontmatter.aspect,
               pages: deck.slides.length,
               summary: sample.description.zh,
+              publishedAt: sample.news.publishedAt,
               previewUrl: '/api/samples/cover/' + sample.key,
             };
           } catch (error) {
@@ -1226,7 +1221,7 @@ export async function startStudioServer(
           targetItem = feedState.items.find((it) => it.id === itemId);
         }
         if (!targetItem) {
-          const items = await runTrendRadar({ limit: 50 }).catch(() => CURATED_TREND_FIXTURES);
+          const items = await runRecentNews('all', 'zh-CN', 50).catch(() => []);
           targetItem = itemId ? items.find((it) => it.id === itemId) : items[0];
         }
 

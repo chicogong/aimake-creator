@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseDeckMarkdown } from '../renderer/deck-parser.js';
 
-import { CURATED_TECH_SAMPLES, type SampleLocale } from '../samples/catalog.js';
+import { CURATED_TECH_SAMPLES, type NewsTopic, type SampleLocale } from '../samples/catalog.js';
 
 export interface FeaturedWork {
   key: string;
@@ -15,6 +15,7 @@ export interface FeaturedWork {
   secondaryCoverUrl?: string;
   thumbnailUrl: string;
   format: 'cards' | 'presentation';
+  news?: NewsTopic;
   description: Record<SampleLocale, string>;
 }
 
@@ -72,6 +73,7 @@ export async function buildFeaturedWorks(packageRoot: string, outDir: string): P
       secondaryCoverUrl: work.secondaryCover ? '/brand/' + work.secondaryCover : undefined,
       thumbnailUrl,
       format: work.format,
+      news: work.news,
       description: work.description,
     };
   }));

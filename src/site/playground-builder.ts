@@ -4,6 +4,7 @@ import type { MarketplaceTemplateEntry } from '../marketplace/index.js';
 import { lucideIcon } from '../studio/calm-ui/icons.js';
 import { embeddedCoverPattern, maxEmbeddedCoverLength } from '../renderer/embedded-cover.js';
 import type { FeaturedWork } from './featured-works.js';
+import { newsExpiresAt, recentNews } from '../samples/catalog.js';
 
 export interface PlaygroundBundleData {
   templates: Array<{
@@ -696,7 +697,7 @@ STARTER_SAMPLES['black-friday'] = STARTER_SAMPLES.blackfriday;
 export async function buildWebPlaygroundHtml(
   templates: MarketplaceTemplateEntry[],
   packageRoot: string,
-  options: { brandMark?: string; featuredWorks?: FeaturedWork[] } = {}
+  options: { brandMark?: string; featuredWorks?: FeaturedWork[]; asOf?: Date } = {}
 ): Promise<string> {
   const templatePayloads = await Promise.all(
     templates.map(async (tpl) => {
@@ -733,12 +734,12 @@ export async function buildWebPlaygroundHtml(
 
   const jsonTemplates = JSON.stringify(templatePayloads).replace(/<\/script>/gi, '<\\/script>');
   const featuredWorks = options.featuredWorks ?? [];
-  const defaultSample = featuredWorks[0]?.key ?? 'starter';
-  const works = featuredWorks.map((work) => ({
+  const works = recentNews(featuredWorks, options.asOf).map((work) => ({
     sampleKey: work.key,
     title: work.title,
     thumbnail: work.thumbnailUrl,
-    meta: (work.format === 'cards' ? '图文' : '演示') + ' · ' + work.pages + ' 页',
+    meta: work.news.publishedAt.slice(5).replace('-', '.') + ' · ' + (work.format === 'cards' ? '图文' : '演示') + ' · ' + work.pages + ' 页',
+    expiresAt: newsExpiresAt(work.news),
   }));
   const jsonWorks = JSON.stringify(works).replace(/<\/script>/gi, '<\\/script>');
   const samples = {
@@ -1393,7 +1394,7 @@ export async function buildWebPlaygroundHtml(
     <aside class="sidebar" id="pg-sidebar" aria-label="工作区导航">
       <div class="sidebar-scroll">
         <div class="nav-group">
-          <div class="nav-group-head">精选样稿
+          <div class="nav-group-head">近 30 天新闻
             <button type="button" class="plain-action" id="btn-open-draft">打开原稿</button>
           </div>
           <div class="nav-list" id="pg-deck-list"></div>
@@ -1668,11 +1669,11 @@ export async function buildWebPlaygroundHtml(
     const TEMPLATES_DATA = ${jsonTemplates};
     const TEMPLATE_MAP = new Map(TEMPLATES_DATA.map(t => [t.id, t]));
     const SAMPLES = ${jsonSamples};
-    const DEFAULT_SAMPLE = ${JSON.stringify(defaultSample)};
-    const SAMPLE_PHOTOS = new Set(${JSON.stringify(works.map(work => work.thumbnail).filter(url => url.startsWith('/samples/')))});
+    const SAMPLE_PHOTOS = new Set(${JSON.stringify(featuredWorks.map(work => work.thumbnailUrl).filter(url => url.startsWith('/samples/')))});
     const COVER_DATA = new RegExp(${JSON.stringify(embeddedCoverPattern.source)});
     const MAX_COVER_SIZE = ${maxEmbeddedCoverLength};
-    const WORKS_LIST = ${jsonWorks};
+    const WORKS_LIST = ${jsonWorks}.filter(work => Date.now() < work.expiresAt);
+    const DEFAULT_SAMPLE = WORKS_LIST[0]?.sampleKey ?? 'starter';
 
     // DOM Elements
     const elFrame = document.getElementById('preview-frame');

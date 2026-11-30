@@ -7,7 +7,7 @@ import { compileDeckToHtml } from '../renderer/html-compiler.js';
 import { listMarketplaceCatalog, type MarketplaceTemplateEntry, type TemplatePack } from '../marketplace/index.js';
 import { buildWebPlaygroundHtml, extractTemplatePaletteFromCss } from './playground-builder.js';
 import { buildFeaturedWorks, featuredWorkUrl, type FeaturedWork } from './featured-works.js';
-import { CURATED_TREND_FIXTURES } from '../radar/radar-engine.js';
+import { newsExpiresAt, recentNews, type NewsTopic } from '../samples/catalog.js';
 
 export const paletteCache = new Map<string, { bg: string; surface: string; ink: string; accent: string }>();
 export function getTemplatePalette(tplId: string): { bg: string; surface: string; ink: string; accent: string } {
@@ -125,9 +125,6 @@ interface LangCopy {
   tplCtaDesktop: string;
   detailCtaPlayground: string;
   detailCtaDesktop: string;
-  radarCtaRemix: string;
-  radarExpandAll: string;
-  radarCollapse: string;
   tplExpandAll: string;
   tplCollapse: string;
   ecosystemCards: Array<{ badge: string; title: string; desc: string; cta: string; href: string; isExternal?: boolean }>;
@@ -181,10 +178,10 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         stage: 'STAGE 02 · 知识复利',
-        title: '严格控限 <= 3,000 Token 的永久记忆网络',
-        desc: '基于 Karpathy LLM Wiki 架构，每篇笔记提炼为高密度概念卡，按索引预算常驻上下文，让 AI 越创作越懂你的领域黑话与深度认知。',
+        title: '把资料、简报和创作风格留在工作区',
+        desc: '把出处存入 Markdown 知识库。外部 AI 可通过 CLI 或 MCP 按任务读取相关页面，再带着原文链接继续创作。',
         tag: 'WIKI COMPLIANCE',
-        badge: '95% 上下文节省',
+        badge: '知识按需读取',
         type: 'tall',
         illustration: '/brand/illustrations/feature-ai-copilot.svg',
         details: ['index.md <= 3,000 Tokens 预算', '概念卡与实体关系图谱', '严格标注事实来源坐标 cite'],
@@ -214,13 +211,13 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         details: ['WeChat 公众号草稿箱', '小红书社交图文矩阵', '知乎 / 掘金 Markdown 同步'],
       },
       {
-        stage: 'PRIVACY · 绝对安全',
-        title: '0 云端数据回传 · 100% 数据留存本机',
-        desc: '本地 127.0.0.1 闭环运行，兼容 Ollama、LM Studio 等私有化本地权重；任何 API Key 仅存留在本机配置文件中，断网亦可全功能编译。',
-        tag: 'ZERO-CLOUD PRIVACY',
-        badge: '100% 本地优先',
+        stage: '本地工作区',
+        title: '作品和知识库存放在电脑上',
+        desc: '编辑与排版在本机完成。可以接本机模型，也可以用选定的云模型处理当前请求中的材料。',
+        tag: 'LOCAL WORKSPACE',
+        badge: '本地优先',
         type: 'normal',
-        details: ['零外部服务器依赖', '断网全功能离线编译', '私有 Ollama / LM Studio 即插即用'],
+        details: ['本机保存原稿与素材', '离线排版与编译', '可选 Ollama / LM Studio'],
       },
     ],
     terminalHeading: '极简终端命令与 MCP 协议 · 无缝集成 16+ AI 助手',
@@ -301,15 +298,12 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     designerLabel: '设计维护',
     specLabel: '画布规格与导出介质',
     deliverablesLabel: '支持原生导出',
-    footerLine: 'Aimake 爱创 · 本地优先多模态创作与知识复利平台 · 数据 100% 留存本机',
+    footerLine: 'Aimake 爱创 · 本地优先的创作工作台',
     tplCtaRemix: '在线做同款 →',
     tplCtaDetail: '详情',
     tplCtaDesktop: '在 Aimake 桌面端打开做同款',
     detailCtaPlayground: '在在线工坊做同款 →',
     detailCtaDesktop: '在 Aimake 桌面端打开',
-    radarCtaRemix: '做同款 ↗',
-    radarExpandAll: '展开全部 {count} 条实时热点',
-    radarCollapse: '收起实时热点 (仅看精选 {count} 条)',
     tplExpandAll: '展开全部 {total} 套设计系统 (剩余 {rem} 套)',
     tplCollapse: '收起部分设计系统 (保留精选 {count} 套)',
     ecosystemCards: [
@@ -331,7 +325,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       {
         badge: 'AGENT PROTOCOLS · ACP & MCP',
         title: 'Aimake Agent Protocols · 智能体协议栈',
-        desc: '原生支持 Agent Client Protocol (ACP) 与 Model Context Protocol (MCP)。无缝挂载至 Claude Code、Cursor 与 AGY，赋能智能体双向多模态出版。',
+        desc: '外部 AI 通过本机 Model Context Protocol (MCP) 读取知识和调用导出。Agent Client Protocol (ACP) 提供实验性 IDE 会话接入。',
         cta: '探索 Agent 协议规范 ↗',
         href: 'https://github.com/chicogong/aimake-creator',
         isExternal: true,
@@ -385,10 +379,10 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         stage: 'STAGE 02 · KNOWLEDGE LEVERAGE',
-        title: 'Strictly bounded <= 3,000-token index memory network',
-        desc: 'Compacting your knowledge into dense Karpathy concept cards that stay inside the LLM prompt budget without forgetting past insights.',
+        title: 'Keep project sources, briefs, and style in the workspace',
+        desc: 'Store evidence in a Markdown wiki. External assistants can retrieve relevant pages through the CLI or MCP and cite the source as they work.',
         tag: 'WIKI COMPLIANCE',
-        badge: '95% Context Saved',
+        badge: 'On-demand context',
         type: 'tall',
         illustration: '/brand/illustrations/feature-ai-copilot.svg',
         details: ['index.md <= 3,000 Token Cap', 'Concept & Entity Graph', 'Strict Source Citations (cite:)'],
@@ -418,13 +412,13 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         details: ['Social Carousel Exports', 'Inline Newsletter Drafts', 'Compounded Publishing Log'],
       },
       {
-        stage: 'PRIVACY · ZERO-CLOUD',
-        title: '0 Cloud Telemetry · 100% Data Stays on Your Machine',
-        desc: 'Runs completely on 127.0.0.1. Works with local Ollama or LM Studio models. API keys never leave your device, working offline seamlessly.',
-        tag: 'ZERO-CLOUD PRIVACY',
-        badge: '100% Local-First',
+        stage: 'LOCAL WORKSPACE',
+        title: 'Keep your work and wiki on your computer',
+        desc: 'Editing and layout run locally. Choose a local model or send the current request to a cloud model you select.',
+        tag: 'LOCAL WORKSPACE',
+        badge: 'Local-first',
         type: 'normal',
-        details: ['Zero External Cloud Servers', 'Full Offline Compile Support', 'Private Local LLMs Supported'],
+        details: ['Local drafts and sources', 'Offline rendering', 'Optional Ollama or LM Studio'],
       },
     ],
     terminalHeading: 'Minimal CLI & Standalone MCP Server for 16+ AI Hosts',
@@ -511,9 +505,6 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     tplCtaDesktop: 'Open in Aimake Desktop',
     detailCtaPlayground: 'Open in Web Playground →',
     detailCtaDesktop: 'Open in Aimake Desktop',
-    radarCtaRemix: 'Remix ↗',
-    radarExpandAll: 'Show all {count} trending items',
-    radarCollapse: 'Collapse (show {count} curated)',
     tplExpandAll: 'Show all {total} design templates ({rem} more)',
     tplCollapse: 'Collapse templates (keep {count} curated)',
     ecosystemCards: [
@@ -535,7 +526,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       {
         badge: 'AGENT PROTOCOLS · ACP & MCP',
         title: 'Aimake Agent Protocols — ACP & MCP Stack',
-        desc: 'Native support for Agent Client Protocol (ACP) and Model Context Protocol (MCP). Seamless integration with Claude Code, Cursor, and AGY for agentic publishing.',
+        desc: 'External assistants can query the local wiki and render work through Model Context Protocol (MCP). The Agent Client Protocol (ACP) adapter is experimental.',
         cta: 'Explore Agent Protocols ↗',
         href: 'https://github.com/chicogong/aimake-creator',
         isExternal: true,
@@ -583,10 +574,10 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         stage: 'STAGE 02 · 知識複利化',
-        title: 'index.md を 3,000 トークン以下に制限する永久記憶',
-        desc: 'Karpathy 式 LLM Wiki により、過去の洞察をコンパクトな概念カードとして保持。文脈を圧迫せず AI の理解を深めます。',
+        title: '資料、制作ブリーフ、スタイルをワークスペースに保存',
+        desc: 'MarkdownのWikiに出典を保存し、外部AIはCLIやMCPで必要なページを読み、出典を確認しながら制作できます。',
         tag: 'WIKI COMPLIANCE',
-        badge: '95% トークン削減',
+        badge: '必要に応じて取得',
         type: 'tall',
         details: ['index.md <= 3,000 トークン', '概念・エンティティ図譜', '厳格な典拠タグ (cite:)'],
       },
@@ -614,13 +605,13 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         details: ['SNS 用カルーセル出力', 'インライン記事下書き', 'wiki/published.md 連動'],
       },
       {
-        stage: 'PRIVACY · 完全保護',
-        title: 'クラウド送信 0 KB · データは100%ローカルに保持',
-        desc: '127.0.0.1 のローカル完結で動作。Ollama や LM Studio とも連携可能。APIキーも端末外に一切送信されません。',
-        tag: 'ZERO-CLOUD PRIVACY',
-        badge: '100% ローカル優先',
+        stage: 'ローカルワークスペース',
+        title: '作品とWikiを端末に保存',
+        desc: '編集とレイアウトは端末上で実行。選択したローカルモデルやクラウドモデルでリクエストを処理できます。',
+        tag: 'LOCAL WORKSPACE',
+        badge: 'ローカル優先',
         type: 'normal',
-        details: ['外部サーバー通信ゼロ', 'オフライン完全動作', 'プライベート LLM 即座接続'],
+        details: ['原稿と資料は端末上', 'オフラインのレイアウト', 'Ollama / LM Studio に対応'],
       },
     ],
     terminalHeading: '洗練された CLI ＆ MCP 連携 · 16以上の AI エージェントに対応',
@@ -707,9 +698,6 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     tplCtaDesktop: 'Aimake デスクトップで開く',
     detailCtaPlayground: 'オンライン工房で作る →',
     detailCtaDesktop: 'Aimake デスクトップで開く',
-    radarCtaRemix: 'この型で作る ↗',
-    radarExpandAll: '全 {count} 件のトレンドを表示',
-    radarCollapse: '折りたたむ (おすすめ {count} 件のみ)',
     tplExpandAll: '全 {total} 種のデザインを表示 (残り {rem} 種)',
     tplCollapse: '一部を折りたたむ (厳選 {count} 種を表示)',
     ecosystemCards: [
@@ -731,7 +719,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       {
         badge: 'AGENT PROTOCOLS · ACP & MCP',
         title: 'Aimake Agent Protocols · エージェントプロトコル群',
-        desc: 'Agent Client Protocol（ACP）および Model Context Protocol（MCP）にネイティブ対応。Claude Code、Cursor、AGY とシームレスに連携。',
+        desc: '外部AIはローカルのModel Context Protocol（MCP）でWiki検索と書き出しを実行。Agent Client Protocol（ACP）のアダプターは試験提供です。',
         cta: 'エージェントプロトコル仕様を見る ↗',
         href: 'https://github.com/chicogong/aimake-creator',
         isExternal: true,
@@ -779,10 +767,10 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         stage: 'STAGE 02 · 지식 복리화',
-        title: 'index.md 3,000 토큰 엄격 제한 영구 기억망',
-        desc: 'Karpathy LLM 위키 구조로 지식을 응축 카드화하여 컨텍스트 낭비 없이 AI가 나의 업무 맥락을 지속 학습합니다.',
+        title: '자료, 제작 계획, 스타일을 작업 공간에 저장',
+        desc: 'Markdown 위키에 출처를 저장하세요. 외부 AI는 CLI나 MCP로 필요한 자료를 읽어 출처와 함께 활용합니다.',
         tag: 'WIKI COMPLIANCE',
-        badge: '95% 토큰 절약',
+        badge: '필요한 맥락만 읽기',
         type: 'tall',
         details: ['index.md <= 3,000 토큰 상한', '개념 및 개체 관계망', '명확한 출처 표기 (cite:)'],
       },
@@ -810,13 +798,13 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         details: ['SNS 카드뉴스 패키징', '인라인 에디터 초안 전송', 'wiki/published.md 기록'],
       },
       {
-        stage: 'PRIVACY · 완벽 보호',
-        title: '클라우드 전송 0 KB · 데이터는 100% 내 컴퓨터에 보관',
-        desc: '127.0.0.1 로컬 환경에서 단독 구동. Ollama, LM Studio 등 로컬 모델 지원. 인터넷이 끊겨도 모든 기능이 작동합니다.',
-        tag: 'ZERO-CLOUD PRIVACY',
-        badge: '100% 로컬 퍼스트',
+        stage: '로컬 작업 공간',
+        title: '작품과 위키를 내 컴퓨터에 보관',
+        desc: '편집과 레이아웃은 로컬에서 실행됩니다. 선택한 로컬 또는 클라우드 모델로 현재 요청을 처리할 수 있습니다.',
+        tag: 'LOCAL WORKSPACE',
+        badge: '로컬 퍼스트',
         type: 'normal',
-        details: ['외부 서버 의존 없음', '오프라인 완전 구동', '프라이빗 로컬 LLM 연동'],
+        details: ['원고와 자료 로컬 저장', '오프라인 레이아웃', 'Ollama / LM Studio 지원'],
       },
     ],
     terminalHeading: '미니멀 CLI & 독립 MCP 서버 · 16개 이상 AI 에이전트 연동',
@@ -903,9 +891,6 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     tplCtaDesktop: 'Aimake 데스크톱에서 열기',
     detailCtaPlayground: '온라인 스튜디오에서 제작 →',
     detailCtaDesktop: 'Aimake 데스크톱에서 열기',
-    radarCtaRemix: '제작하기 ↗',
-    radarExpandAll: '실시간 트렌드 {count}개 모두 보기',
-    radarCollapse: '접기 (주요 {count}개만 보기)',
     tplExpandAll: '전체 {total}개 디자인 보기 ({rem}개 더보기)',
     tplCollapse: '템플릿 접기 (추천 {count}개 유지)',
     ecosystemCards: [
@@ -927,7 +912,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       {
         badge: 'AGENT PROTOCOLS · ACP & MCP',
         title: 'Aimake Agent Protocols · 에이전트 프로토콜 스택',
-        desc: 'Agent Client Protocol(ACP) 및 Model Context Protocol(MCP) 기본 지원. Claude Code, Cursor, AGY와 완벽 연동되는 에이전트 출판 체계.',
+        desc: '외부 AI가 로컬 Model Context Protocol(MCP)로 위키를 읽고 결과물을 내보냅니다. Agent Client Protocol(ACP) 어댑터는 실험 단계입니다.',
         cta: '에이전트 프로토콜 규격 보기 ↗',
         href: 'https://github.com/chicogong/aimake-creator',
         isExternal: true,
@@ -1229,9 +1214,7 @@ function sharedSiteCss(): string {
     [data-theme="light"] .feature-card,
     [data-theme="light"] .pillar-card,
     [data-theme="light"] .scenario-box,
-    [data-theme="light"] .preset-card,
-    [data-theme="light"] .radar-card,
-    [data-theme="light"] .radar-api-banner {
+    [data-theme="light"] .preset-card {
       background: #ffffff;
       box-shadow: var(--shadow-obsidian-card);
       border-color: var(--border);
@@ -1675,6 +1658,8 @@ function sharedSiteCss(): string {
       align-items: center;
     }
     .hero-split > :only-child { grid-column: 1 / -1; }
+    .hero-split:has(.hero-sample[hidden]) { grid-template-columns: minmax(0, 1fr); }
+    [data-news-expires][hidden], #works[hidden] { display: none !important; }
     @media (max-width: 1080px) { .logo-sub { display: none; } }
     @media (max-width: 860px) {
       .hero-split { grid-template-columns: minmax(0, 1fr); }
@@ -2373,33 +2358,6 @@ function sharedSiteCss(): string {
     }
 
     /* Radar Section Styling */
-    .radar-api-banner {
-      background: var(--bg-obsidian-surface);
-      border: var(--hairline-dark);
-      border-radius: 12px;
-      padding: 16px 20px;
-      margin-bottom: 24px;
-      backdrop-filter: blur(16px);
-      box-shadow: var(--shadow-obsidian-card);
-    }
-    .radar-method-badge {
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 4px;
-      background: var(--am-emerald-soft);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      color: var(--am-emerald);
-      box-shadow: var(--inset-highlight);
-    }
-    .radar-api-url {
-      font-family: var(--mono);
-      font-size: 13px;
-      color: var(--ink);
-      font-weight: 500;
-      word-break: break-all;
-    }
     .radar-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -2409,24 +2367,12 @@ function sharedSiteCss(): string {
     @media (max-width: 1040px) { .radar-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 680px) { .radar-grid { grid-template-columns: 1fr; } }
     .radar-card {
-      background: var(--bg-obsidian-surface);
-      backdrop-filter: blur(20px);
-      border: var(--hairline-dark);
-      border-radius: 14px;
-      padding: 20px;
+      border-top: var(--hairline-dark);
+      padding-top: 12px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 14px;
-      box-shadow: var(--shadow-obsidian-card);
-      transition: transform var(--duration-normal) var(--ease-spring),
-                  border-color var(--duration-normal) ease,
-                  box-shadow var(--duration-normal) ease;
-    }
-    .radar-card:hover {
-      transform: translateY(-2px);
-      border-color: var(--hairline-dark-hover);
-      box-shadow: var(--shadow-obsidian-hover);
     }
     .radar-card-head {
       display: flex;
@@ -2435,41 +2381,8 @@ function sharedSiteCss(): string {
       gap: 8px;
       flex-wrap: nowrap;
     }
-    .radar-source-tag {
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 4px;
-      background: var(--pill-bg);
-      color: var(--pill-ink);
-      border: 1px solid var(--pill-border);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .radar-source-tag.x-tag {
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--ink);
-      border: var(--hairline-dark);
-      box-shadow: var(--inset-highlight);
-    }
-    [data-theme="light"] .radar-source-tag.x-tag {
-      background: rgba(20, 20, 19, 0.06);
-      color: #141413;
-      border-color: rgba(20, 20, 19, 0.18);
-    }
-    .radar-hotness {
-      font-family: var(--mono);
-      font-feature-settings: var(--font-features-numbers);
-      font-size: 11px;
-      color: var(--am-amber);
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-align: right;
-    }
     .radar-title {
+      padding-top: 6px;
       font-size: 15px;
       font-weight: 700;
       line-height: 1.42;
@@ -2477,6 +2390,8 @@ function sharedSiteCss(): string {
       color: var(--ink);
       letter-spacing: var(--tracking-tight);
     }
+    .radar-card-head time, .radar-card-head > span { color: var(--muted); font-size: 12px; }
+    .radar-foot > a, #radar .section-head > a { color: var(--ink); text-underline-offset: 3px; }
     .radar-summary {
       font-size: 13px;
       color: var(--muted);
@@ -2492,28 +2407,9 @@ function sharedSiteCss(): string {
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding-top: 12px;
-      border-top: var(--hairline-dark);
       font-size: 12px;
       flex-wrap: nowrap;
     }
-    .radar-foot-meta {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-family: var(--mono);
-      font-feature-settings: var(--font-features-numbers);
-      color: var(--dim);
-      font-size: 11px;
-      min-width: 0;
-      overflow: hidden;
-      white-space: nowrap;
-    }
-    .radar-foot-meta span:last-child {
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
     /* Mobile Nav Strip */
     .mobile-nav-strip {
       display: none;
@@ -2561,7 +2457,6 @@ function sharedSiteCss(): string {
       .logo-sub { display: none; }
       .hero-headline { font-size: clamp(36px, 7.2vw, 58px); }
       .hero-sample { width: 100%; max-width: 600px; }
-      .radar-api-banner { flex-direction: column; align-items: stretch; gap: 14px; }
     }
     .grid > *, .radar-grid > *, .pillars-grid > *, .family-grid > *, .works-grid > *, .bento-grid > * {
       min-width: 0;
@@ -2751,12 +2646,14 @@ function renderTopNav(lang: SiteLang, activeSuffix = ''): string {
   </script>`;
 }
 
+type FeaturedNewsWork = FeaturedWork & { news: NewsTopic };
+
 function renderLandingHtml(
   lang: SiteLang,
   templates: MarketplaceTemplateEntry[],
   packs: TemplatePack[],
   canonicalUrl: string,
-  featuredWorks: FeaturedWork[]
+  featuredWorks: FeaturedNewsWork[]
 ): string {
   const copy = UI_COPY[lang];
   const langs: SiteLang[] = ['zh', 'en', 'ja', 'ko'];
@@ -2852,49 +2749,27 @@ function renderLandingHtml(
     })
     .join('\n');
 
-  const INITIAL_VISIBLE_RADAR = 6;
-  const radarItems = CURATED_TREND_FIXTURES.slice(0, 16);
-  const radarCatCounts: Record<string, number> = {};
-  let radarXCount = 0;
-  for (const r of radarItems) {
-    const c = r.category || 'ai-tech';
-    radarCatCounts[c] = (radarCatCounts[c] || 0) + 1;
-    if ((r.source || '').includes('X') || (r.source || '').includes('Twitter')) radarXCount++;
-  }
-
-  const radarCardsHtml = radarItems
-    .map((item, idx) => {
-      const isX = (item.source || '').includes('X') || (item.source || '').includes('Twitter');
-      const authorText = item.author ? esc(item.author) : '@aimake-creator';
-      const playgroundLink = `/playground/?template=${encodeURIComponent(item.suggestedTemplate || 'apple-bento-launch')}&title=${encodeURIComponent(item.title)}`;
-      const cleanHotness = stripDecorEmoji(item.hotness || '高关注');
-      const isExtra = idx >= INITIAL_VISIBLE_RADAR;
-      const sourceDisplay = isX
-        ? item.source.trim().startsWith('X')
-          ? `𝕏${item.source.trim().slice(1)}`
-          : `𝕏 ${item.source}`
-        : item.source;
-      return `
-      <div class="radar-card${isExtra ? ' is-collapsed-extra' : ''}"${isExtra ? ' data-extra-radar="true"' : ''} data-radar-cat="${esc(item.category || 'ai-tech')}" data-radar-source="${isX ? 'x' : 'other'}">
-        <div>
-          <div class="radar-card-head" style="margin-bottom:10px;">
-            <span class="radar-source-tag ${isX ? 'x-tag' : ''}">${esc(sourceDisplay)}</span>
-            <span class="radar-hotness">${esc(cleanHotness)}</span>
-          </div>
-          <h4 class="radar-title">${esc(item.title)}</h4>
-          <p class="radar-summary">${esc(item.summary || '')}</p>
+  const newsLabels = {
+    zh: { heading: '近 30 天的科技讨论', source: '发布原文', discussion: '讨论原帖', json: '新闻 JSON', empty: '近 30 天暂无已核验的选题。' },
+    en: { heading: 'Tech discussions from the past 30 days', source: 'Announcement', discussion: 'Discussion', json: 'News JSON', empty: 'No verified stories in the past 30 days.' },
+    ja: { heading: '直近30日間の技術トピック', source: '発表記事', discussion: '議論', json: 'ニュース JSON', empty: '直近30日間に確認済みの記事はありません。' },
+    ko: { heading: '최근 30일의 기술 토론', source: '공식 발표', discussion: '토론 원문', json: '뉴스 JSON', empty: '최근 30일간 확인된 기사가 없습니다.' },
+  }[lang];
+  const radarCardsHtml = featuredWorks.map(work => `
+    <article class="radar-card" data-news-expires="${newsExpiresAt(work.news)}">
+      <div>
+        <div class="radar-card-head">
+          <time datetime="${work.news.publishedAt}">${work.news.publishedAt.slice(5).replace('-', '.')}</time>
+          <span>${esc(work.news.publisher)}</span>
         </div>
-        <div class="radar-foot">
-          <div class="radar-foot-meta">
-            <span>${authorText}</span>
-            <span>·</span>
-            <span style="color:var(--cobalt);font-weight:600;">#${esc(item.suggestedTemplate || 'bento')}</span>
-          </div>
-          <a href="${playgroundLink}" class="btn-primary radar-cta-btn">${esc(copy.radarCtaRemix)}</a>
-        </div>
-      </div>`;
-    })
-    .join('\n');
+        <h3 class="radar-title">${esc(work.title)}</h3>
+        <p class="radar-summary">${esc(work.description[lang])}</p>
+      </div>
+      <div class="radar-foot">
+        <a href="${esc(work.news.sourceUrl)}">${esc(newsLabels.source)} ↗</a>
+        <a href="${esc(work.news.discussionUrl)}">${esc(newsLabels.discussion)} ↗</a>
+      </div>
+    </article>`).join('\n');
 
   const flywheelMicroUiList = [
     `<div class="flywheel-micro-ui">
@@ -2914,10 +2789,9 @@ function renderLandingHtml(
     </div>`,
     `<div class="flywheel-micro-ui">
       <div class="micro-row">
-        <span>wiki/index.md · 预算控制</span>
-        <span class="micro-pill micro-pill-ok">2,480 / 3,000 tokens</span>
+        <span>wiki/index.md</span>
+        <span class="micro-pill micro-pill-ok">≤ 3,000 tokens</span>
       </div>
-      <div class="micro-meter-track"><div class="micro-meter-fill" style="width:82%;"></div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <span class="micro-pill micro-pill-accent">[[style-dna]]</span>
         <span class="micro-pill">[[llm-wiki]]</span>
@@ -3006,9 +2880,9 @@ function renderLandingHtml(
     ko: { heading: '추천 작품', cards: '소셜 카드', presentation: '프레젠테이션' },
   }[lang];
   const featuredWorksHtml = featuredWorks.map((work) => `
-    <a class="featured-work" href="${esc(featuredWorkUrl(work))}">
+    <a class="featured-work" data-news-expires="${newsExpiresAt(work.news)}" href="${esc(featuredWorkUrl(work))}">
       <img src="${esc(work.coverUrl)}" alt="" loading="lazy" decoding="async">
-      <div class="featured-work-meta">${esc(worksLabels[work.format])} · ${esc(work.aspect)}</div>
+      <div class="featured-work-meta"><time datetime="${work.news.publishedAt}">${work.news.publishedAt.slice(5).replace('-', '.')}</time> · ${esc(worksLabels[work.format])} · ${esc(work.aspect)}</div>
       <h3>${esc(work.title)}</h3>
       <p>${esc(work.description[lang])}</p>
     </a>`).join('\n');
@@ -3052,7 +2926,7 @@ function renderLandingHtml(
         </div>
       </div>
       ${heroWork ? `
-      <figure class="hero-sample">
+      <figure class="hero-sample" data-news-expires="${newsExpiresAt(heroWork.news)}">
         <div class="hero-sample-art">
           <img class="hero-sample-cover" src="${esc(heroWork.coverUrl)}" width="768" height="1024" fetchpriority="high" alt="${esc(copy.heroSample.coverAlt)}">
           <img class="hero-sample-checklist" src="${esc(heroWork.secondaryCoverUrl || '')}" width="690" height="920" alt="${esc(copy.heroSample.checklistAlt)}">
@@ -3090,66 +2964,16 @@ function renderLandingHtml(
     </div>
   </section>
 
-  <!-- LIVE TREND RADAR & OPEN API SHOWCASE -->
   <section id="radar" class="section-block">
     <div class="container">
       <div class="section-head">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
-          <span class="eyebrow" style="margin:0;">WEEKLY TREND RADAR · 2026 第 47 周</span>
-          <span class="stage-foot-badge" style="background:rgba(16,185,129,0.12);padding:3px 9px;border-radius:5px;font-family:var(--mono);font-size:11px;">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            <span>每周一 08:00 自动更新</span>
-          </span>
-        </div>
-        <h2>全网创作灵感雷达 · 前沿风向与开放 API</h2>
-        <p>每周一自动聚合 Polymarket 预测赔率、Reddit 深度社区、𝕏 (Twitter) 硅谷前沿、Hacker News 与 GitHub Trending 实时风向。零鉴权开放静态 API，无论在桌面端、Web 工坊还是第三方智能体中，均可一键开箱创作。</p>
+        <h2>${esc(newsLabels.heading)}</h2>
+        <a href="/api/radar.json">${esc(newsLabels.json)} ↗</a>
       </div>
-
-      <div class="radar-api-banner">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-            <span class="radar-method-badge">GET</span>
-            <span class="radar-api-url">https://aimake.cc/api/radar.json</span>
-            <span class="stage-foot-badge" style="font-size:11px;">200 OK · 全球 CDN 毫秒分发 · 零鉴权</span>
-          </div>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <a href="/api/radar.json" target="_blank" rel="noopener" class="btn-secondary" style="font-size:12px;padding:6px 14px;height:34px;display:inline-flex;align-items:center;gap:6px;">
-              <span>查看实时 JSON 接口</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
-            </a>
-            <a href="/playground/" class="btn-primary" style="font-size:12px;padding:6px 14px;height:34px;display:inline-flex;align-items:center;gap:6px;">
-              <span>在工坊一键做同款</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </a>
-          </div>
-        </div>
-      </div>
-
-      <!-- Filters & Chips -->
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;" id="landing-radar-filters">
-        <button type="button" class="filter-chip active" data-filter-radar="all">全部热点 (${radarItems.length})</button>
-        ${radarXCount > 0 ? `<button type="button" class="filter-chip" data-filter-radar="x">𝕏 硅谷前沿 (${radarXCount})</button>` : ''}
-        ${radarCatCounts['ai-tech'] ? `<button type="button" class="filter-chip" data-filter-radar="ai-tech">AI &amp; 科技 (${radarCatCounts['ai-tech']})</button>` : ''}
-        ${radarCatCounts['prediction'] ? `<button type="button" class="filter-chip" data-filter-radar="prediction">预测市场 (${radarCatCounts['prediction']})</button>` : ''}
-        ${radarCatCounts['real-discussion'] ? `<button type="button" class="filter-chip" data-filter-radar="real-discussion">硬核社区 (${radarCatCounts['real-discussion']})</button>` : ''}
-        ${radarCatCounts['creative'] ? `<button type="button" class="filter-chip" data-filter-radar="creative">创作者经济 (${radarCatCounts['creative']})</button>` : ''}
-        ${radarCatCounts['dev'] ? `<button type="button" class="filter-chip" data-filter-radar="dev">开源与工程 (${radarCatCounts['dev']})</button>` : ''}
-        ${radarCatCounts['social'] ? `<button type="button" class="filter-chip" data-filter-radar="social">深度热榜 (${radarCatCounts['social']})</button>` : ''}
-      </div>
-
       <div class="radar-grid" id="landing-radar-grid">
         ${radarCardsHtml}
       </div>
-      ${
-        radarItems.length > INITIAL_VISIBLE_RADAR
-          ? `<div class="section-expand-wrap" id="radar-expand-wrap">
-        <button type="button" class="btn-expand-more" id="btn-expand-radar" data-expanded="false" data-total="${radarItems.length}" data-initial="${INITIAL_VISIBLE_RADAR}" data-txt-open="${esc(copy.radarExpandAll.replace('{count}', String(radarItems.length)))}" data-txt-close="${esc(copy.radarCollapse.replace('{count}', String(INITIAL_VISIBLE_RADAR)))}">
-          <span>${esc(copy.radarExpandAll.replace('{count}', String(radarItems.length)))}</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-      </div>`
-          : ''
-      }
+      <p id="news-empty"${featuredWorks.length ? ' hidden' : ''}>${esc(newsLabels.empty)}</p>
     </div>
   </section>
 
@@ -3282,7 +3106,7 @@ function renderLandingHtml(
           </p>
           <div style="display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;padding:4px 9px;border-radius:6px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);color:var(--emerald);">
             <span class="pulse-dot"></span>
-            <span>100% 纯本地优先 · 零云端隐私回传</span>
+            <span>本地工作区 · 按需连接 AI</span>
           </div>
         </div>
 
@@ -3321,7 +3145,7 @@ function renderLandingHtml(
       </div>
 
       <div class="footer-bottom-bar">
-        <div>© 2026 Aimake Studio. 本地优先，数据 100% 留存本机。All systems local.</div>
+        <div>© 2026 Aimake Studio · Local-first editing and rendering</div>
         <div style="display:flex;gap:16px;align-items:center;font-family:var(--mono);font-size:11px;">
           <span>v2.1.0-release</span>
           <span>·</span>
@@ -3487,76 +3311,21 @@ function renderLandingHtml(
         });
       }
 
-      // Radar category filter & expand/collapse
-      var radarChips = document.querySelectorAll('#landing-radar-filters [data-filter-radar]');
-      var radarCards = document.querySelectorAll('#landing-radar-grid .radar-card');
-      var btnExpandRadar = document.getElementById('btn-expand-radar');
-      var radarExpandWrap = document.getElementById('radar-expand-wrap');
-      var activeRadarFilter = 'all';
-      var radarExpanded = false;
-
-      function applyRadarFilter() {
-        var isFiltering = activeRadarFilter !== 'all';
-        radarCards.forEach(function (card) {
-          var matches = false;
-          if (activeRadarFilter === 'all') {
-            matches = true;
-          } else if (activeRadarFilter === 'x') {
-            matches = card.getAttribute('data-radar-source') === 'x';
-          } else {
-            matches = card.getAttribute('data-radar-cat') === activeRadarFilter;
-          }
-          var isExtra = card.getAttribute('data-extra-radar') === 'true';
-          if (matches) {
-            card.style.display = 'flex';
-            if (isExtra) {
-              if (isFiltering || radarExpanded) {
-                card.classList.remove('is-collapsed-extra');
-              } else {
-                card.classList.add('is-collapsed-extra');
-              }
-            }
-          } else {
-            card.style.display = 'none';
-          }
-        });
-        if (radarExpandWrap) {
-          radarExpandWrap.style.display = isFiltering ? 'none' : 'flex';
-        }
-      }
-
-      radarChips.forEach(function (chip) {
-        chip.addEventListener('click', function () {
-          radarChips.forEach(function (c) { c.classList.remove('active'); });
-          chip.classList.add('active');
-          activeRadarFilter = chip.getAttribute('data-filter-radar') || 'all';
-          applyRadarFilter();
-        });
+      var now = Date.now();
+      document.querySelectorAll('[data-news-expires]').forEach(function(item) {
+        item.hidden = Number(item.dataset.newsExpires) <= now;
       });
-      if (btnExpandRadar) {
-        btnExpandRadar.addEventListener('click', function () {
-          radarExpanded = !radarExpanded;
-          var total = btnExpandRadar.getAttribute('data-total') || '14';
-          var initial = btnExpandRadar.getAttribute('data-initial') || '6';
-          btnExpandRadar.setAttribute('data-expanded', String(radarExpanded));
-          var labelSpan = btnExpandRadar.querySelector('span');
-          var iconSvg = btnExpandRadar.querySelector('svg');
-          var txtOpen = btnExpandRadar.getAttribute('data-txt-open') || ('展开全部 ' + total + ' 条实时热点');
-          var txtClose = btnExpandRadar.getAttribute('data-txt-close') || ('收起实时热点 (仅看精选 ' + initial + ' 条)');
-          if (labelSpan) {
-            labelSpan.textContent = radarExpanded ? txtClose : txtOpen;
-          }
-          if (iconSvg) iconSvg.style.transform = radarExpanded ? 'rotate(180deg)' : '';
-          applyRadarFilter();
-        });
-      }
+      var newsEmpty = document.getElementById('news-empty');
+      if (newsEmpty) newsEmpty.hidden = Boolean(document.querySelector('#radar .radar-card:not([hidden])'));
+      var works = document.getElementById('works');
+      if (works) works.hidden = !works.querySelector('.featured-work:not([hidden])');
     })();
   </script>
 </body>
 </html>`;
 }
 
-export async function buildStaticSite(outDir: string): Promise<{
+export async function buildStaticSite(outDir: string, { asOf = new Date() }: { asOf?: Date } = {}): Promise<{
   pagesWritten: number;
   sitemapUrlCount: number;
 }> {
@@ -3586,6 +3355,7 @@ export async function buildStaticSite(outDir: string): Promise<{
   }
 
   const featuredWorks = await buildFeaturedWorks(PACKAGE_ROOT, outDir);
+  const currentWorks = recentNews(featuredWorks, asOf);
 
   const urls: string[] = [
     'https://aimake.cc/',
@@ -3598,6 +3368,7 @@ export async function buildStaticSite(outDir: string): Promise<{
   const playgroundHtml = await buildWebPlaygroundHtml(templates, PACKAGE_ROOT, {
     brandMark: renderBrandTokenSvg(23, false),
     featuredWorks,
+    asOf,
   });
   const playgroundDir = path.join(outDir, 'playground');
   await fs.mkdir(playgroundDir, { recursive: true });
@@ -3627,13 +3398,13 @@ export async function buildStaticSite(outDir: string): Promise<{
     const langDir = path.join(outDir, lang);
     await fs.mkdir(path.join(langDir, 'templates'), { recursive: true });
 
-    const indexHtml = renderLandingHtml(lang, templates, packs, `https://aimake.cc/${lang}/`, featuredWorks);
+    const indexHtml = renderLandingHtml(lang, templates, packs, `https://aimake.cc/${lang}/`, currentWorks);
     await fs.writeFile(path.join(langDir, 'index.html'), indexHtml, 'utf8');
     urls.push(`https://aimake.cc/${lang}/`);
     pagesWritten++;
 
     if (lang === 'zh') {
-      const rootHtml = renderLandingHtml('zh', templates, packs, 'https://aimake.cc/', featuredWorks);
+      const rootHtml = renderLandingHtml('zh', templates, packs, 'https://aimake.cc/', currentWorks);
       await fs.writeFile(path.join(outDir, 'index.html'), rootHtml, 'utf8');
       pagesWritten++;
     }
@@ -3766,17 +3537,29 @@ export async function buildStaticSite(outDir: string): Promise<{
   const radarApiDir = path.join(apiDir, 'radar');
   await fs.mkdir(radarApiDir, { recursive: true });
 
+  const radarItems = currentWorks.map((work) => ({
+    id: work.key,
+    title: work.title,
+    source: work.news.publisher,
+    url: work.news.sourceUrl,
+    discussionUrl: work.news.discussionUrl,
+    publishedAt: work.news.publishedAt,
+    summary: work.description.zh,
+    category: 'ai-tech',
+    suggestedTemplate: work.template,
+    suggestedAspectRatio: work.aspect,
+  }));
   const radarPayload = {
     status: 'ok',
-    updatedAt: new Date().toISOString(),
-    source: 'Aimake Creative Trend Radar Remote API',
+    updatedAt: asOf.toISOString(),
+    source: 'Aimake editorial selections',
     homepage: 'https://aimake.cc',
     endpoints: {
       radar: 'https://aimake.cc/api/radar.json',
       health: 'https://aimake.cc/api/health.json',
     },
-    total: CURATED_TREND_FIXTURES.length,
-    items: CURATED_TREND_FIXTURES,
+    total: radarItems.length,
+    items: radarItems,
   };
   const radarJson = JSON.stringify(radarPayload, null, 2);
   await fs.writeFile(path.join(apiDir, 'radar.json'), radarJson, 'utf8');

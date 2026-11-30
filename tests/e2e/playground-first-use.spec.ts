@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import { buildStaticSite } from '../../src/site/site-builder.js';
 import { parseDeckMarkdown } from '../../src/renderer/deck-parser.js';
 import { readCoverImage } from '../../src/renderer/cover-image.js';
-import { CURATED_TECH_SAMPLES } from '../../src/samples/catalog.js';
+import { CURATED_TECH_SAMPLES, recentNews } from '../../src/samples/catalog.js';
 import { startStudioServer } from '../../src/studio/studio-server.js';
 
 const portraitDraft = [
@@ -28,14 +28,16 @@ const portraitDraft = [
 let outDir: string;
 let baseUrl: string;
 let server: ReturnType<typeof createServer>;
+const asOf = new Date('2026-11-30T12:00:00Z');
 
 test.beforeAll(async () => {
   outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-playground-'));
-  await buildStaticSite(outDir);
+  await buildStaticSite(outDir, { asOf });
   const files: Record<string, { path: string; type: string }> = {
     '/': { path: 'index.html', type: 'text/html; charset=utf-8' },
     '/playground/': { path: 'playground/index.html', type: 'text/html; charset=utf-8' },
     '/samples/news-bonsai-27b/compression.jpg': { path: 'samples/news-bonsai-27b/compression.jpg', type: 'image/jpeg' },
+    '/samples/news-genie-4/weather-shift.jpg': { path: 'samples/news-genie-4/weather-shift.jpg', type: 'image/jpeg' },
     ...Object.fromEntries(CURATED_TECH_SAMPLES.flatMap(work =>
       [work.cover, work.secondaryCover].filter((file): file is string => Boolean(file))
         .map(file => ['/brand/' + file, { path: 'brand/' + file, type: 'image/webp' }])
@@ -65,10 +67,11 @@ test.afterAll(async () => {
 });
 
 test('homepage opens a shared technology sample with a photo and a portable Markdown export', async ({ page }) => {
+  await page.clock.setFixedTime(asOf);
   await page.goto(baseUrl);
   await expect(page.locator('header.hero h1')).toHaveText(/尽管想象，\s*自由创作/);
   await expect(page.getByRole('link', { name: '开始创作', exact: true })).toHaveAttribute('href', '/playground/');
-  await expect(page.locator('#works .featured-work')).toHaveCount(CURATED_TECH_SAMPLES.length);
+  await expect(page.locator('#works .featured-work')).toHaveCount(recentNews(CURATED_TECH_SAMPLES, asOf).length);
   const remix = page.locator('a[href*="sample=bonsai_27b"]').first();
   await expect(remix).toBeVisible();
   for (const selector of ['.hero-sample-cover', '.hero-sample-checklist']) {
@@ -97,10 +100,22 @@ test('homepage opens a shared technology sample with a photo and a portable Mark
   expect(portable).not.toContain('/samples/news-bonsai-27b/compression.jpg');
   expect(await readCoverImage(deck, deck.slides[0])).toMatch(/^data:image\/jpeg;base64,/);
 
-  await page.locator('[data-sample-key="raster_export"]').click();
+  await page.locator('[data-sample-key="genie_4_weather"]').click();
+  await expect(frame.getByRole('img', { name: '雨后海边观测站，AI 概念图' })).toBeVisible();
   await page.getByRole('button', { name: '预览', exact: true }).click();
   await page.locator('#pg-next-slide').click();
-  await expect(frame.getByRole('table')).toContainText('2160 × 2880');
+  await expect(frame.getByRole('heading', { name: '在场景里直接改天气' })).toBeVisible();
+});
+
+test('expires news in an existing site build while keeping explicit sample links usable', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-24T00:00:00Z'));
+  await page.goto(baseUrl);
+  await expect(page.locator('#works')).toBeHidden();
+  await expect(page.locator('#news-empty')).toBeVisible();
+  await page.goto(baseUrl + '/playground/');
+  await expect(page.locator('[data-sample-key="bonsai_27b"]')).toHaveCount(0);
+  await page.goto(baseUrl + '/playground/?sample=bonsai_27b');
+  await expect(page.frameLocator('#preview-frame').getByRole('heading', { name: '27B 只占 5.9 GB？' })).toBeVisible();
 });
 
 test('hands the same photo draft to local AI and reopens it in Playground', async ({ page }) => {

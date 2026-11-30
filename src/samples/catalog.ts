@@ -1,4 +1,12 @@
 export type SampleLocale = 'zh' | 'en' | 'ja' | 'ko';
+export const NEWS_WINDOW_DAYS = 30;
+
+export interface NewsTopic {
+  publishedAt: string;
+  publisher: string;
+  sourceUrl: string;
+  discussionUrl: string;
+}
 
 export interface CuratedTechSample {
   key: string;
@@ -8,6 +16,7 @@ export interface CuratedTechSample {
   secondaryCover?: string;
   photo?: string;
   notes?: string;
+  news?: NewsTopic;
   format: 'cards' | 'presentation';
   description: Record<SampleLocale, string>;
 }
@@ -21,12 +30,59 @@ export const CURATED_TECH_SAMPLES: readonly CuratedTechSample[] = [
     secondaryCover: 'showcase/bonsai-benchmarks.webp',
     photo: 'compression.jpg',
     notes: 'fact-check.md',
+    news: {
+      publishedAt: '2026-11-24',
+      publisher: 'PrismML',
+      sourceUrl: 'https://prismml.com/news/bonsai-2-5-27b',
+      discussionUrl: 'https://www.reddit.com/r/LocalLLM/comments/1y4v372/ternary_bonsai_25_27b_coding_agent_on_an_8_gb/',
+    },
     format: 'cards',
     description: {
-      zh: '从模型卡拆出文件体积、评测口径和本地试跑前的准备。',
-      en: 'A model-release explainer that compares file size, benchmarks, and setup.',
-      ja: 'モデルのファイル容量、評価条件、ローカル実行前の確認点を整理。',
-      ko: '모델 파일 크기, 벤치마크 조건, 로컬 실행 준비를 정리한 카드.',
+      zh: '权重约 5.9 GB。8 GB 显卡跑短任务的社区经验，能用来判断长期运行吗？',
+      en: 'The weights fit in about 5.9 GB. What does one short run on an 8 GB GPU tell us about longer tasks?',
+      ja: '重みは約5.9 GB。8 GB GPUの短い実測から、長時間の運用をどこまで判断できる？',
+      ko: '가중치는 약 5.9 GB. 8 GB GPU의 짧은 실행으로 장시간 작업을 얼마나 판단할 수 있을까?',
+    },
+  },
+  {
+    key: 'genie_4_weather',
+    folder: 'news-genie-4',
+    deck: 'xiaohongshu.deck.md',
+    cover: 'showcase/genie-4-weather.webp',
+    photo: 'weather-shift.jpg',
+    notes: 'fact-check.md',
+    news: {
+      publishedAt: '2026-11-18',
+      publisher: 'Google DeepMind',
+      sourceUrl: 'https://blog.google/innovation-and-ai/models-and-research/google-deepmind/genie-4-now-available-project-genie/',
+      discussionUrl: 'https://x.com/GoogleDeepMind/status/2123117733709586849',
+    },
+    format: 'cards',
+    description: {
+      zh: 'Genie 4 上线 Project Genie。让雨停后，环境声能跟着变吗？走回来还认识这条路吗？',
+      en: 'Genie 4 arrives in Project Genie. Change the weather, listen for the sound, then walk back to check what stayed put.',
+      ja: 'Genie 4がProject Genieに登場。天気を変えると音も変わる？ 引き返しても同じ道だと分かる？',
+      ko: 'Project Genie에 Genie 4가 출시됐다. 날씨를 바꾸면 소리도 바뀔까? 돌아왔을 때도 같은 길일까?',
+    },
+  },
+  {
+    key: 'gpt_62_context',
+    folder: 'news-gpt-62-context',
+    deck: 'briefing.deck.md',
+    cover: 'showcase/gpt-62-context.webp',
+    notes: 'fact-check.md',
+    news: {
+      publishedAt: '2026-11-17',
+      publisher: 'OpenAI',
+      sourceUrl: 'https://openai.com/index/introducing-gpt-6-2-astra-sol/',
+      discussionUrl: 'https://github.com/openai/codex/issues/62638',
+    },
+    format: 'presentation',
+    description: {
+      zh: 'GPT‑6.2 的 API 上限和 Codex 用户报告的会话预算，怎样核对？换个会话又要带走哪些资料？',
+      en: 'The API lists a million-token window. A Codex user reports a different budget. What should travel with a project between sessions?',
+      ja: 'GPT‑6.2のAPI上限とCodex利用者が報告した会話予算を照合し、引き継ぎに必要な情報を考える。',
+      ko: 'GPT‑6.2 API 한도와 Codex 사용자가 보고한 세션 한도를 비교하고, 세션 간에 전달할 정보를 살펴본다.',
     },
   },
   {
@@ -56,3 +112,16 @@ export const CURATED_TECH_SAMPLES: readonly CuratedTechSample[] = [
     },
   },
 ];
+
+export function recentNews<T extends { news?: NewsTopic }>(items: readonly T[], asOf = new Date()) {
+  const today = Date.parse(asOf.toISOString().slice(0, 10));
+  return items.filter((item): item is T & { news: NewsTopic } => {
+    if (!item.news) return false;
+    const published = Date.parse(item.news.publishedAt);
+    return published <= today && today < newsExpiresAt(item.news);
+  }).sort((a, b) => b.news.publishedAt.localeCompare(a.news.publishedAt));
+}
+
+export function newsExpiresAt(topic: NewsTopic): number {
+  return Date.parse(topic.publishedAt) + NEWS_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+}
