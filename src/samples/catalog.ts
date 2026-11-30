@@ -15,6 +15,7 @@ export interface CuratedTechSample {
   cover: string;
   secondaryCover?: string;
   photo?: string;
+  extraPhotos?: string[];
   notes?: string;
   news?: NewsTopic;
   format: 'cards' | 'presentation';
@@ -22,6 +23,28 @@ export interface CuratedTechSample {
 }
 
 export const CURATED_TECH_SAMPLES: readonly CuratedTechSample[] = [
+  {
+    key: 'cygnus_xl',
+    folder: 'news-cygnus-xl',
+    deck: 'xiaohongshu.deck.md',
+    cover: 'showcase/cygnus-xl.webp',
+    photo: 'launch.jpg',
+    extraPhotos: ['ohalo.jpg'],
+    notes: 'fact-check.md',
+    news: {
+      publishedAt: '2026-11-29',
+      publisher: 'NASA',
+      sourceUrl: 'https://www.nasa.gov/news-release/nasa-science-cargo-launch-aboard-northrop-grumman-crs-25/',
+      discussionUrl: 'https://www.reddit.com/r/spacex/comments/1y4gqu1/rspacex_cygnus_crs2_ng25_official_launch/',
+    },
+    format: 'cards',
+    description: {
+      zh: '天鹅座 XL 带着约五吨货物前往空间站。翻开货单，看看舱内的一套种植实验。',
+      en: 'Inside Cygnus XL’s five-tonne shipment to the space station is an experiment in watering crops in orbit.',
+      ja: '宇宙ステーションへ向かう約5トンの荷物。シグナスXLには、微小重力で植物に水を届ける実験装置も積まれている。',
+      ko: '우주정거장으로 향하는 약 5톤의 화물. 시그너스 XL에는 미세중력에서 식물에 물을 공급하는 실험 장치도 실렸다.',
+    },
+  },
   {
     key: 'bonsai_27b',
     folder: 'news-bonsai-27b',

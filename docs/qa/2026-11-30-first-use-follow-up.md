@@ -53,3 +53,23 @@
 原样稿的内页复用了指标框和列表，较长的模型卡网址挤占页脚。网页工坊还会略过标题与列表以外的普通正文。新版[《让雨停下来》](../../examples/news-genie-4/xiaohongshu.deck.md)保留海岸概念图，用可编辑文字排出发布消息、规格和读者实验，页脚显示可点击的来源名称。
 
 在网页工坊打开 Genie 4 样稿，从第二页的「交付」下载 HTML。断网后在 390 像素宽的窗口打开，四页全部可读，两处配图来自文件内嵌数据，普通正文、引文和三个来源均保留。与本地 Studio 的 HTML 逐页核对，标题位置差小于 3 像素。另从网页工坊分别下载了四张 2160 × 2880 PNG，并从 macOS 候选包的渲染器导出整份离线 HTML。
+
+## 从本月热点做第二期
+
+用 NASA 11 月 29 日发射通报和社区跟踪帖选题，做了四页[《空间站的货单》](../../examples/news-cygnus-xl/xiaohongshu.deck.md)。封面为当次发射实拍，内页采用 Ohalo III 种植实验装置照片。资料留有署名、原始图片和报道日期。[逐项核验](../../examples/news-cygnus-xl/sources/fact-check.md)
+
+| 体验中发现的问题 | 调整与复测 |
+| --- | --- |
+| 雷达无结果时混入固定示例，抓取日可能被当成报道日 | CLI、Studio 和外部 AI 使用同一近 30 天窗口。有日期的原文与讨论各有入口，无法取到时保留空结果。实跑 NASA RSS 选中了 11 月 29 日的条目。 |
+| 首页看过封面就要进编辑器，读者分享不到完整作品 | 最近四期各有固定阅读页、出处、社区讨论和「做同款」。在 390 像素宽度打开新一期，翻到第三页，下载的 Markdown 含两张与原图逐字节一致的 JPEG。Bonsai 的本地核验稿可直接定位原行。 |
+| 用往期稿做同款时丢了摄影版式，新会话也取不回编辑决定 | 开始新一期可以选一条已保存的编辑手记。用同一工作区的独立 MCP 会话回读上期风格、来源和交付记录。回归测试另覆盖原稿被重写、封面文件被移除后仍能读取当时的定稿。 |
+| 同标题资料有了新数字，旧引用随之变化 | 用独立 CLI 进程并发导入两版及一份重复原文，留下两份能各自引用的资料。历史版本的数字分别保留。[Issue #103](https://github.com/chicogong/aimake-creator/issues/103) |
+| 打开平台编辑器曾被报告为草稿已保存，拒绝剪贴板权限也显示复制成功 | 本地交付包带可编辑稿、图卡、HTML、来源和逐渠道回执。浏览器分别实测富文本、纯文本和剪贴板失败的提示。平台账号中的最终发布仍由编辑者确认。 |
+
+相关开放事项包括热点筛选 [#28](https://github.com/chicogong/aimake-creator/issues/28)、系列版式质量 [#94](https://github.com/chicogong/aimake-creator/issues/94)、事实更正 [#93](https://github.com/chicogong/aimake-creator/issues/93) 和局部改稿 [#97](https://github.com/chicogong/aimake-creator/issues/97)。跨渠道稿 [PR #101](https://github.com/chicogong/aimake-creator/pull/101) 与连接器 [PR #104](https://github.com/chicogong/aimake-creator/pull/104) 仍在评审；可追溯交付的验收来自 [Discussion #58](https://github.com/chicogong/aimake-creator/discussions/58)。
+
+用真实 Codex 模型验证了跨会话接续。先在 NASA 测试稿的编辑手记写下「下一期封面只写一个疑问句，用『根』这个字，标题别超过九个汉字」。新开的只读会话仅得到临时知识库路径，先列出作品，再按记录编号读取手记，随后给出「太空里怎么给根浇水？」。正式稿未被修改。OpenCode 2.4.3 的本地连接和实时同步插件已验证，本次三个免费模型推理请求均返回 429。
+
+另外在 390 × 844 的离线浏览器里单独打开交付包的 `work.html`，从页尾下载了内含发射与种植装置两张照片的 `.deck.md`。全程没有发出网络请求。
+
+本轮完整验证通过 219 项单元与集成测试、23 项浏览器端到端测试。Codex 在隔离配置中实际安装本地插件并调用包内服务。Apple Silicon 的 Aimake Dev 候选包分别通过只读挂载和解压验收，包内 CLI 可生成 OpenCode v2 工作区配置。

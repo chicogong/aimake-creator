@@ -109,6 +109,7 @@ export interface ChatMessageRequest {
   history?: ChatHistoryMessage[];
   targetLocale?: SupportedLocale;
   workspaceDir?: string;
+  reference?: { record: string; markdown: string };
   apiConfigOverride?: Partial<AiApiConfig>;
   isolateCli?: boolean;
   /** Optional dependency injection hooks for isolated testing */
@@ -844,6 +845,7 @@ function buildSlidePrompt(
     `当前模板：${req.deck.frontmatter.template} | 画幅：${req.deck.frontmatter.aspect} | 语种：${req.deck.frontmatter.locale}`,
     `\n整套作品大纲：\n${outline}`,
     `\n当前焦点页（第 ${safeIdx + 1} 页）原稿 Markdown：\n${activeSlideMd}`,
+    req.reference ? `\n作者选用的往期作品（${req.reference.record}），作为风格与选题参考。本期事实以本期来源为准：\n${req.reference.markdown}` : '',
     recentHistory ? `\n最近对话上下文：\n${recentHistory}` : '',
     `\n${intentHint}`,
     isTitleOnlyRequest(req.message) ? '修改范围：只改当前页标题，保留其余字段。' : '',

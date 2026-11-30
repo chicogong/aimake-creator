@@ -234,6 +234,7 @@ export interface AgentConfigureResult {
   workspaceDir: string;
   cliPath: string;
   writtenConfigs: string[];
+  preservedConfigs: string[];
   materializedSkills: MaterializeResult;
   opencodePluginPath?: string;
 }

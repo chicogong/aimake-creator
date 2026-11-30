@@ -6,8 +6,9 @@ import type { DeckDocument, SupportedLocale, TemplateManifest } from '../schema/
 import { compileDeckToHtml } from '../renderer/html-compiler.js';
 import { listMarketplaceCatalog, type MarketplaceTemplateEntry, type TemplatePack } from '../marketplace/index.js';
 import { buildWebPlaygroundHtml, extractTemplatePaletteFromCss } from './playground-builder.js';
-import { buildFeaturedWorks, featuredWorkUrl, type FeaturedWork } from './featured-works.js';
-import { newsExpiresAt, recentNews, type NewsTopic } from '../samples/catalog.js';
+import { buildFeaturedWorks, featuredWorkPagePath, featuredWorkUrl, type FeaturedNewsWork } from './featured-works.js';
+import { writeFeaturedWorkPage } from './work-page.js';
+import { newsExpiresAt, recentNews } from '../samples/catalog.js';
 
 export const paletteCache = new Map<string, { bg: string; surface: string; ink: string; accent: string }>();
 export function getTemplatePalette(tplId: string): { bg: string; surface: string; ink: string; accent: string } {
@@ -130,6 +131,14 @@ interface LangCopy {
   ecosystemCards: Array<{ badge: string; title: string; desc: string; cta: string; href: string; isExternal?: boolean }>;
 }
 
+const PUBLISH_COMMAND = 'aimake publish decks/growth.deck.md --target all --out exports/growth';
+const PUBLISH_OUTPUT = `exports/growth/
+  wechat.html
+  xiaohongshu.txt
+  zhihu.md
+  juejin.md
+  manifest.json`;
+
 const UI_COPY: Record<SiteLang, LangCopy> = {
   zh: {
     htmlLang: 'zh-CN',
@@ -202,13 +211,13 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         ],
       },
       {
-        stage: 'STAGE 04 · 全渠道直达',
-        title: '一键发布至微信公众号、小红书、知乎与掘金',
-        desc: '内置微信草稿箱、小红书网页同步与开源跨平台发布适配器，发布记录自动写回 wiki/published.md，闭环创作者成长飞轮。',
-        tag: 'OMNI-CHANNEL PUBLISH',
+        stage: 'STAGE 04 · 发布准备',
+        title: '为各个平台准备可发布的稿件',
+        desc: '一次生成公众号 HTML、小红书文案以及知乎、掘金 Markdown。在平台编辑器里检查排版，确认后发布。',
+        tag: 'PLATFORM DELIVERY',
         badge: '多端协同',
         type: 'normal',
-        details: ['WeChat 公众号草稿箱', '小红书社交图文矩阵', '知乎 / 掘金 Markdown 同步'],
+        details: ['微信公众号 HTML', '小红书文案', '知乎 / 掘金 Markdown'],
       },
       {
         stage: '本地工作区',
@@ -222,7 +231,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     ],
     terminalHeading: '极简终端命令与 MCP 协议 · 无缝集成 16+ AI 助手',
     terminalSub:
-      '只需一行命令，即可在终端快速初始化工作区、排版作品、一键全渠道发布，或作为 MCP Server 接入 Claude Code、OpenAI Codex 与 AGY。',
+      '用终端创建工作区、排版作品、生成平台交付包。通过 MCP，Claude Code 和 OpenAI Codex 也能调用这些工具。',
     terminalScenarios: [
       {
         id: 'init',
@@ -248,13 +257,10 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         id: 'publish',
-        label: '3. 全渠道分发',
-        cmd: 'aimake publish decks/growth.deck.md --channel all --dry-run',
-        desc: '一键将排版成品推送到微信公众号草稿箱、小红书与知乎，并把发布记录回写到 wiki/published.md。',
-        output: `[WeChat] Rendering inline HTML & uploading covers... Done (MediaId: wx_8f912a)
-[Xiaohongshu] Packaging 4-card 3:4 carousel... Ready for browser sync
-[Zhihu] Formatted column article with citations... Synced
-✔ Appended publishing record to wiki/published.md (Compound leverage +1)`,
+        label: '3. 准备发布稿',
+        cmd: PUBLISH_COMMAND,
+        desc: '把各平台的稿件写入 exports/growth，在对应编辑器完成发布。',
+        output: PUBLISH_OUTPUT,
       },
       {
         id: 'mcp',
@@ -317,7 +323,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       {
         badge: 'CORE ENGINE · aimake-studio',
         title: 'Aimake Engine · 确定性排版内核',
-        desc: '底层无头多模态渲染内核与 CLI 编译器。支持纯本地端到端编译、多介质直出、Karpathy LLM Wiki 知识复利与全渠道自动化分发。',
+        desc: '底层无头多模态渲染内核与 CLI 编译器。支持纯本地端到端编译、多介质直出、工作区 Wiki 和本地多平台交付包。',
         cta: '浏览 Engine 源码 ↗',
         href: 'https://github.com/chicogong/aimake-studio',
         isExternal: true,
@@ -358,7 +364,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       coverAlt: 'Chinese-language cover with blue layered glass illustrating model compression',
       checklistAlt: 'Chinese-language benchmark card comparing three models',
     },
-    flywheelHeading: 'End-to-End Creative Flywheel · 4 Steps to Omnichannel Publishing',
+    flywheelHeading: 'From source material to a publishing bundle',
     flywheelSub:
       'Eliminate manual formatting and messy layout tools. 100% offline, private, and focused on pure thought.',
     bentoItems: [
@@ -403,13 +409,13 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         ],
       },
       {
-        stage: 'STAGE 04 · OMNI-CHANNEL REACH',
-        title: 'One-click publish to social feeds, newsletters, and slides',
-        desc: 'Built-in multi-platform publishing adapters sync finished drafts and record publication milestones back into wiki/published.md.',
-        tag: 'OMNI-CHANNEL PUBLISH',
+        stage: 'STAGE 04 · DELIVERY',
+        title: 'Prepare drafts for each platform',
+        desc: 'Export WeChat HTML, Xiaohongshu copy, and Markdown for Zhihu and Juejin. Review the draft in the platform editor and publish when ready.',
+        tag: 'PLATFORM DELIVERY',
         badge: 'Multi-Target',
         type: 'normal',
-        details: ['Social Carousel Exports', 'Inline Newsletter Drafts', 'Compounded Publishing Log'],
+        details: ['Xiaohongshu copy', 'WeChat HTML', 'Zhihu and Juejin Markdown'],
       },
       {
         stage: 'LOCAL WORKSPACE',
@@ -423,7 +429,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     ],
     terminalHeading: 'Minimal CLI & Standalone MCP Server for 16+ AI Hosts',
     terminalSub:
-      'Initialize isolated workspaces, compile decks, and multi-publish in one command — or bridge natively with Claude Code, OpenAI Codex, and Cursor.',
+      'Create a workspace, render a deck, and prepare platform files from the CLI. Connect an AI host through MCP to use the same tools.',
     terminalScenarios: [
       {
         id: 'init',
@@ -449,13 +455,10 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         id: 'publish',
-        label: '3. Multi-Channel Publish',
-        cmd: 'aimake publish decks/growth.deck.md --channel all --dry-run',
-        desc: 'One-click multi-platform publisher that updates drafts and logs history back to wiki/published.md.',
-        output: `[WeChat] Rendering inline HTML & uploading covers... Done
-[Xiaohongshu] Packaging 4-card 3:4 carousel... Ready for sync
-[Zhihu] Formatted column article with citations... Synced
-✔ Appended publishing record to wiki/published.md (Compound leverage +1)`,
+        label: '3. Prepare platform files',
+        cmd: PUBLISH_COMMAND,
+        desc: 'Write the platform drafts to exports/growth, then review them in the relevant editors.',
+        output: PUBLISH_OUTPUT,
       },
       {
         id: 'mcp',
@@ -518,7 +521,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       {
         badge: 'CORE ENGINE · aimake-studio',
         title: 'Aimake Engine — Deterministic Layout Kernel',
-        desc: 'Headless multimodal rendering core and CLI compiler. Supports local compilation, multi-format export, Karpathy LLM Wiki compounding, and automated publishing.',
+        desc: 'Headless multimodal rendering core and CLI compiler. Supports local compilation, multi-format export, a workspace wiki, and local delivery bundles.',
         cta: 'View Engine Source ↗',
         href: 'https://github.com/chicogong/aimake-studio',
         isExternal: true,
@@ -559,9 +562,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       coverAlt: '青い積層ガラスでモデル圧縮を表現した中国語の表紙',
       checklistAlt: '3モデルのベンチマークを比較する中国語カード',
     },
-    flywheelHeading: '4段階の制作フライホイール：知識蓄積からマルチメディア同時配信まで',
+    flywheelHeading: '素材の収集から公開用原稿までの4ステップ',
     flywheelSub:
-      '素材の自動摂取から Karpathy 式 LLM Wiki での知識蒸留、パラメトリック組版、そして主要プラットフォームへの一括配信まで、すべてローカルで完結。',
+      '素材をワークスペースの Wiki に整理し、作品を組版して各媒体向けの原稿を書き出します。',
     bentoItems: [
       {
         stage: 'STAGE 01 · 劣化なし素材摂取',
@@ -596,13 +599,13 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         ],
       },
       {
-        stage: 'STAGE 04 · マルチチャネル配信',
-        title: '主要プラットフォームへの一括配信と履歴蓄積',
-        desc: 'マルチ配信アダプターでワンクリック配信。公開実績は wiki/published.md に自動記録され、成長サイクルを完結。',
-        tag: 'OMNI-CHANNEL PUBLISH',
-        badge: 'マルチ配信',
+        stage: 'STAGE 04 · 公開の準備',
+        title: '媒体別の公開用原稿を作成',
+        desc: 'WeChat 向けの HTML、小紅書向けのテキスト、知乎・掘金向けの Markdown を書き出し、各サービスのエディタで確認して公開します。',
+        tag: 'PLATFORM DELIVERY',
+        badge: '媒体別の原稿',
         type: 'normal',
-        details: ['SNS 用カルーセル出力', 'インライン記事下書き', 'wiki/published.md 連動'],
+        details: ['小紅書のテキスト', 'WeChat HTML', '知乎・掘金の Markdown'],
       },
       {
         stage: 'ローカルワークスペース',
@@ -616,7 +619,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     ],
     terminalHeading: '洗練された CLI ＆ MCP 連携 · 16以上の AI エージェントに対応',
     terminalSub:
-      'コマンド一行でワークスペース構築、複数フォーマット出力、一括配信を実行。Claude Code や Cursor の MCP ツールとしても即座に稼働。',
+      'CLI でワークスペース作成、組版、媒体別の書き出しを実行できます。Claude Code や Cursor は MCP 経由で接続できます。',
     terminalScenarios: [
       {
         id: 'init',
@@ -642,13 +645,10 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         id: 'publish',
-        label: '3. マルチチャネル配信',
-        cmd: 'aimake publish decks/growth.deck.md --channel all --dry-run',
-        desc: '各SNS・記事メディアへの一括配信をシミュレートし、wiki/published.md に記録を追記。',
-        output: `[WeChat] Rendering inline HTML & uploading covers... Done
-[Xiaohongshu] Packaging 4-card 3:4 carousel... Ready for sync
-[Zhihu] Formatted column article with citations... Synced
-✔ Appended publishing record to wiki/published.md (Compound leverage +1)`,
+        label: '3. 媒体別に書き出す',
+        cmd: PUBLISH_COMMAND,
+        desc: '媒体ごとの原稿を exports/growth に保存します。各サービスのエディタで確認して公開できます。',
+        output: PUBLISH_OUTPUT,
       },
       {
         id: 'mcp',
@@ -711,7 +711,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       {
         badge: 'CORE ENGINE · aimake-studio',
         title: 'Aimake Engine · 決定的レイアウトエンジン',
-        desc: 'ヘッドレス・マルチモーダルレンダリングコアとCLIコンパイラ。完全ローカルコンパイル、マルチメディア出力、全自動パブリッシングに対応。',
+        desc: 'ヘッドレス・マルチモーダルレンダリングコアとCLIコンパイラ。完全ローカルコンパイル、マルチメディア出力、媒体別の原稿の書き出しに対応。',
         cta: 'Engine ソースコードを見る ↗',
         href: 'https://github.com/chicogong/aimake-studio',
         isExternal: true,
@@ -752,9 +752,9 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       coverAlt: '파란 적층 유리로 모델 압축을 표현한 중국어 표지',
       checklistAlt: '세 모델의 벤치마크를 비교하는 중국어 카드',
     },
-    flywheelHeading: '4단계 크리에이티브 플라이휠: 지식 정리부터 멀티 플랫폼 배포까지',
+    flywheelHeading: '자료 수집부터 게시용 원고 준비까지 네 단계',
     flywheelSub:
-      '원문 수집부터 Karpathy 방식의 LLM 위키 구조화, 5종 네이티브 컴파일, 멀티 플랫폼 동시 발행까지 100% 로컬 프라이버시 환경에서 실행.',
+      '원문을 작업 공간 위키에 정리한 뒤 작품을 편집하고 플랫폼별 게시용 원고를 내보냅니다.',
     bentoItems: [
       {
         stage: 'STAGE 01 · 손실 없는 원문 수집',
@@ -789,13 +789,13 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         ],
       },
       {
-        stage: 'STAGE 04 · 멀티 채널 배포',
-        title: '카드뉴스, 블로그, 슬라이드 멀티 플랫폼 원클릭 발행',
-        desc: '멀티 플랫폼 발행 어댑터로 다양한 채널에 원클릭 전송하고, 발행 기록을 wiki/published.md에 누적합니다.',
-        tag: 'OMNI-CHANNEL PUBLISH',
-        badge: '멀티 발행',
+        stage: 'STAGE 04 · 게시 준비',
+        title: '플랫폼별 게시용 원고 만들기',
+        desc: '위챗 HTML, 샤오홍슈 문안, 즈후와 쥐진용 Markdown을 내보냅니다. 각 플랫폼 편집기에서 확인한 뒤 게시하세요.',
+        tag: 'PLATFORM DELIVERY',
+        badge: '게시 준비',
         type: 'normal',
-        details: ['SNS 카드뉴스 패키징', '인라인 에디터 초안 전송', 'wiki/published.md 기록'],
+        details: ['샤오홍슈 문안', '위챗 HTML', '즈후·쥐진 Markdown'],
       },
       {
         stage: '로컬 작업 공간',
@@ -809,7 +809,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     ],
     terminalHeading: '미니멀 CLI & 독립 MCP 서버 · 16개 이상 AI 에이전트 연동',
     terminalSub:
-      '명령어 한 줄로 워크스페이스 생성, 포맷 컴파일, 채널 동시 발행 완료. Claude Code, Codex, Cursor를 위한 표준 MCP 프로토콜 완벽 지원.',
+      'CLI로 작업 공간을 만들고 작품을 편집해 플랫폼별 파일로 내보냅니다. Claude Code, Codex, Cursor는 MCP로 연결할 수 있습니다.',
     terminalScenarios: [
       {
         id: 'init',
@@ -835,19 +835,16 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       },
       {
         id: 'publish',
-        label: '3. 멀티 채널 발행',
-        cmd: 'aimake publish decks/growth.deck.md --channel all --dry-run',
-        desc: '다양한 플랫폼으로의 전송을 시뮬레이션하고 wiki/published.md에 발행 이력을 보관합니다.',
-        output: `[WeChat] Rendering inline HTML & uploading covers... Done
-[Xiaohongshu] Packaging 4-card 3:4 carousel... Ready for sync
-[Zhihu] Formatted column article with citations... Synced
-✔ Appended publishing record to wiki/published.md (Compound leverage +1)`,
+        label: '3. 게시용 파일 준비',
+        cmd: PUBLISH_COMMAND,
+        desc: '플랫폼별 원고는 exports/growth에 저장됩니다. 각 플랫폼 편집기에서 검토하고 게시하세요.',
+        output: PUBLISH_OUTPUT,
       },
       {
         id: 'mcp',
         label: '4. MCP 프로토콜 구동',
         cmd: 'aimake mcp',
-        desc: 'Claude Code나 Cursor에 컴파일, 문체 정돈, 멀티 발행 도구를 제공하는 표준 MCP 서버를 실행합니다.',
+        desc: 'Claude Code나 Cursor에 컴파일, 문체 정돈, 게시 준비 도구를 제공하는 표준 MCP 서버를 실행합니다.',
         output: `[aimake-mcp] Server initialized on stdio (JSON-RPC 2.0)
 [aimake-mcp] Registered 6 tools: aimake_compile_deck, aimake_humanize,
              aimake_publish_content, aimake_remix_template,
@@ -904,7 +901,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
       {
         badge: 'CORE ENGINE · aimake-studio',
         title: 'Aimake Engine · 결정론적 조판 엔진',
-        desc: '헤드리스 멀티모달 렌더링 코어 및 CLI 컴파일러. 로컬 완결형 컴파일, 다중 포맷 출력, 전 채널 자동 배포 지원.',
+        desc: '헤드리스 멀티모달 렌더링 코어 및 CLI 컴파일러. 로컬 완결형 컴파일, 다중 포맷 출력, 플랫폼별 게시 파일 내보내기를 지원합니다.',
         cta: 'Engine 소스코드 보기 ↗',
         href: 'https://github.com/chicogong/aimake-studio',
         isExternal: true,
@@ -2391,6 +2388,8 @@ function sharedSiteCss(): string {
       letter-spacing: var(--tracking-tight);
     }
     .radar-card-head time, .radar-card-head > span { color: var(--muted); font-size: 12px; }
+    .radar-title a { color: inherit; text-decoration: none; }
+    .radar-title a:hover { text-decoration: underline; text-underline-offset: 3px; }
     .radar-foot > a, #radar .section-head > a { color: var(--ink); text-underline-offset: 3px; }
     .radar-summary {
       font-size: 13px;
@@ -2646,8 +2645,6 @@ function renderTopNav(lang: SiteLang, activeSuffix = ''): string {
   </script>`;
 }
 
-type FeaturedNewsWork = FeaturedWork & { news: NewsTopic };
-
 function renderLandingHtml(
   lang: SiteLang,
   templates: MarketplaceTemplateEntry[],
@@ -2762,7 +2759,7 @@ function renderLandingHtml(
           <time datetime="${work.news.publishedAt}">${work.news.publishedAt.slice(5).replace('-', '.')}</time>
           <span>${esc(work.news.publisher)}</span>
         </div>
-        <h3 class="radar-title">${esc(work.title)}</h3>
+        <h3 class="radar-title"><a href="${esc(featuredWorkPagePath(work))}">${esc(work.title)}</a></h3>
         <p class="radar-summary">${esc(work.description[lang])}</p>
       </div>
       <div class="radar-foot">
@@ -2813,12 +2810,12 @@ function renderLandingHtml(
     </div>`,
     `<div class="flywheel-micro-ui">
       <div class="micro-row">
-        <span>WeChat 草稿箱 · 小红书 3:4 · 知乎专栏</span>
-        <span class="micro-pill micro-pill-ok">Synced</span>
+        <span>wechat.html · zhihu.md · juejin.md</span>
+        <span class="micro-pill micro-pill-ok">packaged</span>
       </div>
       <div class="micro-row" style="font-size:10.5px;">
         <span style="color:var(--dim);">wiki/published.md</span>
-        <span class="micro-pill micro-pill-accent">Compound Leverage +1</span>
+        <span class="micro-pill micro-pill-accent">xiaohongshu.txt</span>
       </div>
     </div>`,
   ];
@@ -2880,7 +2877,7 @@ function renderLandingHtml(
     ko: { heading: '추천 작품', cards: '소셜 카드', presentation: '프레젠테이션' },
   }[lang];
   const featuredWorksHtml = featuredWorks.map((work) => `
-    <a class="featured-work" data-news-expires="${newsExpiresAt(work.news)}" href="${esc(featuredWorkUrl(work))}">
+    <a class="featured-work" data-news-expires="${newsExpiresAt(work.news)}" href="${esc(featuredWorkPagePath(work))}">
       <img src="${esc(work.coverUrl)}" alt="" loading="lazy" decoding="async">
       <div class="featured-work-meta"><time datetime="${work.news.publishedAt}">${work.news.publishedAt.slice(5).replace('-', '.')}</time> · ${esc(worksLabels[work.format])} · ${esc(work.aspect)}</div>
       <h3>${esc(work.title)}</h3>
@@ -2927,10 +2924,10 @@ function renderLandingHtml(
       </div>
       ${heroWork ? `
       <figure class="hero-sample" data-news-expires="${newsExpiresAt(heroWork.news)}">
-        <div class="hero-sample-art">
+        <a class="hero-sample-art" href="${esc(featuredWorkPagePath(heroWork))}" aria-label="${esc(heroWork.title)}">
           <img class="hero-sample-cover" src="${esc(heroWork.coverUrl)}" width="768" height="1024" fetchpriority="high" alt="${esc(copy.heroSample.coverAlt)}">
           <img class="hero-sample-checklist" src="${esc(heroWork.secondaryCoverUrl || '')}" width="690" height="920" alt="${esc(copy.heroSample.checklistAlt)}">
-        </div>
+        </a>
         <figcaption>
           <span class="hero-sample-details"><strong>${esc(copy.heroSample.title)}</strong> ${esc(copy.heroSample.details)}</span>
           <a class="hero-sample-link" href="${esc(featuredWorkUrl(heroWork))}">${esc(copy.heroSample.action)} <span aria-hidden="true">↗</span></a>
@@ -3364,6 +3361,18 @@ export async function buildStaticSite(outDir: string, { asOf = new Date() }: { a
   ];
   let pagesWritten = 0;
 
+  // A shared work remains readable after its topic leaves the rolling news list.
+  for (const work of featuredWorks) {
+    if (!work.news || work.news.publishedAt > asOf.toISOString().slice(0, 10)) continue;
+    await writeFeaturedWorkPage(outDir, { ...work, news: work.news });
+    urls.push('https://aimake.cc' + featuredWorkPagePath(work));
+    pagesWritten++;
+    if (work.notes) {
+      urls.push('https://aimake.cc' + work.notes.url);
+      pagesWritten++;
+    }
+  }
+
   // Generate interactive Web Studio & Playground
   const playgroundHtml = await buildWebPlaygroundHtml(templates, PACKAGE_ROOT, {
     brandMark: renderBrandTokenSvg(23, false),
@@ -3543,6 +3552,7 @@ export async function buildStaticSite(outDir: string, { asOf = new Date() }: { a
     source: work.news.publisher,
     url: work.news.sourceUrl,
     discussionUrl: work.news.discussionUrl,
+    workUrl: 'https://aimake.cc' + featuredWorkPagePath(work),
     publishedAt: work.news.publishedAt,
     summary: work.description.zh,
     category: 'ai-tech',

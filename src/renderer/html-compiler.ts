@@ -257,7 +257,7 @@ export async function compileDeckToHtml(
   }));
 
   const payload = {
-    deck: doc,
+    deck: { frontmatter: doc.frontmatter, slides: doc.slides },
     manifest: effectiveManifest,
     options: {
       editable: Boolean(options.editable),

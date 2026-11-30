@@ -20,6 +20,7 @@ import type {
   TemplateCategory,
   TemplateManifest,
 } from '../schema/types.js';
+import { readSlideImage } from '../renderer/cover-image.js';
 import { humanizeText } from '../wiki/humanizer.js';
 
 export const MARKETPLACE_DEFAULT_VERSION = '1.0.0' as const;
@@ -1071,9 +1072,9 @@ export async function remixDeckWithStyle(
     remixed.frontmatter.locale = locale ?? refDoc.frontmatter.locale;
     remixed.frontmatter.fps = refDoc.frontmatter.fps;
     remixed.frontmatter.secondsPerSlide = refDoc.frontmatter.secondsPerSlide;
-    if (refDoc.frontmatter.accentColor && !remixed.frontmatter.accentColor) {
-      remixed.frontmatter.accentColor = refDoc.frontmatter.accentColor;
-    }
+    remixed.frontmatter.accentColor = refDoc.frontmatter.accentColor;
+    remixed.frontmatter.edition = resolvedTemplateId === 'xhs-warm-magazine' && resolvedAspect === '3:4'
+      ? refDoc.frontmatter.edition : undefined;
 
     const refLayouts = refDoc.slides.map((s) => s.layout);
     if (refLayouts.length > 0) {
@@ -1092,6 +1093,8 @@ export async function remixDeckWithStyle(
         return {
           ...slide,
           layout: rhythmicLayout,
+          imagePlacement: rhythmicLayout === 'cover' && slide.imageUrl
+            ? refDoc.slides[idx % refLayouts.length]?.imagePlacement : undefined,
         };
       });
     }
@@ -1119,6 +1122,7 @@ export async function remixDeckWithStyle(
 
     remixed.frontmatter.template = manifest.id;
     remixed.frontmatter.aspect = manifest.aspect;
+    if (manifest.id !== 'xhs-warm-magazine' || manifest.aspect !== '3:4') delete remixed.frontmatter.edition;
     if (locale) {
       remixed.frontmatter.locale = locale;
     } else if (!remixed.frontmatter.locale) {
@@ -1147,6 +1151,14 @@ export async function remixDeckWithStyle(
   const finalOutPath = outDeckPath || defaultRemixOutputPath(targetDeckPath, remixed.frontmatter.template);
   await fs.mkdir(path.dirname(finalOutPath), { recursive: true });
 
+  if (path.dirname(path.resolve(finalOutPath)) !== path.dirname(path.resolve(targetDeckPath))) {
+    for (const slide of remixed.slides) {
+      if (slide.imageUrl?.startsWith('./')) {
+        const image = await readSlideImage(targetDoc, slide);
+        if (image) slide.imageUrl = image;
+      }
+    }
+  }
   const markdown = quoteFrontmatterAspect(serializeDeckMarkdown(remixed));
   await fs.writeFile(finalOutPath, markdown, 'utf8');
   remixed.sourcePath = finalOutPath;

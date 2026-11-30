@@ -309,3 +309,20 @@ it('keeps real publication dates and ranks recent Chinese stories first', () => 
   expect(rankRecentNews(stories, 'zh-CN', now).map((story) => story.title)).toEqual(['中文科技新闻', 'New phone']);
   expect(rankRecentNews(stories, 'all', now).map((story) => story.title)).toEqual(['New phone', '中文科技新闻']);
 });
+
+
+it('uses thirty UTC calendar dates and excludes future instants before limiting the list', () => {
+  const now = Date.parse('2026-11-30T11:37:00Z');
+  const dated = (publishedAt: string) => ({ title: publishedAt, id: publishedAt, source: 'RSS',
+    url: 'https://example.com/' + encodeURIComponent(publishedAt), publishedAt });
+  const dates = ['2026-11-30T11:37:00Z', '2026-11-01T00:00:00Z', '2026-10-31T23:59:59Z', '2026-11-30T11:37:01Z', ''];
+  expect(rankRecentNews(dates.map(dated), 'all', now).map(item => item.publishedAt)).toEqual(dates.slice(0, 2));
+});
+
+it('uses Atom article links and keeps an update-only timestamp out of the published shortlist', () => {
+  const feed = parseFeedXml(`<feed><entry><title>Updated copy</title>
+    <link rel="self" href="https://example.org/api/1"/><link rel="alternate" href="https://example.org/read"/>
+    <updated>2026-11-30T00:00:00Z</updated></entry></feed>`);
+  expect(feed[0]).toMatchObject({ url: 'https://example.org/read', publishedAt: '' });
+  expect(rankRecentNews(feed, 'all', Date.parse('2026-11-30T10:00:00Z'))).toEqual([]);
+});

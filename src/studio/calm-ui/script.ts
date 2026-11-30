@@ -848,7 +848,7 @@ export const CALM_STUDIO_SCRIPT = `
       $('radar-total-badge').textContent = String(items.length);
       status.textContent = '最近检查 ' + new Date(res.checkedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
       if (!items.length) {
-        grid.textContent = cat === 'x' ? 'X 需要官方账号连接。可打开 X，再将原帖链接添加到素材库。' : '暂未获取到近 3 天有发布日期的新闻。';
+        grid.textContent = cat === 'x' ? 'X 需要官方账号连接。可打开 X，再将原帖链接添加到素材库。' : '暂未获取到近 30 天有发布日期的新闻。';
         return;
       }
       grid.innerHTML = items.map((item) =>
@@ -858,6 +858,7 @@ export const CALM_STUDIO_SCRIPT = `
         '</time></div><h4 class="radar-title">' + esc(item.title) + '</h4><p class="radar-summary">' +
         esc(item.summary || '') + '</p><div class="radar-card-foot"><a class="btn btn-sm" href="' +
         esc(item.url) + '" target="_blank" rel="noopener noreferrer">看原文</a>' +
+        (item.discussionUrl && item.discussionUrl !== item.url ? '<a class="btn btn-sm" href="' + esc(item.discussionUrl) + '" target="_blank" rel="noopener noreferrer">看讨论</a>' : '') +
         '<button class="btn btn-sm" data-radar-make="' + esc(item.id) + '">生成草稿</button></div></article>'
       ).join('');
     } catch (err) {
@@ -1019,6 +1020,8 @@ export const CALM_STUDIO_SCRIPT = `
     state.activeManifest = data.activeManifest;
     if (state.workspaceDir !== (data.workspaceDir || '')) {
       resetSourcePreview();
+      $('chat-memory').replaceChildren(new Option('仅使用当前稿', ''));
+      $('chat-memory-label').hidden = true;
       $('export-preview-stage').innerHTML = emptyExportPreview;
       state.workspace = undefined;
       state.skills = null;
@@ -1033,6 +1036,7 @@ export const CALM_STUDIO_SCRIPT = `
       $('cfg-ai-status').textContent = '正在读取当前工作区的模型…';
       document.querySelectorAll('.chat-preset-pill.active').forEach((pill) => pill.classList.remove('active'));
     }
+    if (state.workspaceDir !== data.workspaceDir || state.activeDeckRel !== data.activeDeckRel) $('creative-memory-note').value = '';
     state.workspaceDir = data.workspaceDir || '';
     state.activeDeckRel = data.activeDeckRel || '';
     const sameEditorTarget = state.editorWorkspaceDir === state.workspaceDir && state.editorDeckRel === state.activeDeckRel;
@@ -1059,11 +1063,12 @@ export const CALM_STUDIO_SCRIPT = `
 
   async function refreshWorkspaceAndEcosystem() {
     const epoch = workspaceEpoch;
-    const [wsRes, marketRes, mediaRes, sampleRes] = await Promise.all([
+    const [wsRes, marketRes, mediaRes, sampleRes, memories] = await Promise.all([
       apiJson('/api/workspace').catch(() => null),
       apiJson('/api/market').catch(() => null),
       apiJson('/api/media').catch(() => null),
       apiJson('/api/samples').catch(() => null),
+      apiJson('/api/creative-memories').catch(() => null),
     ]);
     if (epoch !== workspaceEpoch) return;
     if (wsRes) {
@@ -1084,6 +1089,17 @@ export const CALM_STUDIO_SCRIPT = `
     if (mediaRes) {
       state.media = mediaRes.items || [];
       state.exportBaseDir = mediaRes.exportBaseDir || '';
+    }
+    if (memories) {
+      const select = $('chat-memory');
+      const selected = select.value;
+      const choices = memories.items.map(item => {
+        const label = [item.title, item.date, item.editorNotePreview].filter(Boolean).join(' · ');
+        return new Option(label, item.record);
+      });
+      select.replaceChildren(new Option('仅使用当前稿', ''), ...choices);
+      if (memories.items.some(item => item.record === selected)) select.value = selected;
+      $('chat-memory-label').hidden = memories.items.length === 0;
     }
     if (sampleRes) state.samples = sampleRes.items || [];
     registerWorkspaceTab();
@@ -1374,6 +1390,7 @@ export const CALM_STUDIO_SCRIPT = `
       activeBtn = $('btn-export-mp4-narrated');
     } else {
       const btnMap = {
+        html: $('btn-export-html'),
         png: $('btn-export-png'),
         pdf: $('btn-export-pdf'),
         pptx: $('btn-export-pptx'),
@@ -2183,6 +2200,7 @@ export const CALM_STUDIO_SCRIPT = `
           workspaceDir: state.workspaceDir,
           deckRel: state.activeDeckRel,
           backend,
+          memoryRecord: $('chat-memory').value || undefined,
           history: state.chatHistory.slice(-6),
         }),
       });
@@ -3069,6 +3087,7 @@ export const CALM_STUDIO_SCRIPT = `
       await runExport('wechat');
     } catch (_) {}
   });
+  $('btn-export-html').addEventListener('click', () => runExport('html'));
   $('btn-export-png').addEventListener('click', () => runExport('png'));
   $('btn-export-pdf').addEventListener('click', () => runExport('pdf'));
   $('btn-export-pptx').addEventListener('click', () => runExport('pptx'));
@@ -3084,9 +3103,11 @@ export const CALM_STUDIO_SCRIPT = `
   }
   $('btn-compound-wiki').addEventListener('click', async () => {
     try {
-      await apiJson('/api/media/compound', { method: 'POST', body: JSON.stringify({}) });
+      await apiJson('/api/media/compound', { method: 'POST', body: JSON.stringify({
+        editorNote: $('creative-memory-note').value, workspaceDir: state.workspaceDir, deckRel: state.activeDeckRel,
+      }) });
       await refreshWorkspaceAndEcosystem();
-      showToast('已将成品摘要沉淀回工作区知识库，完成复利闭环');
+      showToast('已保存本期记录，可在分镜助手里选择参考。');
     } catch (err) {
       showToast('归档失败：' + err.message);
     }
@@ -3434,8 +3455,7 @@ export const CALM_STUDIO_SCRIPT = `
   syncPreferences(true);
   initAppearance();
   Promise.all([
-    refreshState(true),
-    refreshWorkspaceAndEcosystem(),
+    refreshState(true).then(() => refreshWorkspaceAndEcosystem()),
     checkCapCutStatus(),
   ])
     .then(() => connectLiveEvents())

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { listCreativeMemories, readCreativeMemory } from './wiki/creative-memory.js';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
@@ -7,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
-import type { AspectRatio, DeckDocument, ExportFormat, SupportedLocale } from './schema/types.js';
+import type { AspectRatio, DeckDocument, ExportFormat, RadarItem, SupportedLocale } from './schema/types.js';
 import { parseDeckMarkdown, serializeDeckMarkdown } from './renderer/deck-parser.js';
 import { importExternalMarkdownDeck } from './renderer/importers.js';
 import { listTemplates } from './renderer/html-compiler.js';
@@ -33,7 +34,8 @@ import {
   verifyDeckCitationsAgainstVault,
 } from './wiki/wiki-engine.js';
 import {
-  CURATED_TREND_FIXTURES,
+  RADAR_SOURCES,
+  rankRecentNews,
   generateDeckFromRadarItem,
   runTrendRadar,
 } from './radar/radar-engine.js';
@@ -584,9 +586,25 @@ wikiCmd
         depth,
         maxWords: Number(opts.maxWords) || 2000,
       });
-      printResult(res, opts.json, res.markdown);
+      printResult({ bundle: res.bundle, markdown: res.markdown, estimatedTokens: res.estimatedTokens }, opts.json, res.markdown);
     }
   );
+
+wikiCmd
+  .command('memories <vaultDir>')
+  .description('List saved creative work or read one editorial record')
+  .option('--record <path>', 'Relative outputs/...md path returned by the list')
+  .option('--json', 'Emit machine-readable JSON')
+  .action(async (vaultDir: string, opts: { record?: string; json?: boolean }) => {
+    const root = path.resolve(vaultDir);
+    if (opts.record) {
+      const item = await readCreativeMemory(root, opts.record);
+      printResult(item, opts.json, item.markdown);
+    } else {
+      const items = await listCreativeMemories(root);
+      printResult(items, opts.json, items.map(item => item.title + ' · ' + item.record).join('\n'));
+    }
+  });
 
 wikiCmd
   .command('report <vaultDir>')
@@ -909,16 +927,17 @@ personaCmd
 
 program
   .command('radar [idOrIndex]')
-  .description('Live multi-source engagement radar & 1-click deck generation (Polymarket, Reddit, HN, GitHub, DailyHot, X)')
+  .description('Collect dated news and discussions from the last 30 UTC calendar days and draft a cited manuscript')
   .option('-c, --category <cat>', 'Filter category (all, real-discussion, prediction, x, ai-tech, social, creative, dev)', 'all')
-  .option('--sources <list>', 'Comma-separated sources (polymarket,reddit,hackernews,github,dailyhot,x,rss)', 'polymarket,reddit,hackernews,github,dailyhot,x')
+  .option('--sources <list>', 'Comma-separated sources: rss, hackernews, github, reddit, dailyhot, polymarket (x requires an external feed)')
+  .option('--from <file>', 'Use a saved radar --json shortlist to select the same topic without a network refresh')
   .option('--rss <urls>', 'Comma-separated RSS/Atom feed URLs')
   .option('--keywords <words>', 'Comma-separated filter keywords')
-  .option('--min-authenticity <score>', 'Minimum anti-SEO authenticity weight score (0-100)', '0')
+  .option('--min-authenticity <score>', 'Minimum source-ranking heuristic (0-100)', '0')
   .option('--limit <n>', 'Max items', '10')
   .option('-m, --make', 'Generate deck from the specified item')
   .option('-t, --template <name>', 'Override design template (e.g. apple-bento-launch)')
-  .option('-a, --aspect <ratio>', 'Target aspect ratio (3:4, 16:9, 4:5, 9:16)', '3:4')
+  .option('-a, --aspect <ratio>', 'Target aspect ratio (3:4, 16:9, 4:5, 9:16)')
   .option('-o, --out <path>', 'Output path for generated .deck.md')
   .option('--json', 'Emit machine-readable JSON')
   .action(
@@ -926,7 +945,8 @@ program
       idOrIndex: string | undefined,
       opts: {
         category?: string;
-        sources: string;
+        sources?: string;
+        from?: string;
         rss?: string;
         keywords?: string;
         minAuthenticity?: string;
@@ -941,25 +961,40 @@ program
       if (opts.minAuthenticity && (isNaN(Number(opts.minAuthenticity)) || Number(opts.minAuthenticity) < 0 || Number(opts.minAuthenticity) > 100)) {
         throw new CliError('Invalid min-authenticity score: must be a number between 0 and 100', EXIT_CODES.INVALID_ARGUMENTS);
       }
-      const items = await runTrendRadar({
-        category: opts.category,
-        sources: opts.sources.split(',').map((s) => s.trim()) as any,
-        rssUrls: opts.rss ? opts.rss.split(',').map((s) => s.trim()) : undefined,
-        keywords: opts.keywords ? opts.keywords.split(',').map((s) => s.trim()) : undefined,
-        limit: Number(opts.limit) || 10,
-        minAuthenticity: opts.minAuthenticity ? Number(opts.minAuthenticity) : undefined,
-      });
+      const limit = Number(opts.limit);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+        throw new CliError('limit must be an integer between 1 and 100', EXIT_CODES.INVALID_ARGUMENTS);
+      }
+      const sources = opts.sources?.split(',').map((s) => s.trim()) || (opts.rss ? ['rss'] : undefined);
+      if (sources?.some(source => !RADAR_SOURCES.some(known => known === source))) {
+        throw new CliError('Unknown radar source', EXIT_CODES.INVALID_ARGUMENTS);
+      }
+      let items: RadarItem[];
+      if (opts.from) {
+        const saved = JSON.parse(await fs.readFile(path.resolve(opts.from), 'utf8'));
+        if (!Array.isArray(saved) || saved.some(item => !item || typeof item !== 'object' || typeof item.title !== 'string')) {
+          throw new CliError('Expected a radar --json shortlist', EXIT_CODES.INVALID_ARGUMENTS);
+        }
+        items = idOrIndex || opts.make ? saved : saved.filter(item => rankRecentNews([item], 'all').length).slice(0, limit);
+      } else {
+        items = await runTrendRadar({
+          category: opts.category,
+          sources: sources as Array<typeof RADAR_SOURCES[number]> | undefined,
+          rssUrls: opts.rss?.split(',').map((s) => s.trim()),
+          keywords: opts.keywords?.split(',').map((s) => s.trim()),
+          limit,
+          minAuthenticity: Number(opts.minAuthenticity || 0),
+        });
+      }
 
       // If user passed an ID or 1-based index to generate:
       if (idOrIndex || opts.make) {
-        let targetItem: any;
+        let targetItem: (typeof items)[number] | undefined;
         if (idOrIndex && /^\d+$/.test(idOrIndex)) {
           const idx = parseInt(idOrIndex, 10) - 1;
           targetItem = items[idx];
         } else if (idOrIndex) {
-          targetItem =
-            items.find((it) => it.id === idOrIndex || it.url === idOrIndex) ||
-            CURATED_TREND_FIXTURES.find((it) => it.id === idOrIndex || it.url === idOrIndex);
+          targetItem = items.find((it) => it.id === idOrIndex || it.url === idOrIndex);
         }
         if (idOrIndex && !targetItem) {
           throw new CliError(`No matching radar items found for id or index: "${idOrIndex}"`, EXIT_CODES.NOT_FOUND);
@@ -971,6 +1006,10 @@ program
           throw new CliError('No radar items available to generate deck from.', EXIT_CODES.NOT_FOUND);
         }
 
+        if (opts.from && !rankRecentNews([targetItem], 'all').length) {
+          throw new CliError('The selected record has no valid source and date within the last 30 days.', EXIT_CODES.INVALID_ARGUMENTS);
+        }
+
         const { deckMarkdown, template, aspectRatio, title } = generateDeckFromRadarItem(targetItem, {
           template: opts.template,
           aspectRatio: opts.aspect as '3:4' | '16:9' | undefined,
@@ -980,7 +1019,7 @@ program
         const defaultOut = path.join(process.cwd(), `${slug}.deck.md`);
         const outPath = path.resolve(process.cwd(), opts.out || defaultOut);
         await fs.mkdir(path.dirname(outPath), { recursive: true });
-        await fs.writeFile(outPath, deckMarkdown, 'utf8');
+        await fs.writeFile(outPath, deckMarkdown, { encoding: 'utf8', flag: opts.out ? 'w' : 'wx' });
 
         const rel = path.relative(process.cwd(), outPath);
         const result = {
@@ -1010,13 +1049,13 @@ program
       }
 
       const human = [
-        `🔥 Aimake Radar · 实时热点与创作灵感 (${items.length} 条):`,
+        `Aimake Radar · 近 30 天的选题（${items.length} 条）`,
         ``,
         ...items.map((it, i) => {
           const hot = it.hotness ? ` (${it.hotness})` : '';
           const tpl = it.suggestedTemplate ? ` [建议模板: ${it.suggestedTemplate}]` : '';
-          const auth = it.authenticityScore ? ` [🛡️ 真实度: ${it.authenticityScore}%]` : '';
-          return `${i + 1}. [${it.source}] ${it.title}${hot}${auth}${tpl}\n   URL: ${it.url}\n   Summary: ${(it.summary || '').slice(0, 75)}...`;
+          const discussion = it.discussionUrl && it.discussionUrl !== it.url ? `\n   讨论 ${it.discussionUrl}` : '';
+          return `${i + 1}. ${it.publishedAt.slice(0, 10)} · ${it.source} · ${it.title}${hot}${tpl}\n   ${it.url}${discussion}`;
         }),
         ``,
         `💡 极速生成作品:`,
@@ -1038,6 +1077,7 @@ program
   .option('-t, --template <id>', 'Override template ID')
   .option('-l, --locale <loc>', 'Override locale (zh-CN, zh-TW, en, ja, ko, es)')
   .option('--vault <dir>', 'Optional Wiki vault directory for automatic compound write-back')
+  .option('--editor-note <text>', 'Editorial decision or follow-up to save with --vault')
   .option('--fps <n>', 'Frames per second for mp4 export')
   .option('--seconds-per-slide <n>', 'Seconds per slide for mp4 export')
   .option('--narrate <provider>', 'Synthesize audio narration & SRT for mp4/capcut: offline-fixture | tencent-tccli')
@@ -1053,6 +1093,7 @@ program
         template?: string;
         locale?: SupportedLocale;
         vault?: string;
+        editorNote?: string;
         fps?: string;
         secondsPerSlide?: string;
         narrate?: 'offline-fixture' | 'tencent-tccli';
@@ -1126,7 +1167,7 @@ program
 
       let compoundedPath: string | undefined;
       if (opts.vault) {
-        compoundedPath = await compoundOutputToWiki(path.resolve(opts.vault), doc, artifacts);
+        compoundedPath = await compoundOutputToWiki(path.resolve(opts.vault), doc, artifacts, opts.editorNote);
       }
 
       printResult(
@@ -1405,15 +1446,17 @@ program
 
 program
   .command('publish <file>')
-  .description('Package and cross-post a Markdown article or .deck.md to WeChat, Zhihu, Juejin, Xiaohongshu, and Wechatsync manifest')
+  .description('Prepare a local publication kit from a manuscript, preserving sources, artwork and a delivery receipt')
   .option('-t, --target <targets>', 'Comma-separated target platforms: wechat | zhihu | juejin | xiaohongshu | pack | all', 'all')
-  .option('--draft', 'Keep as draft in platform draft box (default: true)', true)
-  .option('--no-draft', 'Publish directly if supported')
-  .option('--browser', 'Automate publishing via local Chrome session (port 9222)')
+  .option('--draft', 'Prepare local channel drafts (default)', true)
+  .option('--no-draft', 'Request direct platform publishing (currently unsupported)')
+  .option('--browser', 'Open supported platform editors for handoff using a local Chrome session')
   .option('--port <n>', 'Local Chrome remote debugging port', '9222')
-  .option('--out <dir>', 'Custom output bundle directory')
+  .option('-w, --workspace <dir>', 'Workspace for the manuscript, delivery files and journal')
+  .option('--out <dir>', 'Output directory, relative to the workspace when specified')
+  .option('--editor-note <text>', 'Remember an editorial decision for the next deck in this workspace')
   .option('--tags <tags>', 'Comma-separated tags for Juejin/XHS')
-  .option('--category <category>', 'Article category (default: 人工智能)')
+  .option('--category <category>', 'Article category')
   .option('--topics <topics>', 'Comma-separated topics for Zhihu')
   .option('--json', 'Emit machine-readable JSON')
   .action(async (file: string, opts: {
@@ -1422,6 +1465,8 @@ program
     browser?: boolean;
     port?: string;
     out?: string;
+    workspace?: string;
+    editorNote?: string;
     tags?: string;
     category?: string;
     topics?: string;
@@ -1434,6 +1479,8 @@ program
 
     const res = await publishContent(file, {
       targets,
+      workspaceDir: opts.workspace,
+      editorNote: opts.editorNote,
       draft: opts.draft,
       browser: opts.browser,
       chromePort,
@@ -1449,6 +1496,9 @@ program
       `  Title: ${res.title}`,
       `  Source: ${res.sourceFile}`,
       `  Bundle: ${res.bundleDir}`,
+      `  Delivery receipt: ${res.receiptPath}`,
+      ...(res.memoryRecord ? [`  Creative memory: ${res.memoryRecord}`] : []),
+      ...[res.memoryError, res.journalError].filter(Boolean),
       `  Channels:`,
       ...res.results.map((r) => `    • [${r.platform}] ${r.status}: ${r.message || r.filePath || r.url || 'OK'}`),
     ];
@@ -1635,7 +1685,7 @@ program
 
     let nextStep = 'aimake intake <url-or-file>';
     if (f.currentStage === 'deliver') {
-      nextStep = 'All stages complete! Run `aimake publish <file>` to cross-post or `aimake studio` to refine.';
+      nextStep = 'All stages complete! Run `aimake publish <file>` to prepare a delivery kit or `aimake studio` to refine.';
     } else if (f.currentStage === 'stage') {
       nextStep = `Run \`aimake publish ${summary.decks[0]?.relativePath || 'decks/*.deck.md'}\` or \`aimake studio\``;
     } else if (f.currentStage === 'author') {

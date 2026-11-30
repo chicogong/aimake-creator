@@ -22,8 +22,7 @@ test('Aimake Studio: Real AI API Chat Config, Live Diff/Rollback, Non-Overlappin
       const chunks: Buffer[] = [];
       for await (const c of req) chunks.push(Buffer.from(c));
       const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      const lastMsg = payload.messages?.[payload.messages.length - 1]?.content || '';
-      receivedPrompts.push(lastMsg);
+      receivedPrompts.push(payload.messages.map((message: { content: string }) => message.content).join('\n'));
 
       const reply = [
         'SUMMARY: 重构当前页为实测性能指标对比',
@@ -60,8 +59,13 @@ test('Aimake Studio: Real AI API Chat Config, Live Diff/Rollback, Non-Overlappin
   });
 
   try {
+    const note = '本栏目保留刊尾出处，标题只用一个动词。';
+    const saved = await page.request.post(studio.url + '/api/media/compound', { data: { editorNote: note } });
+    expect(saved.ok()).toBe(true);
+    const { record } = await saved.json();
     await page.goto(studio.url);
     await expect(page.locator('#workspace-name-label')).toBeVisible();
+    await expect(page.locator('#chat-memory option')).toHaveCount(2);
 
     // 1. Verify Stage Auto-Fit scales 3:4 card smoothly inside viewport without clipping header/footer
     const frameBox = await page.locator('#preview-frame').boundingBox();
@@ -102,6 +106,7 @@ test('Aimake Studio: Real AI API Chat Config, Live Diff/Rollback, Non-Overlappin
     expect(await fs.readFile(deckPath, 'utf8')).toBe(original);
     expect(receivedPrompts.length).toBe(1);
     expect(receivedPrompts[0]).toContain('把当前页改成实测性能指标对比');
+    expect(receivedPrompts[0]).not.toContain(note);
 
     await page.getByRole('button', { name: '应用改稿', exact: true }).click();
     await expect(page.locator('.chat-rollback-btn')).toBeVisible();
@@ -129,6 +134,11 @@ test('Aimake Studio: Real AI API Chat Config, Live Diff/Rollback, Non-Overlappin
 
     await page.locator('#btn-next-slide').click();
     await expect(page.locator('#chat-active-slide-badge')).toContainText('03/04');
+    await page.locator('#chat-mode-selector').selectOption('api');
+    await page.locator('#chat-memory').selectOption(record);
+    await page.locator('#chat-input').fill('请参考上一期的编辑决定，重写这一页的标题。');
+    await page.locator('#btn-chat-send').click();
+    await expect.poll(() => receivedPrompts.at(-1)).toContain(note);
   } finally {
     await studio.close();
     await new Promise<void>((resolve) => mockLlmServer.close(() => resolve()));

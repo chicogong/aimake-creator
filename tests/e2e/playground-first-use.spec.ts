@@ -7,7 +7,7 @@ import { buildStaticSite } from '../../src/site/site-builder.js';
 import { parseDeckMarkdown } from '../../src/renderer/deck-parser.js';
 import { compileDeckToHtml } from '../../src/renderer/html-compiler.js';
 import { readCoverImage } from '../../src/renderer/cover-image.js';
-import { CURATED_TECH_SAMPLES, recentNews } from '../../src/samples/catalog.js';
+import { CURATED_TECH_SAMPLES, newsExpiresAt, recentNews } from '../../src/samples/catalog.js';
 import { startStudioServer } from '../../src/studio/studio-server.js';
 
 const portraitDraft = [
@@ -34,25 +34,16 @@ const asOf = new Date('2026-11-30T12:00:00Z');
 test.beforeAll(async () => {
   outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-playground-'));
   await buildStaticSite(outDir, { asOf });
-  const files: Record<string, { path: string; type: string }> = {
-    '/': { path: 'index.html', type: 'text/html; charset=utf-8' },
-    '/playground/': { path: 'playground/index.html', type: 'text/html; charset=utf-8' },
-    '/samples/news-bonsai-27b/compression.jpg': { path: 'samples/news-bonsai-27b/compression.jpg', type: 'image/jpeg' },
-    '/samples/news-genie-4/weather-shift.jpg': { path: 'samples/news-genie-4/weather-shift.jpg', type: 'image/jpeg' },
-    ...Object.fromEntries(CURATED_TECH_SAMPLES.flatMap(work =>
-      [work.cover, work.secondaryCover].filter((file): file is string => Boolean(file))
-        .map(file => ['/brand/' + file, { path: 'brand/' + file, type: 'image/webp' }])
-    )),
+  const types: Record<string, string> = {
+    '.html': 'text/html; charset=utf-8', '.md': 'text/markdown; charset=utf-8',
+    '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
   };
   server = createServer(async (req, res) => {
-    const route = files[new URL(req.url || '/', 'http://localhost').pathname];
-    if (!route) {
-      res.writeHead(404).end();
-      return;
-    }
+    const pathname = new URL(req.url || '/', 'http://localhost').pathname;
+    const file = path.join(outDir, pathname.endsWith('/') ? pathname + 'index.html' : pathname);
     try {
-      const content = await fs.readFile(path.join(outDir, route.path));
-      res.writeHead(200, { 'Content-Type': route.type }).end(content);
+      const content = await fs.readFile(file);
+      res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }).end(content);
     } catch {
       res.writeHead(404).end();
     }
@@ -164,8 +155,74 @@ test('photo essay keeps live text and embeds both photos in the offline web and 
   expect(network).toEqual([]);
 });
 
+test('a radar topic opens its shareable work with sources and remixes the complete story', async ({ page, context }) => {
+  await page.clock.setFixedTime(asOf);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(baseUrl);
+  const path = '/works/genie-4-weather/';
+  await expect(page.locator('#works a', { hasText: '让雨停下来' })).toHaveAttribute('href', path);
+  await page.locator('#radar').getByRole('link', { name: '让雨停下来' }).click();
+  await expect(page).toHaveURL(baseUrl + path);
+  await expect(page.locator('.photo-essay')).toHaveCount(4);
+  await expect.poll(() => page.locator('.work-nav').evaluate(el => el.getBoundingClientRect().width)).toBe(366);
+  await expect.poll(() => page.locator('.photo-essay').first().evaluate(el => el.getBoundingClientRect().width)).toBeCloseTo(366, 0);
+  await expect.poll(() => page.locator('.cover-backdrop').evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('[property="og:url"]')).toHaveAttribute('content', 'https://aimake.cc' + path);
+  await expect(page.locator('[property="og:image"]')).toHaveAttribute('content', 'https://aimake.cc/brand/showcase/genie-4-weather.webp');
+  await expect(page.getByRole('link', { name: 'Google DeepMind · 发布原文' })).toHaveAttribute('href', /^https:\/\/blog.google\//);
+  await page.getByRole('button', { name: '复制链接' }).click();
+  await expect(page.getByRole('button', { name: '已复制' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(baseUrl + path);
+  await page.getByRole('link', { name: '做同款' }).click();
+  await expect(page).toHaveURL(/sample=genie_4_weather/);
+  const preview = page.frameLocator('#preview-frame');
+  await expect(preview.getByRole('heading', { name: '让雨停下来' })).toBeVisible();
+  await page.locator('#pg-next-slide').click();
+  await expect(preview.getByRole('heading', { name: '在场景里直接改天气' })).toBeVisible();
+});
+
+test('the Cygnus reader and its remix keep both NASA photographs in the exported manuscript', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(baseUrl + '/works/cygnus-xl/');
+  const photos = [
+    { slide: 0, file: 'launch.jpg' },
+    { slide: 2, file: 'ohalo.jpg' },
+  ];
+  for (const { slide, file } of photos) {
+    const picture = page.locator('.photo-essay').nth(slide).locator('img');
+    await expect(picture).toHaveAttribute('src', '/samples/news-cygnus-xl/' + file);
+    await expect.poll(() => picture.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(500);
+  }
+  await expect(page.locator('.essay-figure figcaption')).toContainText('Ohalo III');
+  await page.getByRole('link', { name: '做同款' }).click();
+  await expect(page).toHaveURL(/sample=cygnus_xl/);
+  const preview = page.frameLocator('#preview-frame');
+  for (const { slide, file } of photos) {
+    if (slide > 0) {
+      await page.locator('#pg-next-slide').click();
+      await page.locator('#pg-next-slide').click();
+    }
+    const picture = preview.getByRole('img');
+    await expect(picture).toHaveAttribute('src', baseUrl + '/samples/news-cygnus-xl/' + file);
+    await expect.poll(() => picture.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(500);
+  }
+  await page.locator('#btn-open-export').click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#btn-drawer-download-md button').click(),
+  ]);
+  const markdown = await fs.readFile((await download.path())!, 'utf8');
+  const exported = parseDeckMarkdown(markdown);
+  for (const { slide, file } of photos) {
+    const original = await fs.readFile(path.join('examples/news-cygnus-xl/assets', file));
+    expect(exported.slides[slide]!.imageUrl === 'data:image/jpeg;base64,' + original.toString('base64')).toBe(true);
+  }
+});
+
 test('expires news in an existing site build while keeping explicit sample links usable', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-12-24T00:00:00Z'));
+  const latest = recentNews(CURATED_TECH_SAMPLES, asOf)[0]!;
+  await page.clock.setFixedTime(new Date(newsExpiresAt(latest.news)));
   await page.goto(baseUrl);
   await expect(page.locator('#works')).toBeHidden();
   await expect(page.locator('#news-empty')).toBeVisible();
@@ -233,7 +290,19 @@ test('sources appear as a quiet action only when the manuscript has citations', 
   await sources.click();
   const drawer = page.getByRole('complementary', { name: '作品来源' });
   await expect(drawer.getByRole('listitem')).toHaveCount(3);
-  await expect(drawer.getByRole('link').first()).toHaveAttribute('href', /sources\/fact-check\.md#L5-L8$/);
+  const firstNote = drawer.getByRole('link', { name: '编辑核验稿 · L5–8' });
+  await expect(firstNote).toHaveAttribute('href', baseUrl + '/works/bonsai-27b/sources/#L5-L8');
+  const [notes] = await Promise.all([page.waitForEvent('popup'), firstNote.click()]);
+  await expect(notes.locator(':target')).toHaveAttribute('id', 'L5-L8');
+  await expect(notes.getByRole('heading', { name: '发布与容量' })).toBeInViewport();
+  await expect(notes.locator('#L8')).toHaveCSS('background-color', 'rgb(217, 233, 217)');
+  await expect(notes.locator('#L9')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(notes.getByRole('link', { name: '发布原文' })).toHaveAttribute('href', /^https:\/\/prismml.com/);
+  await notes.getByRole('link', { name: '← 27B 只占 5.9 GB？' }).click();
+  await expect(notes).toHaveURL(baseUrl + '/works/bonsai-27b/');
+  await notes.locator('#aimake-deck-root').getByRole('link', { name: '编辑核验稿 · L10–13' }).click();
+  await expect(notes.locator(':target')).toHaveAttribute('id', 'L10-L13');
+  await notes.close();
   await page.keyboard.press('Escape');
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
   await expect(sources).toBeFocused();
@@ -247,6 +316,48 @@ test('sources appear as a quiet action only when the manuscript has citations', 
   ));
   await page.getByRole('button', { name: '来源 (1)', exact: true }).click();
   await expect(drawer.getByRole('link')).toHaveAttribute('href', 'https://example.org/note');
+});
+
+test('WeChat copy reports rich text, plain Markdown and blocked clipboard accurately', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(baseUrl + '/playground/?sample=cygnus_xl');
+  await page.locator('#pg-next-slide').click();
+  const copy = page.locator('#btn-copy-wechat');
+  const toast = page.locator('#toast');
+  await copy.click();
+  await expect(toast).toContainText('已复制微信公众号富文本');
+  const result = await page.evaluate(async () => {
+    const item = (await navigator.clipboard.read())[0]!;
+    const html = await (await item.getType('text/html')).text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return [...doc.querySelectorAll<HTMLElement>('.aimake-slide')].map(slide => ({
+      title: slide.querySelector('h1')?.textContent, hidden: slide.style.display === 'none',
+    }));
+  });
+  expect(result).toHaveLength(4);
+  expect(result.some(slide => slide.hidden)).toBe(false);
+  expect(result[2]!.title).toContain('怎么给根浇水');
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: { writeText: navigator.clipboard.writeText.bind(navigator.clipboard) },
+    });
+  });
+  await copy.click();
+  await expect(toast).toContainText('已复制 Markdown 原稿');
+  await page.evaluate(() => { Reflect.deleteProperty(navigator, 'clipboard'); });
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await page.locator('#md-input').inputValue());
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      write: () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError')),
+    } });
+  });
+  await copy.click();
+  await expect(toast).toContainText('复制失败，请检查浏览器的剪贴板权限');
+  await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined }); });
+  await copy.click();
+  await expect(toast).toContainText('当前浏览器无法访问剪贴板');
 });
 
 test('linked presentation wins over an old draft and offers recovery', async ({ page }) => {

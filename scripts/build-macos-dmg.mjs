@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -13,6 +13,12 @@ const repoRoot = path.resolve(__dirname, '..');
 async function verifyInstalledApp(appPath, workspace) {
   const resources = path.join(appPath, 'Contents', 'Resources');
   const cli = path.join(resources, 'dist', 'cli.js');
+  for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) {
+    const original = await fs.readFile(path.join(repoRoot, file));
+    if (!(await fs.readFile(path.join(resources, file))).equals(original)) {
+      throw new Error('Installer license file differs from the source: ' + file);
+    }
+  }
   const localModules = path.join(await fs.realpath(resources), 'node_modules') + path.sep;
   const playwright = createRequire(cli).resolve('playwright/package.json');
   const playwrightCore = createRequire(playwright).resolve('playwright-core/package.json');
@@ -42,19 +48,39 @@ async function verifyInstalledApp(appPath, workspace) {
     'utf8'
   );
 
-  const env = { ...process.env, PATH: '/usr/bin:/bin:/usr/sbin:/sbin' };
-  delete env.NODE_PATH;
-  delete env.NODE_OPTIONS;
+  const testHome = path.join(workspace, 'home');
+  await fs.mkdir(testHome);
+  const env = { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', HOME: testHome, XDG_CONFIG_HOME: path.join(testHome, '.config') };
   const opts = { cwd: workspace, env, encoding: 'utf8', timeout: 20_000 };
   execFileSync(process.execPath, [cli, '--version'], opts);
   execFileSync(process.execPath, [cli, 'render', deck, '-f', 'html', '-o', output], opts);
   if (!(await fs.readFile(output, 'utf8')).includes(displayTitle)) {
     throw new Error('The installed CLI did not render the verification deck.');
   }
+  const agentDir = path.join(workspace, 'creator');
+  execFileSync(process.execPath, [cli, 'workspace', 'agents', agentDir, '--configure', '--json'], opts);
+  const config = JSON.parse(await fs.readFile(path.join(agentDir, 'opencode.json'), 'utf8'));
+  const command = config.mcp.servers.aimake.command;
+  if (command[0] !== 'node' || await fs.realpath(command[1]) !== await fs.realpath(cli) || command[2] !== 'mcp') {
+    throw new Error('OpenCode must use the CLI from the installed app.');
+  }
+  const pluginFile = path.join(agentDir, '.opencode', 'plugins', 'aimake-live-sync.js');
+  const { default: plugin } = await import(pathToFileURL(pluginFile).href);
+  let hookName;
+  let disposed = false;
+  const cleanup = await plugin.setup({
+    location: { directory: agentDir },
+    tool: { hook(name) { hookName = name; return { dispose() { disposed = true; } }; } },
+  });
+  cleanup();
+  if (plugin.id !== 'aimake.live-sync' || hookName !== 'execute.after' || !disposed) {
+    throw new Error('The installed app did not materialize a working OpenCode v2 hook.');
+  }
   execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', appPath]);
+  process.stdout.write(`Verified ${path.basename(appPath)}: bundled renderer, OpenCode v2 hook and package-local MCP command.\n`);
 }
 
-async function verifyInstallers(dmgFile, zipFile) {
+async function verifyInstallers(dmgFile, zipFile, appName) {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-installer-check-'));
   const mount = path.join(temp, 'mount');
   const expanded = path.join(temp, 'zip');
@@ -64,10 +90,10 @@ async function verifyInstallers(dmgFile, zipFile) {
     execFileSync('/usr/bin/hdiutil', ['verify', dmgFile]);
     execFileSync('/usr/bin/hdiutil', ['attach', '-readonly', '-nobrowse', '-mountpoint', mount, dmgFile]);
     mounted = true;
-    await verifyInstalledApp(path.join(mount, 'Aimake.app'), path.join(temp, 'dmg-workspace'));
+    await verifyInstalledApp(path.join(mount, appName + '.app'), path.join(temp, 'dmg-workspace'));
 
     execFileSync('/usr/bin/ditto', ['-x', '-k', zipFile, expanded]);
-    await verifyInstalledApp(path.join(expanded, 'Aimake.app'), path.join(temp, 'zip-workspace'));
+    await verifyInstalledApp(path.join(expanded, appName + '.app'), path.join(temp, 'zip-workspace'));
   } finally {
     if (mounted) execFileSync('/usr/bin/hdiutil', ['detach', mount]);
     await fs.rm(temp, { recursive: true, force: true });
@@ -83,15 +109,17 @@ async function main() {
   const pkg = JSON.parse(await fs.readFile(pkgJsonPath, 'utf8'));
   const version = String(pkg.version || '2.0.0');
 
-  const { values } = parseArgs({ options: { out: { type: 'string' } } });
+  const { values } = parseArgs({ options: { out: { type: 'string' }, dev: { type: 'boolean' } } });
+  const appName = values.dev ? 'Aimake Dev' : 'Aimake';
+  const fileStem = appName.replaceAll(' ', '-') + '-v' + version + '-macOS';
   const outDir = path.resolve(values.out ?? path.join(repoRoot, 'dist-desktop'));
-  const appPath = path.join(outDir, 'Aimake.app');
-  const dmgRoot = path.join(outDir, 'dmg-staging');
-  const dmgFile = path.join(outDir, `Aimake-v${version}-macOS.dmg`);
-  const zipFile = path.join(outDir, `Aimake-v${version}-macOS.zip`);
+  const appPath = path.join(outDir, appName + '.app');
+  const dmgRoot = path.join(outDir, values.dev ? 'dmg-dev-staging' : 'dmg-staging');
+  const dmgFile = path.join(outDir, fileStem + '.dmg');
+  const zipFile = path.join(outDir, fileStem + '.zip');
 
-  process.stdout.write(`Step 1: Building native Aimake.app bundle...\n`);
-  execFileSync(process.execPath, [path.join(__dirname, 'build-macos-app.mjs'), '--out', outDir], {
+  process.stdout.write(`Step 1: Building native ${appName}.app bundle...\n`);
+  execFileSync(process.execPath, [path.join(__dirname, 'build-macos-app.mjs'), '--out', outDir, ...(values.dev ? ['--dev'] : [])], {
     stdio: 'inherit',
     cwd: repoRoot,
   });
@@ -118,7 +146,7 @@ async function main() {
     [
       'create',
       '-volname',
-      `Aimake Studio v${version}`,
+      `${values.dev ? appName : 'Aimake Studio'} v${version}`,
       '-srcfolder',
       dmgRoot,
       '-ov',
@@ -138,7 +166,7 @@ async function main() {
   execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', appPath, zipFile]);
 
   process.stdout.write('\nStep 5: Verifying bundled runtime in the actual DMG and ZIP...\n');
-  await verifyInstallers(dmgFile, zipFile);
+  await verifyInstallers(dmgFile, zipFile, appName);
 
   const dmgStat = await fs.stat(dmgFile);
   const zipStat = await fs.stat(zipFile);

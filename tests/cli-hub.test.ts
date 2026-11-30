@@ -166,6 +166,23 @@ locale: "zh-CN"
       }
     });
 
+    it('reopens a saved radar shortlist in its original order and creates the chosen draft offline', async () => {
+      const saved = path.join(tmpDir, 'shortlist.json');
+      const first = { id: 'first', title: 'First article', source: 'Test', url: 'https://example.com/a', publishedAt: new Date().toISOString() };
+      const chosen = { ...first, id: 'chosen', title: 'Second article', url: 'https://example.com/b', discussionUrl: 'https://example.com/t/2' };
+      await fs.writeFile(saved, JSON.stringify([{ ...first, publishedAt: '2000-01-01' }, chosen]));
+      const out = path.join(tmpDir, 'selected.deck.md');
+      const res = await runCli(['radar', '2', '--from', saved, '--template', 'xhs-warm-magazine', '--out', out, '--json']);
+      expect(res.exitCode).toBe(EXIT_CODES.SUCCESS);
+      expect(JSON.parse(res.stdout)).toMatchObject({ title: chosen.title, url: chosen.url, aspectRatio: '3:4' });
+      const markdown = await fs.readFile(out, 'utf8');
+      expect(markdown).toContain('cite: ' + chosen.discussionUrl);
+      expect(markdown).not.toContain(first.url);
+      const expired = await runCli(['radar', '1', '--from', saved, '--out', out, '--json']);
+      expect(expired.exitCode).toBe(EXIT_CODES.INVALID_ARGUMENTS);
+      expect(await fs.readFile(out, 'utf8')).toBe(markdown);
+    });
+
     it('emits pristine JSON on "aimake market list --json" and "aimake marketplace list --json"', async () => {
       const res = await runCli(['marketplace', 'list', '--json']);
       expect(res.exitCode).toBe(EXIT_CODES.SUCCESS);

@@ -274,6 +274,7 @@ export const CALM_STUDIO_MARKUP = `
               </div>
               <div class="export-grid">
                 <button class="btn btn-primary" id="btn-export-png">PNG 高清图组</button>
+                <button class="btn" id="btn-export-html">离线 HTML</button>
                 <button class="btn" id="btn-export-pdf">PDF</button>
                 <button class="btn" id="btn-export-pptx">可编辑 PPTX</button>
                 <button class="btn" id="btn-export-wechat">复制公众号富文本</button>
@@ -323,6 +324,10 @@ export const CALM_STUDIO_MARKUP = `
               <h4 id="export-preview-title">成品预览</h4>
               <button class="btn btn-sm" id="btn-compound-wiki">存入知识库</button>
             </div>
+            <details class="delivery-options">
+              <summary>写给下一期的编辑手记</summary>
+              <textarea id="creative-memory-note" class="chat-input-textarea" maxlength="1000" aria-label="编辑手记" placeholder="下一期想沿用的排版、取舍或待查的问题"></textarea>
+            </details>
             <div id="export-preview-stage" class="media-preview-box" aria-live="polite">
               <p class="delivery-empty">导出后会在这里看到文件。也可以从左侧打开已有成品。</p>
             </div>
@@ -579,6 +584,9 @@ export const CALM_STUDIO_MARKUP = `
 
       <!-- Input Area with Engine Selector -->
       <div class="chat-input-area">
+        <label id="chat-memory-label" hidden>参考往期作品
+          <select id="chat-memory" class="chat-mode-select"><option value="">仅使用当前稿</option></select>
+        </label>
         <textarea class="chat-input-textarea" id="chat-input" placeholder="输入创作指令（例如：把这页改成三栏对比 / 翻译成英文 / 根据需求新增一页）…" rows="2"></textarea>
         <div class="chat-input-controls">
           <select class="chat-mode-select" id="chat-mode-selector" title="选择 AI 执行引擎">

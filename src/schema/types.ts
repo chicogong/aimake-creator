@@ -205,6 +205,7 @@ export interface RadarItem {
   source: string;
   title: string;
   url: string;
+  discussionUrl?: string;
   publishedAt: string;
   summary?: string;
   score?: number;

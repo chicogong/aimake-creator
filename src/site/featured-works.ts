@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseDeckMarkdown } from '../renderer/deck-parser.js';
-
 import { CURATED_TECH_SAMPLES, type NewsTopic, type SampleLocale } from '../samples/catalog.js';
 
 export interface FeaturedWork {
@@ -14,9 +13,17 @@ export interface FeaturedWork {
   coverUrl: string;
   secondaryCoverUrl?: string;
   thumbnailUrl: string;
+  photoUrls: string[];
+  notes?: { url: string; markdown: string };
   format: 'cards' | 'presentation';
   news?: NewsTopic;
   description: Record<SampleLocale, string>;
+}
+
+export type FeaturedNewsWork = FeaturedWork & { news: NewsTopic };
+
+export function featuredWorkPagePath(work: Pick<FeaturedWork, 'key'>): string {
+  return '/works/' + encodeURIComponent(work.key.replaceAll('_', '-')) + '/';
 }
 
 export function featuredWorkUrl(work: FeaturedWork): string {
@@ -32,13 +39,15 @@ export async function buildFeaturedWorks(packageRoot: string, outDir: string): P
   const entries = await Promise.all(CURATED_TECH_SAMPLES.map(async (work): Promise<FeaturedWork | null> => {
     const example = path.join(packageRoot, 'examples', work.folder);
     const deckPath = path.join(example, work.deck);
-    const photoPath = work.photo ? path.join(example, 'assets', work.photo) : undefined;
+    const photos = [...new Set([...(work.photo ? [work.photo] : []), ...(work.extraPhotos ?? [])])];
     const coverPath = path.join(packageRoot, 'assets', 'brand', work.cover);
     let markdown: string;
+    let notesMarkdown: string | undefined;
     try {
-      [markdown] = await Promise.all([
+      [markdown, notesMarkdown] = await Promise.all([
         fs.readFile(deckPath, 'utf8'),
-        ...(photoPath ? [fs.access(photoPath)] : []),
+        work.notes ? fs.readFile(path.join(example, 'sources', work.notes), 'utf8') : undefined,
+        ...photos.map(photo => fs.access(path.join(example, 'assets', photo))),
         fs.access(coverPath),
         ...(work.secondaryCover ? [fs.access(path.join(packageRoot, 'assets', 'brand', work.secondaryCover))] : []),
       ]);
@@ -49,17 +58,19 @@ export async function buildFeaturedWorks(packageRoot: string, outDir: string): P
     }
 
     const coverUrl = '/brand/' + work.cover;
-    let thumbnailUrl = coverUrl;
-    if (photoPath && work.photo) {
-      const previewDir = path.join(outDir, 'samples', work.folder);
-      await fs.mkdir(previewDir, { recursive: true });
-      await fs.copyFile(photoPath, path.join(previewDir, work.photo));
-      thumbnailUrl = '/samples/' + work.folder + '/' + work.photo;
-      markdown = markdown.replaceAll('./assets/' + work.photo, thumbnailUrl);
+    const previewDir = path.join(outDir, 'samples', work.folder);
+    if (photos.length) await fs.mkdir(previewDir, { recursive: true });
+    const photoUrls = await Promise.all(photos.map(async (photo) => {
+      const url = '/samples/' + work.folder + '/' + photo;
+      await fs.copyFile(path.join(example, 'assets', photo), path.join(previewDir, photo));
+      return url;
+    }));
+    for (const [i, photo] of photos.entries()) {
+      markdown = markdown.replaceAll('](./assets/' + photo + ')', '](' + photoUrls[i] + ')');
     }
-    if (work.notes) {
-      const notesUrl = 'https://github.com/chicogong/aimake-creator/blob/main/examples/' + work.folder + '/sources/' + work.notes;
-      markdown = markdown.replaceAll('cite: sources/' + work.notes, 'cite: ' + notesUrl);
+    const notes = notesMarkdown ? { url: featuredWorkPagePath(work) + 'sources/', markdown: notesMarkdown } : undefined;
+    if (notes && work.notes) {
+      markdown = markdown.replaceAll('cite: sources/' + work.notes, 'cite: ' + notes.url);
     }
     const doc = parseDeckMarkdown(markdown, deckPath);
     return {
@@ -71,7 +82,9 @@ export async function buildFeaturedWorks(packageRoot: string, outDir: string): P
       pages: doc.slides.length,
       coverUrl,
       secondaryCoverUrl: work.secondaryCover ? '/brand/' + work.secondaryCover : undefined,
-      thumbnailUrl,
+      thumbnailUrl: work.photo ? photoUrls[0]! : coverUrl,
+      photoUrls,
+      notes,
       format: work.format,
       news: work.news,
       description: work.description,

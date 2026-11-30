@@ -4,7 +4,7 @@
 
 [English](./README.md) · **简体中文** · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
-[下载 macOS 版](https://github.com/chicogong/aimake-creator/releases/latest) · [在线工坊](https://aimake.cc/playground/) · [文档](./docs/DOCS_INDEX.md) · [讨论区](https://github.com/chicogong/aimake-creator/discussions)
+[下载 macOS 版](https://github.com/chicogong/aimake-creator/releases/latest) · [在线工坊](https://aimake.cc/playground/) · [AI 插件安装](./docs/guides/LOCAL_AI_PLUGIN.zh-CN.md) · [文档](./docs/DOCS_INDEX.md) · [讨论区](https://github.com/chicogong/aimake-creator/discussions)
 
 ![Aimake macOS 原生窗口中的黑五 AI 比价图文](./docs/assets/desktop-ai-shopping.jpg)
 

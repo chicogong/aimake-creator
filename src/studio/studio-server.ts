@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { listCreativeMemories, readCreativeMemory } from '../wiki/creative-memory.js';
 import { renderSourcePreview } from './source-preview.js';
 import { CURATED_TECH_SAMPLES, recentNews, type CuratedTechSample } from '../samples/catalog.js';
 import type {
@@ -568,7 +569,8 @@ function defaultWorkspaceVault(workspaceDir: string): string {
   const wikiDir = path.join(workspaceDir, 'wiki');
   if (fsSync.existsSync(path.join(wikiDir, 'index.md'))) return workspaceDir;
   if (fsSync.existsSync(path.join(wikiDir, 'wiki', 'index.md'))) return wikiDir;
-  return path.join(workspaceDir, 'vault');
+  const legacy = path.join(workspaceDir, 'vault');
+  return fsSync.existsSync(path.join(legacy, 'wiki', 'index.md')) ? legacy : workspaceDir;
 }
 
 async function resolveSampleFiles(sample: CuratedTechSample) {
@@ -590,10 +592,11 @@ async function createSampleWorkingCopy(
   let sourceDir: string | undefined;
   try {
     let markdown = files.markdown;
-    if (sample.photo) {
-      const image = await resolveContainedExistingFile(files.example, path.join('assets', sample.photo));
-      await fs.mkdir(path.join(stagingDir, 'assets'));
-      await fs.copyFile(image, path.join(stagingDir, 'assets', sample.photo));
+    const photos = [sample.photo, ...(sample.extraPhotos ?? [])].filter((photo): photo is string => Boolean(photo));
+    if (photos.length) await fs.mkdir(path.join(stagingDir, 'assets'));
+    for (const photo of photos) {
+      const image = await resolveContainedExistingFile(files.example, path.join('assets', photo));
+      await fs.copyFile(image, path.join(stagingDir, 'assets', photo));
     }
     if (sample.notes) {
       const note = await resolveContainedExistingFile(files.example, path.join('sources', sample.notes));
@@ -706,6 +709,7 @@ export async function startStudioServer(
     ? path.resolve(options.workspaceDir)
     : path.dirname(absDeckPath);
   const openedWorkspaces = new Set([workspaceDir]);
+  const exportsByDeck = new Map<string, { hash: string; artifacts: string[] }>();
   const chatProposals = new Map<string, {
     workspace: string;
     deckRel: string;
@@ -1395,6 +1399,8 @@ export async function startStudioServer(
               )
           : undefined;
 
+        const reference = typeof body.memoryRecord === 'string' && body.memoryRecord
+          ? await readCreativeMemory(vaultDir, body.memoryRecord) : undefined;
         const chatReq = {
           message: String(body.message || '').trim(),
           intent: (body.intent || undefined) as ChatIntent | undefined,
@@ -1405,6 +1411,7 @@ export async function startStudioServer(
           targetLocale: body.targetLocale as SupportedLocale | undefined,
           workspaceDir: workspace,
           isolateCli: true,
+          reference,
         };
 
         const result = await processChatMessage(chatReq);
@@ -1434,6 +1441,7 @@ export async function startStudioServer(
           ok: true,
           message: proposalId ? '已生成改稿提案，请查看差异后应用。' : preview ? '提案与当前源码一致。' : result.message,
           engineUsed: result.engineUsed,
+          memoryRecord: reference?.record,
           changeSummary: proposalId ? result.changeSummary : undefined,
           diffLines: preview?.diffLines,
           beforeSlideMd: preview?.beforeMarkdown,
@@ -1740,7 +1748,7 @@ export async function startStudioServer(
           ok: true,
           writtenConfigs: configured.writtenConfigs,
           skillNames: configured.materializedSkills.skillNames,
-          preservedCustomFiles: configured.materializedSkills.preservedCustomFiles,
+          preservedCustomFiles: [...configured.materializedSkills.preservedCustomFiles, ...configured.preservedConfigs],
           opencodePluginPath: configured.opencodePluginPath,
         });
         return;
@@ -2085,10 +2093,17 @@ export async function startStudioServer(
           | 'wechat'
           | 'html'
           | 'capcut';
-        const rawMarkdown = await fs.readFile(absDeckPath, 'utf8');
-        const deck = parseDeckMarkdown(rawMarkdown, absDeckPath);
-        const deckSlug =
-          path.basename(absDeckPath, '.deck.md').replace(/\.deck$/, '').replace(/\.md$/, '') || 'deck';
+        const sourceDeck = absDeckPath;
+        const sourceWorkspace = workspaceDir;
+        const rawMarkdown = await fs.readFile(sourceDeck, 'utf8');
+        const deck = parseDeckMarkdown(rawMarkdown, sourceDeck);
+        const deckSlug = path.basename(sourceDeck).replace(/(?:\.deck)?\.md$/i, '') || 'deck';
+        const manuscriptHash = sha256Text(rawMarkdown);
+        function rememberExport(artifacts: string[]) {
+          const previous = exportsByDeck.get(sourceDeck);
+          const sameRevision = previous?.hash === manuscriptHash ? previous.artifacts : [];
+          exportsByDeck.set(sourceDeck, { hash: manuscriptHash, artifacts: [...new Set([...sameRevision, ...artifacts])] });
+        }
         const fps = typeof body.fps === 'number' && Number.isFinite(body.fps) ? body.fps : undefined;
         const secondsPerSlide =
           typeof body.secondsPerSlide === 'number' && Number.isFinite(body.secondsPerSlide)
@@ -2098,11 +2113,15 @@ export async function startStudioServer(
         if (isInsideAppBundle(exportBase)) {
           exportBase = resolveSafeExportBase(workspaceDir);
         }
-        await fs.mkdir(exportBase, { recursive: true });
+        const base = exportBase;
+        const folder = path.relative(path.join(sourceWorkspace, 'decks'), path.dirname(sourceDeck));
+        const relativeDir = folder && !folder.startsWith('..') && !path.isAbsolute(folder) ? folder : '';
+        const outputDir = path.dirname(await resolveContainedWriteTarget(base, path.join(relativeDir, '.export')));
 
         if (format === 'capcut') {
-          const capcutOutDir = path.join(exportBase, 'capcut-draft');
-          const pngOutDir = path.join(exportBase, 'capcut-slides');
+          const prefix = path.dirname(sourceDeck) === sourceWorkspace ? '' : deckSlug + '-';
+          const capcutOutDir = path.join(outputDir, prefix + 'capcut-draft');
+          const pngOutDir = path.join(outputDir, prefix + 'capcut-slides');
           const slideImages = await exportDeckToPngs(deck, pngOutDir);
           const installLocal = Boolean(body.installLocal);
           const result = await buildCapCutDraft(deck, {
@@ -2114,6 +2133,7 @@ export async function startStudioServer(
           const localPaths = detectLocalDraftDirectories();
           const appName = localPaths.jianying ? '剪映专业版' : localPaths.capcut ? 'CapCut Desktop' : '剪映 / CapCut';
           const artifacts = [result.contentPath, result.metaPath, result.coverPath];
+          rememberExport(artifacts);
           if (result.localDraftPath) {
             artifacts.push(result.localDraftPath);
           }
@@ -2131,7 +2151,7 @@ export async function startStudioServer(
         }
 
         if (format === 'mp4' && body.narrate === 'offline-fixture') {
-          const speechRunDir = path.join(exportBase, 'speech', `${deckSlug}-${Date.now()}`);
+          const speechRunDir = path.join(outputDir, 'speech', `${deckSlug}-${Date.now()}`);
           const speechRes = await synthesizeDeckSpeech(deck, speechRunDir, {
             provider: offlineFixtureSpeechProvider(),
           });
@@ -2141,7 +2161,7 @@ export async function startStudioServer(
           const slideDurationsMs = deck.slides.map(
             (slide) => speechRes.slideDurationsMs[slide.id] ?? fallbackMs
           );
-          const target = path.join(exportBase, `${deckSlug}-narrated.mp4`);
+          const target = path.join(outputDir, `${deckSlug}-narrated.mp4`);
           const artifacts = await exportDeckBundle(deck, 'mp4', target, {
             fps,
             secondsPerSlide,
@@ -2149,6 +2169,7 @@ export async function startStudioServer(
             subtitlesSrtPath: speechRes.srtPath,
             slideDurationsMs,
           });
+          rememberExport([...artifacts, speechRes.audioPath, speechRes.srtPath]);
           sendJson(res, 200, {
             ok: true,
             narrated: true,
@@ -2164,18 +2185,19 @@ export async function startStudioServer(
 
         const target =
           format === 'png'
-            ? path.join(exportBase, `${deckSlug}-slides`)
-            : path.join(exportBase, `${deckSlug}.${format === 'wechat' ? 'wechat.html' : format}`);
+            ? path.join(outputDir, `${deckSlug}-slides`)
+            : path.join(outputDir, `${deckSlug}.${format === 'wechat' ? 'wechat.html' : format}`);
         const artifacts = await exportDeckBundle(deck, format, target, {
           fps,
           secondsPerSlide,
         });
+        rememberExport(artifacts);
         sendJson(res, 200, {
-          ok: true,
+          ok: true, status: 'exported',
           artifacts,
-          exportBaseDir: exportBase,
+          exportBaseDir: base,
           target,
-          publishedUrl: `/api/media/file?rel=${encodeURIComponent(toRelPosix(exportBase, target))}`,
+          fileUrl: artifacts[0] ? `/api/media/file?rel=${encodeURIComponent(toRelPosix(base, artifacts[0]))}` : undefined,
         });
         return;
       }
@@ -2474,23 +2496,26 @@ export async function startStudioServer(
         return;
       }
 
+      if (req.method === 'GET' && url.pathname === '/api/creative-memories') {
+        sendJson(res, 200, { items: await listCreativeMemories(vaultDir) });
+        return;
+      }
+
       if (req.method === 'POST' && url.pathname === '/api/media/compound') {
         const body = await readJsonBody(req);
-        const rawMarkdown = await fs.readFile(absDeckPath, 'utf8');
-        const deck = parseDeckMarkdown(rawMarkdown, absDeckPath);
-        let artifactPaths: string[];
-        if (Array.isArray(body.artifacts) && body.artifacts.length > 0) {
-          artifactPaths = body.artifacts.map((a) => String(a));
-        } else {
-          const items = await listMediaFilesRecursive(exportBase);
-          artifactPaths = items.map((it) => it.absPath);
+        const sourceDeck = absDeckPath;
+        if ((body.workspaceDir !== undefined && body.workspaceDir !== workspaceDir) ||
+            (body.deckRel !== undefined && body.deckRel !== toRelPosix(workspaceDir, sourceDeck))) {
+          throw new HttpError(409, '作品已切换，请重新选择要存入的作品。');
         }
-        const outputPath = await compoundOutputToWiki(vaultDir, deck, artifactPaths);
-        sendJson(res, 200, {
-          ok: true,
-          outputPath,
-          artifactCount: artifactPaths.length,
-        });
+        const rawMarkdown = await fs.readFile(sourceDeck, 'utf8');
+        const deck = parseDeckMarkdown(rawMarkdown, sourceDeck);
+        const last = exportsByDeck.get(sourceDeck);
+        const artifacts = last?.hash === sha256Text(rawMarkdown) ? last.artifacts : [];
+        const note = typeof body.editorNote === 'string' ? body.editorNote.trim() : '';
+        if (note.length > 1000) throw new HttpError(400, '编辑手记最多可写 1000 个字符。');
+        const outputPath = await compoundOutputToWiki(vaultDir, deck, artifacts, note);
+        sendJson(res, 200, { ok: true, outputPath, record: toRelPosix(vaultDir, outputPath), artifactCount: artifacts.length });
         return;
       }
 

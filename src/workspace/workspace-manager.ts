@@ -793,7 +793,7 @@ function computePipelineState(counts: {
   const publishStage: WorkspacePipelineStage = {
     id: 'publish',
     name: 'Publish',
-    nameZh: '全渠道发布',
+    nameZh: '渠道交付',
     count: deliverCount,
     status: deliverCount > 0 ? 'ready' : currentStage === 'deliver' ? 'active' : 'empty',
     detail: `${counts.exports} exported deliverables`,

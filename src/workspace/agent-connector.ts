@@ -2,6 +2,10 @@ import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { applyEdits, modify, parse as parseJsonc, type ParseError } from 'jsonc-parser';
+import { parse as parseToml } from 'smol-toml';
+import { ensureChildDirectory, writeExclusive } from '../speech/foundation.js';
 import { promisify } from 'node:util';
 import { materializeWorkspaceSkills, resolvePackageRoot } from './preset-skills.js';
 import type {
@@ -43,12 +47,12 @@ export const TERMINAL_APP_PRIORITY: readonly TerminalAppId[] = [
 export const BEGINNER_TASK_RECIPES: BeginnerTaskRecipe[] = [
   {
     id: 'xhs-viral',
-    titleZh: '把素材变成 6 页爆款小红书图文',
-    subtitleZh: '自动提炼核心干货与吸睛金句，排成 3:4 封面 + 5 页干货卡片并去 AI 味',
+    titleZh: '做一期科技热点图刊',
+    subtitleZh: '选一个近月科技话题，用三张竖版图卡讲清变化、证据和仍待回答的问题',
     badgeZh: '小红书 3:4',
-    recommendedTemplate: 'xhs-swiss-grid',
+    recommendedTemplate: 'xhs-warm-magazine',
     promptZh:
-      '请先阅读本工作区里已放入的参考素材（sources/ 与 wiki/），把核心观点整理成一篇 6 页 3:4 爆款小红书图文（使用 xhs-swiss-grid 模板）：第 1 页做高点击封面与副标题，中间 4 页每页讲清 1 个具体方法并配数据或金句，第 6 页给可直接收藏的行动清单；写完后做一遍去 AI 味精修，并同步到 Aimake 舞台预览。',
+      '先用 aimake_creative_memory 读取本工作区往期作品的版式和编辑手记。用 aimake_radar_topics 找最近 30 天的科技选题，打开原始来源核对日期和事实。选一个对读者有具体影响的问题，将原始记录交给 aimake_radar_draft 生成 3:4 草稿。优先沿用本系列的竖版模板，新系列用 xhs-warm-magazine。把稿存入 decks/，做三张图卡：封面点出变化，第二张用有来源的证据解释原因，第三张写出影响或尚待验证的问题。保留原文和讨论链接，用适合题材的图片或图解，预览手机尺寸。用 aimake_publish_content 打包小红书图卡，把本期沿用的风格和下期可复用的做法写入 editorNote。交回 HTML、图卡和回执路径，并按回执说明交付状态。',
   },
   {
     id: 'apple-bento-ppt',
@@ -228,7 +232,7 @@ const AGENT_SPECS: Record<AgentHostId, AgentHostSpec> = {
     cliBins: ['cursor'],
     macApps: ['Cursor.app'],
     skillDir: '.agents/skills',
-    mcpConfigFile: '.mcp.json',
+    mcpConfigFile: '.cursor/mcp.json',
     launchCliCommand: 'cursor .',
     macOpenAppName: 'Cursor',
     launchMode: 'gui-app',
@@ -454,158 +458,179 @@ export function resolveAimakeCliPath(customCliPath?: string): string {
   return distCli;
 }
 
-function escapeTomlString(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function buildCodexConfigToml(cliPath: string): string {
-  const escapedCli = escapeTomlString(cliPath);
-  return [
-    '# Aimake 2.0 Workspace-Local Codex MCP Configuration',
-    '# Generated inside this workspace only (never modifies ~/.codex).',
-    '',
-    '[mcp_servers.aimake]',
-    'command = "node"',
-    `args = ["${escapedCli}", "mcp"]`,
-    '',
-  ].join('\n');
+// An existing working entry can belong to a fork or a wrapper around Aimake.
+function canRefreshCli(previous: unknown, cliPath: string): boolean {
+  return typeof previous === 'string' && (previous === cliPath ||
+    (path.isAbsolute(previous) && /aimake/i.test(previous) && !fsSync.existsSync(previous)));
 }
 
-function buildStandardMcpJson(cliPath: string): string {
-  return `${JSON.stringify(
-    {
-      mcpServers: {
-        aimake: {
-          command: 'node',
-          args: [cliPath, 'mcp'],
-        },
-      },
-    },
-    null,
-    2
-  )}\n`;
+function editJsonc(input: string, keys: string[], value: unknown): string {
+  return applyEdits(input, modify(input, keys, value, {
+    formattingOptions: { insertSpaces: true, tabSize: 2, eol: input.includes('\r\n') ? '\r\n' : '\n' },
+  }));
 }
 
-function buildOpenCodeJson(cliPath: string): string {
-  return `${JSON.stringify(
-    {
-      $schema: 'https://opencode.ai/config.json',
-      mcp: {
-        aimake: {
-          type: 'local',
-          command: ['node', cliPath, 'mcp'],
-          enabled: true,
-        },
-      },
-      skills: ['.agents/skills'],
-      permission: {
-        skill: {
-          '*': 'allow',
-        },
-      },
-    },
-    null,
-    2
-  )}\n`;
+/** Only edit the workspace's Aimake entry. Return undefined for user-owned or invalid shapes. */
+function mergeMcpJson(input: string | undefined, cliPath: string, openCode: boolean): string | undefined {
+  const server = openCode ? { type: 'local', command: ['node', cliPath, 'mcp'] } : { command: 'node', args: [cliPath, 'mcp'] };
+  const keys = openCode ? ['mcp', 'servers', 'aimake'] : ['mcpServers', 'aimake'];
+  if (input === undefined) {
+    const config = openCode ? { mcp: { servers: { aimake: server } } } : { mcpServers: { aimake: server } };
+    return JSON.stringify(config, null, 2) + '\n';
+  }
+  const errors: ParseError[] = [];
+  const doc: unknown = parseJsonc(input, errors, { allowTrailingComma: true });
+  if (errors.length || !isRecord(doc)) return undefined;
+  // A single legacy Aimake entry can migrate without changing any other host settings.
+  // For shared V1 MCP maps keep their shape, so the host can migrate all servers together.
+  let text = input;
+  if (openCode && isRecord(doc.mcp) && !('servers' in doc.mcp) &&
+      Object.keys(doc.mcp).some(key => key !== 'timeout')) {
+    if (Object.keys(doc.mcp).length === 1 && isRecord(doc.mcp.aimake)) {
+      const legacy = doc.mcp.aimake;
+      if (legacy.type !== 'local' || !Array.isArray(legacy.command) || legacy.command.length !== 3 ||
+          legacy.command[0] !== 'node' || legacy.command[2] !== 'mcp' || !canRefreshCli(legacy.command[1], cliPath) ||
+          Object.keys(legacy).some(key => !['type', 'command', 'enabled'].includes(key))) return undefined;
+      text = editJsonc(text, ['mcp', 'aimake'], undefined);
+      const migrated = legacy.enabled === false ? { ...server, disabled: true } : server;
+      text = editJsonc(text, keys, migrated);
+      if (Array.isArray(doc.skills) && doc.skills.length === 1 && doc.skills[0] === '.agents/skills') {
+        text = editJsonc(text, ['skills'], undefined);
+      }
+      return text;
+    }
+    keys.splice(1, 1);
+  }
+  let parent = doc;
+  for (const key of keys.slice(0, -1)) {
+    if (!(key in parent)) return editJsonc(text, keys, server);
+    if (!isRecord(parent[key])) return undefined;
+    parent = parent[key];
+  }
+  if (!('aimake' in parent)) return editJsonc(text, keys, server);
+  const existing = parent.aimake;
+  if (!isRecord(existing) || (openCode ? existing.type !== 'local' : existing.command !== 'node')) return undefined;
+  const field = openCode ? 'command' : 'args';
+  const args = existing[field];
+  const wanted = openCode ? ['node', cliPath, 'mcp'] : [cliPath, 'mcp'];
+  if (!Array.isArray(args) || args.length !== wanted.length ||
+      args.at(-1) !== 'mcp' || !canRefreshCli(args.at(-2), cliPath) || (openCode && args[0] !== 'node')) return undefined;
+  return args.every((val, idx) => val === wanted[idx]) ? text : editJsonc(text, [...keys, field], wanted);
 }
 
-/**
- * Writes workspace-local ONLY MCP & OpenCode plugin configs inside workspaceDir
- * and materializes all 7 preset skills as independent real files (ZERO symlinks,
- * ZERO writes to the user's real ~/ home directory).
- */
+function mergeCodexConfig(input: string | undefined, cliPath: string): string | undefined {
+  const block = '[mcp_servers.aimake]\ncommand = "node"\nargs = [' + JSON.stringify(cliPath) + ', "mcp"]\n';
+  if (input === undefined) return block;
+  try {
+    const servers = parseToml(input).mcp_servers;
+    if (servers !== undefined && !isRecord(servers)) return undefined;
+    if (servers && 'aimake' in servers) {
+      const current = servers.aimake;
+      if (isRecord(current) && current.command === 'node' && Array.isArray(current.args) &&
+          current.args.length === 2 && current.args[1] === 'mcp' && canRefreshCli(current.args[0], cliPath)) {
+        if (current.args[0] === cliPath) return input;
+        // Update paths only in the exact block generated by Aimake; keep hand-edited TOML intact.
+        const old = '[mcp_servers.aimake]\ncommand = "node"\nargs = [' + JSON.stringify(current.args[0]) + ', "mcp"]\n';
+        const start = input.indexOf(old);
+        if (start !== -1 && (!start || input[start - 1] === '\n')) {
+          const updated = input.slice(0, start) + block + input.slice(start + old.length);
+          const changed = parseToml(updated).mcp_servers;
+          if (isRecord(changed) && isRecord(changed.aimake) && Array.isArray(changed.aimake.args) &&
+              changed.aimake.args[0] === cliPath) return updated;
+        }
+      }
+      return undefined;
+    }
+    const merged = input + (input.endsWith('\n') ? '\n' : '\n\n') + block;
+    parseToml(merged);
+    return merged;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function configureWorkspaceAgents(
   workspaceDir: string,
   options: ConfigureWorkspaceAgentsOptions = {}
 ): Promise<AgentConfigureResult> {
   const absWorkspace = path.resolve(workspaceDir);
   await fs.mkdir(absWorkspace, { recursive: true });
-
   const cliPath = resolveAimakeCliPath(options.cliPath);
   const hosts = new Set<AgentHostId>(
     options.hosts ?? (options.cleanRoot ? ['agy', 'cursor'] : AGENT_HOST_PRIORITY)
   );
-  const includeClaude =
-    options.includeClaude ??
-    (!options.cleanRoot && (hosts.has('claude') || hosts.has('claude-desktop')));
-
-  // 1. Materialize all 7 preset skills as real independent files (NO symlinks)
   const materializedSkills = await materializeWorkspaceSkills(absWorkspace, {
-    includeClaude,
-    force: options.force,
-    scenario: options.scenario,
-    workspaceName: options.workspaceName,
+    includeClaude: options.includeClaude ?? (!options.cleanRoot && (hosts.has('claude') || hosts.has('claude-desktop'))),
+    force: options.force, scenario: options.scenario, workspaceName: options.workspaceName,
   });
-
   const writtenConfigs: string[] = [];
+  const preservedConfigs: string[] = [];
   let opencodePluginPath: string | undefined;
 
-  // 2. OpenCode workspace config + real-file live sync plugin
-  if (hosts.has('opencode')) {
-    const ocConfigRel = 'opencode.json';
-    await fs.writeFile(path.join(absWorkspace, ocConfigRel), buildOpenCodeJson(cliPath), 'utf8');
-    writtenConfigs.push(ocConfigRel);
-
-    const pluginSource = path.join(
-      resolvePackageRoot(),
-      'integrations',
-      'opencode-plugin',
-      'aimake-live-sync.js'
-    );
-    const pluginTargetRel = '.opencode/plugin/aimake-live-sync.js';
-    const pluginTargetAbs = path.join(absWorkspace, ...pluginTargetRel.split('/'));
-    await fs.mkdir(path.dirname(pluginTargetAbs), { recursive: true });
+  async function configure(rel: string, merge: (input?: string) => string | undefined): Promise<boolean> {
+    const parts = rel.split('/');
+    const target = path.join(absWorkspace, rel);
+    const keep = () => { preservedConfigs.push(rel); return false; };
     try {
-      const pluginBuf = await fs.readFile(pluginSource);
-      await fs.writeFile(pluginTargetAbs, pluginBuf);
-      opencodePluginPath = pluginTargetAbs;
-      writtenConfigs.push(pluginTargetRel);
-    } catch {
-      // Plugin source missing in minimal package layout; ignore gracefully
+      await ensureChildDirectory(absWorkspace, ...parts.slice(0, -1));
+    } catch (err) {
+      if (['PATH_ESCAPE', 'PROJECT_PATH_UNSAFE'].includes((err as {code?: string}).code || '')) return keep();
+      throw err;
+    }
+    const stat = await fs.lstat(target).catch((err: NodeJS.ErrnoException) => {
+      if (err.code !== 'ENOENT') throw err;
+      return undefined;
+    });
+    if (stat && !stat.isFile()) return keep();
+    const input = stat ? await fs.readFile(target, 'utf8') : undefined;
+    const next = merge(input);
+    if (next === undefined) return keep();
+    if (next === input) return true;
+    if (!stat) {
+      try { await writeExclusive(target, next); }
+      catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'EEXIST') return keep();
+        throw err;
+      }
+    } else {
+      const temporary = target + '.' + randomUUID() + '.tmp';
+      try {
+        await fs.writeFile(temporary, next, { flag: 'wx', mode: stat.mode });
+        if (await fs.readFile(target, 'utf8') !== input) return keep();
+        await fs.rename(temporary, target);
+      } finally {
+        await fs.rm(temporary, { force: true });
+      }
+    }
+    writtenConfigs.push(rel);
+    return true;
+  }
+
+  if (hosts.has('opencode')) {
+    const candidates = ['.opencode/opencode.jsonc', '.opencode/opencode.json', 'opencode.jsonc', 'opencode.json'];
+    const rel = candidates.find(file => fsSync.existsSync(path.join(absWorkspace, file))) || 'opencode.json';
+    await configure(rel, input => mergeMcpJson(input, cliPath, true));
+    const oldPlugin = '.opencode/plugin/aimake-live-sync.js';
+    const pluginRel = fsSync.existsSync(path.join(absWorkspace, oldPlugin)) ? oldPlugin : '.opencode/plugins/aimake-live-sync.js';
+    const pluginSource = path.join(resolvePackageRoot(), 'integrations', 'opencode-plugin', 'aimake-live-sync.js');
+    if (fsSync.existsSync(pluginSource)) {
+      const code = await fs.readFile(pluginSource, 'utf8');
+      // The previously shipped V1 entry is safe to upgrade in place. Keep users' own hooks intact.
+      const legacyHash = '8e2b11cdf4813d5e4f8320e9e6d93323ce8adb86774d5b1aa3b6b0d91fa74321';
+      if (await configure(pluginRel, input => input === undefined || input === code ||
+          createHash('sha256').update(input).digest('hex') === legacyHash ? code : undefined)) {
+        opencodePluginPath = path.join(absWorkspace, pluginRel);
+      }
     }
   }
-
-  // 3. Claude Code / Claude Desktop / Cursor workspace .mcp.json
-  if (hosts.has('claude') || hosts.has('cursor') || hosts.has('claude-desktop')) {
-    const mcpJsonRel = '.mcp.json';
-    await fs.writeFile(path.join(absWorkspace, mcpJsonRel), buildStandardMcpJson(cliPath), 'utf8');
-    writtenConfigs.push(mcpJsonRel);
-  }
-
-  // 4. Codex workspace .codex/config.toml
-  if (hosts.has('codex')) {
-    const codexRel = '.codex/config.toml';
-    const codexAbs = path.join(absWorkspace, ...codexRel.split('/'));
-    await fs.mkdir(path.dirname(codexAbs), { recursive: true });
-    await fs.writeFile(codexAbs, buildCodexConfigToml(cliPath), 'utf8');
-    writtenConfigs.push(codexRel);
-  }
-
-  // 5. WorkBuddy workspace .workbuddy/mcp.json
-  if (hosts.has('workbuddy')) {
-    const wbRel = '.workbuddy/mcp.json';
-    const wbAbs = path.join(absWorkspace, ...wbRel.split('/'));
-    await fs.mkdir(path.dirname(wbAbs), { recursive: true });
-    await fs.writeFile(wbAbs, buildStandardMcpJson(cliPath), 'utf8');
-    writtenConfigs.push(wbRel);
-  }
-
-  // 6. Antigravity (AGY) workspace .agents/mcp_config.json
-  if (hosts.has('agy')) {
-    const agyRel = '.agents/mcp_config.json';
-    const agyAbs = path.join(absWorkspace, ...agyRel.split('/'));
-    await fs.mkdir(path.dirname(agyAbs), { recursive: true });
-    await fs.writeFile(agyAbs, buildStandardMcpJson(cliPath), 'utf8');
-    writtenConfigs.push(agyRel);
-  }
-
-  return {
-    workspaceDir: absWorkspace,
-    cliPath,
-    writtenConfigs,
-    materializedSkills,
-    opencodePluginPath,
-  };
+  const jsonFiles = new Set([...hosts].filter(host => host !== 'opencode' && host !== 'codex').map(host => AGENT_SPECS[host].mcpConfigFile));
+  for (const file of jsonFiles) await configure(file, input => mergeMcpJson(input, cliPath, false));
+  if (hosts.has('codex')) await configure(AGENT_SPECS.codex.mcpConfigFile, input => mergeCodexConfig(input, cliPath));
+  return { workspaceDir: absWorkspace, cliPath, writtenConfigs, preservedConfigs, materializedSkills, opencodePluginPath };
 }
 
 function shellDoubleQuote(value: string): string {

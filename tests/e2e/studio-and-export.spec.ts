@@ -198,7 +198,7 @@ test('reads real Markdown and opens delivery in the workspace instead of overlay
     }));
     await page.locator('#btn-sidebar-radar').click();
     await expect(page.getByRole('heading', { name: '灵感雷达', exact: true })).toBeVisible();
-    await expect(page.locator('#gallery-radar-grid')).toHaveText('暂未获取到近 3 天有发布日期的新闻。');
+    await expect(page.locator('#gallery-radar-grid')).toHaveText('暂未获取到近 30 天有发布日期的新闻。');
     await page.keyboard.press('Escape');
 
     const tabs = page.getByRole('tablist', { name: '已打开的工作区' });

@@ -167,8 +167,7 @@ export async function pollSubscription(
           limit: 8,
           timeoutMs,
         });
-        const hnItems = fetchedItems.filter((i) => i.source === 'Hacker News' || i.sourceKind === 'hackernews');
-        if (hnItems.length > 0) fetchedItems = hnItems;
+        if (!fetchedItems.length) throw new Error('未获取到有发布日期的 Hacker News 选题');
       } else if (subConfig.type === 'rss' && subConfig.url) {
         const res = await fetchFeedWithTimeout(subConfig.url, timeoutMs);
         if (!res.ok) {

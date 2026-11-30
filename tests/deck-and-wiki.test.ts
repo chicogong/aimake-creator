@@ -429,7 +429,6 @@ describe('Universal Host Symlink Installer, MCP Server & Static Site Builder', (
     const tmpSite = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-site-'));
     try {
       const stats = await buildStaticSite(tmpSite, { asOf: new Date('2026-11-30T12:00:00Z') });
-      // 4 langs * (1 index + 36 * 2 template pages) + 1 root + playground + studio = 295 HTML files
       expect(stats.pagesWritten).toBeGreaterThanOrEqual(293);
       expect(stats.sitemapUrlCount).toBeGreaterThanOrEqual(148);
       const rootHtml = await fs.readFile(path.join(tmpSite, 'index.html'), 'utf8');
@@ -453,12 +452,38 @@ describe('Universal Host Symlink Installer, MCP Server & Static Site Builder', (
       expect(rootHtml).not.toContain('每周一 08:00 自动更新');
       const radar = JSON.parse(await fs.readFile(path.join(tmpSite, 'api', 'radar.json'), 'utf8'));
       expect(radar.items.map((item: { publishedAt: string }) => item.publishedAt)).toEqual([
-        '2026-11-24', '2026-11-18', '2026-11-17',
+        '2026-11-29', '2026-11-24', '2026-11-18', '2026-11-17',
       ]);
       expect(radar.items.every((item: { url: string; discussionUrl: string }) =>
         item.url.startsWith('https://') && item.discussionUrl.startsWith('https://')
       )).toBe(true);
+      const sitemap = await fs.readFile(path.join(tmpSite, 'sitemap.xml'), 'utf8');
+      for (const item of radar.items) {
+        const route = new URL(item.workUrl).pathname;
+        expect(sitemap).toContain('<loc>' + item.workUrl + '</loc>');
+        const publication = await fs.readFile(path.join(tmpSite, route, 'index.html'), 'utf8');
+        expect(publication).toContain('<link rel="canonical" href="' + item.workUrl + '">');
+        expect(publication).toContain('sample=' + item.id + '&amp;template=' + item.suggestedTemplate);
+        expect(publication).not.toContain('data:image/jpeg;base64,');
+        expect(publication).not.toContain('"sourcePath":');
+        const notesRoute = route + 'sources/';
+        expect(publication).toContain('href="' + notesRoute + '">编辑核验稿');
+        expect(sitemap).toContain('<loc>https://aimake.cc' + notesRoute + '</loc>');
+        const notes = await fs.readFile(path.join(tmpSite, notesRoute, 'index.html'), 'utf8');
+        expect(notes).toContain('id="L1"');
+        expect(notes).toContain('href="fact-check.md" download');
+        const original = await fs.readFile(path.join(tmpSite, notesRoute, 'fact-check.md'), 'utf8');
+        expect(original.startsWith('# ')).toBe(true);
+        if (item.id === 'bonsai_27b') {
+          expect(notes).toContain('id="L5-L8"');
+          expect(notes).toContain('id="L10-L13"');
+          expect(publication).toContain(notesRoute + '#L5-L8');
+        }
+      }
       for (const asset of [
+        'brand/showcase/cygnus-xl.webp',
+        'samples/news-cygnus-xl/launch.jpg',
+        'samples/news-cygnus-xl/ohalo.jpg',
         'brand/showcase/bonsai-27b.webp',
         'brand/showcase/bonsai-benchmarks.webp',
         'brand/showcase/genie-4-weather.webp',

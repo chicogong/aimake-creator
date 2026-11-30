@@ -240,7 +240,7 @@ aspect: 3:4
       expect(pipePayload.flywheel[0]).toMatchObject({ id: 'intake', nameZh: '抓取素材', ready: true, count: 1 });
       expect(pipePayload.flywheel[1]).toMatchObject({ id: 'distill', nameZh: '萃取知识', ready: true, count: 2 });
       expect(pipePayload.flywheel[2]).toMatchObject({ id: 'create', nameZh: '创作视觉', ready: true, count: 1 });
-      expect(pipePayload.flywheel[3]).toMatchObject({ id: 'publish', nameZh: '全渠道发布', ready: true, count: 1 });
+      expect(pipePayload.flywheel[3]).toMatchObject({ id: 'publish', nameZh: '渠道交付', ready: true, count: 1 });
       expect(pipePayload.recommendedAction).toContain('aimake publish');
     } finally {
       await fs.rm(tmpWorkspace, { recursive: true, force: true });

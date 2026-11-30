@@ -4,6 +4,8 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fg from 'fast-glob';
+import lockfile from 'proper-lockfile';
+import { recordCreativeWork } from './creative-memory.js';
 import type { DeckDocument, WikiIngestResult, WikiLintReport } from '../schema/types.js';
 import {
   compileVaultGraph,
@@ -148,38 +150,43 @@ export async function initWikiVault(vaultDir: string): Promise<void> {
   await fs.mkdir(path.join(vaultDir, 'personas'), { recursive: true });
   await fs.mkdir(path.join(vaultDir, 'outputs'), { recursive: true });
 
-  const indexPath = path.join(vaultDir, 'wiki', 'index.md');
-  try {
-    await fs.access(indexPath);
-  } catch {
-    await fs.writeFile(
-      indexPath,
-      [
-        '# Aimake LLM Wiki Index',
-        '',
-        '> Auto-maintained compact knowledge index (strictly bounded <= 3,000 tokens).',
-        '',
-        '## Active Knowledge Pages',
-        '',
-      ].join('\n'),
-      'utf8'
-    );
-  }
-
-  const logPath = path.join(vaultDir, 'wiki', 'log.md');
-  try {
-    await fs.access(logPath);
-  } catch {
-    await fs.writeFile(logPath, '# Aimake Knowledge Operations Log\n\n', 'utf8');
-  }
-
+  await createVaultFile(path.join(vaultDir, 'wiki', 'index.md'), [
+    '# Aimake LLM Wiki Index',
+    '',
+    '> Auto-maintained compact knowledge index (strictly bounded <= 3,000 tokens).',
+    '',
+    '## Active Knowledge Pages',
+    '',
+  ].join('\n'));
+  await createVaultFile(path.join(vaultDir, 'wiki', 'log.md'), '# Aimake Knowledge Operations Log\n\n');
   await ensureVaultOverviewBase(vaultDir);
+  await createVaultFile(path.join(vaultDir, 'AGENTS.md'), buildVaultAgentsMarkdown());
+}
 
-  const agentsPath = path.join(vaultDir, 'AGENTS.md');
+async function createVaultFile(target: string, content: string): Promise<void> {
   try {
-    await fs.access(agentsPath);
-  } catch {
-    await fs.writeFile(agentsPath, buildVaultAgentsMarkdown(), 'utf8');
+    await fs.writeFile(target, content, { encoding: 'utf8', flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+}
+
+async function readVaultFile(target: string): Promise<string | undefined> {
+  try {
+    return await fs.readFile(target, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+async function replaceVaultFile(target: string, content: string): Promise<void> {
+  const tmp = path.join(path.dirname(target), '.' + crypto.randomUUID() + '.tmp');
+  try {
+    await fs.writeFile(tmp, content, { encoding: 'utf8', flag: 'wx' });
+    await fs.rename(tmp, target);
+  } finally {
+    await fs.rm(tmp, { force: true });
   }
 }
 
@@ -303,30 +310,59 @@ export async function ingestSource(
     }
   }
 
+  // CLI and MCP hosts can ingest concurrently. Only serialize the vault writes, not the fetch.
+  const release = await lockfile.lock(path.join(vaultDir, 'wiki'), {
+    lockfilePath: path.join(vaultDir, '.ingest.lock'),
+    retries: { retries: 70, minTimeout: 20, maxTimeout: 250 },
+  });
+  try {
+    return await saveSourceEvidence(vaultDir, rawTitle, originUri, contentMd, options?.tags ?? []);
+  } finally {
+    await release();
+  }
+}
+
+function recordedSnapshotHash(snapshot: string | undefined): string | undefined {
+  return snapshot?.split('\n---\n', 1)[0].match(/^sha256: "([a-f0-9]{64})"$/m)?.[1];
+}
+
+async function saveSourceEvidence(
+  vaultDir: string,
+  rawTitle: string,
+  originUri: string,
+  contentMd: string,
+  tags: string[]
+): Promise<WikiIngestResult> {
   const hash = sha256Hex(contentMd);
-  const datePrefix = new Date().toISOString().slice(0, 10);
+  const timestamp = new Date().toISOString();
+  const datePrefix = timestamp.slice(0, 10);
   const slug = slugify(rawTitle);
-
-  const rawFileName = `${datePrefix}-${slug}.md`;
-  const rawPath = path.join(vaultDir, 'raw', rawFileName);
-  const rawRecord = [
-    '---',
-    `title: "${rawTitle.replace(/"/g, '\\"')}"`,
-    `origin: "${originUri.replace(/"/g, '\\"')}"`,
-    `sha256: "${hash}"`,
-    `ingested_at: "${new Date().toISOString()}"`,
-    `tags: [${(options?.tags || []).map((t) => `"${t}"`).join(', ')}]`,
-    '---',
-    '',
-    `# ${rawTitle}`,
-    '',
-    contentMd.trim(),
-    '',
-  ].join('\n');
-  await fs.writeFile(rawPath, rawRecord, 'utf8');
-
-  // Synthesize or extend structured wiki concept note (Karpathy "Extend, don't overwrite")
   const wikiPath = path.join(vaultDir, 'wiki', `${slug}.md`);
+  const existing = (await readVaultFile(wikiPath)) ?? '';
+  // Older concept notes store a 16-character digest and a date-based snapshot filename.
+  const citations = existing.matchAll(/^- \*\*SHA-256\*\*: `([a-f0-9]{16}|[a-f0-9]{64})` · Raw: \[\[\.\.\/raw\/([\p{L}\p{N}-]+\.md)\|[^\]\r\n]+\]\]$/gmu);
+  const previous = [...citations].find(match => hash.startsWith(match[1]));
+  let rawFileName = `${hash}-${slug.slice(0, 48)}.md`;
+  if (previous) {
+    const linked = await readVaultFile(path.join(vaultDir, 'raw', previous[2]));
+    if (recordedSnapshotHash(linked) === hash) rawFileName = previous[2];
+  }
+  const rawPath = path.join(vaultDir, 'raw', rawFileName);
+  const snapshot = await readVaultFile(rawPath);
+  if (snapshot === undefined) {
+    await replaceVaultFile(rawPath, [
+      '---',
+      `title: ${JSON.stringify(rawTitle)}`,
+      `origin: ${JSON.stringify(originUri)}`,
+      `sha256: "${hash}"`,
+      `ingested_at: "${timestamp}"`,
+      `tags: ${JSON.stringify(tags)}`,
+      '---', '', `# ${rawTitle}`, '', contentMd,
+    ].join('\n'));
+  } else if (recordedSnapshotHash(snapshot) !== hash) {
+    throw new Error(`Existing source snapshot has a different SHA-256: ${rawPath}`);
+  }
+
   const summaryLines = contentMd
     .split('\n')
     .map((l) => l.trim())
@@ -341,30 +377,24 @@ export async function ingestSource(
     })
     .slice(0, 5);
 
-  const excerptBlock = [
-    `### Source Snapshot (${datePrefix})`,
-    `- **Origin**: \`${originUri}\``,
-    `- **SHA-256**: \`${hash.slice(0, 16)}\` · Raw: [[../raw/${rawFileName}|${rawFileName}]]`,
-    ...summaryLines.map((s) => `- ${s.slice(0, 180)}`),
-    '',
-  ].join('\n');
-
-  try {
-    const existing = await fs.readFile(wikiPath, 'utf8');
-    if (!existing.includes(hash.slice(0, 16))) {
-      await fs.writeFile(wikiPath, `${existing.trim()}\n\n${excerptBlock}\n`, 'utf8');
+  const citation = `- **SHA-256**: \`${hash}\` · Raw: [[../raw/${rawFileName}|${rawFileName}]]`;
+  if (previous) {
+    // A pre-fix link may point at a later revision. Repair only this hash's link on reimport.
+    if (rawFileName !== previous[2]) {
+      await replaceVaultFile(wikiPath, existing.replace(previous[0], () => citation));
     }
-  } catch {
-    const initialWiki = [
-      `# ${rawTitle}`,
-      '',
-      `> Synthesized concept page maintained by Aimake LLM Wiki.`,
-      '',
-      '## Key Evidence & Provenance',
-      '',
-      excerptBlock,
+  } else {
+    const heading = [
+      `# ${rawTitle}`, '', '> Synthesized concept page maintained by Aimake LLM Wiki.',
+      '', '## Key Evidence & Provenance',
     ].join('\n');
-    await fs.writeFile(wikiPath, initialWiki, 'utf8');
+    const excerpt = [
+      `### Source Snapshot (${datePrefix})`,
+      `- **Origin**: \`${originUri}\``,
+      citation,
+      ...summaryLines.map(line => `- ${line}`),
+    ].join('\n');
+    await replaceVaultFile(wikiPath, `${existing.trimEnd() || heading}\n\n${excerpt}\n`);
   }
 
   const indexPath = await rebuildWikiIndex(vaultDir);
@@ -511,38 +541,11 @@ export async function ingestSourcesBatch(
 export async function compoundOutputToWiki(
   vaultDir: string,
   deck: DeckDocument,
-  exportedArtifacts: string[]
+  exportedArtifacts: string[],
+  decision?: string
 ): Promise<string> {
   await initWikiVault(vaultDir);
-  const datePrefix = new Date().toISOString().slice(0, 10);
-  const slug = slugify(deck.frontmatter.title);
-  const outPath = path.join(vaultDir, 'outputs', `${datePrefix}-${slug}.md`);
-
-  const summary = [
-    '---',
-    `title: "${deck.frontmatter.title.replace(/"/g, '\\"')}"`,
-    `template: "${deck.frontmatter.template}"`,
-    `locale: "${deck.frontmatter.locale}"`,
-    `created_at: "${new Date().toISOString()}"`,
-    '---',
-    '',
-    `# Deliverable Record: ${deck.frontmatter.title}`,
-    '',
-    '## Key Synthesized Points',
-    ...deck.slides.map((s) => `- **${s.title}**${s.cite ? ` (cite: \`${s.cite}\`)` : ''}`),
-    '',
-    '## Exported Artifacts',
-    ...exportedArtifacts.map((a) => `- \`${a}\``),
-    '',
-  ].join('\n');
-
-  await fs.writeFile(outPath, summary, 'utf8');
-  await fs.appendFile(
-    path.join(vaultDir, 'wiki', 'log.md'),
-    `- \`${new Date().toISOString()}\` **COMPOUND** [[../outputs/${path.basename(outPath)}|${deck.frontmatter.title}]] (${deck.slides.length} slides, locale \`${deck.frontmatter.locale}\`)\n`,
-    'utf8'
-  );
-  return outPath;
+  return recordCreativeWork(vaultDir, slugify(deck.frontmatter.title), deck, exportedArtifacts, decision);
 }
 
 export async function lintWiki(vaultDir: string): Promise<LwcWikiLintReport> {

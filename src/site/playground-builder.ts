@@ -1685,7 +1685,8 @@ export async function buildWebPlaygroundHtml(
     const isPhotoEssay = ${isPhotoEssay.toString()};
     const composePhotoEssayPage = ${composePhotoEssayPage.toString()};
     const PHOTO_ESSAY_CSS = ${JSON.stringify(photoEssayCss)};
-    const SAMPLE_PHOTOS = new Set(${JSON.stringify(featuredWorks.map(work => work.thumbnailUrl).filter(url => url.startsWith('/samples/')))});
+    const SAMPLE_NOTES = new Set(${JSON.stringify(featuredWorks.flatMap(work => work.notes ? [work.notes.url] : []))});
+    const SAMPLE_PHOTOS = new Set(${JSON.stringify(featuredWorks.flatMap(work => work.photoUrls))});
     const COVER_DATA = new RegExp(${JSON.stringify(embeddedCoverPattern.source)});
     const MAX_COVER_SIZE = ${maxEmbeddedCoverLength};
     const WORKS_LIST = ${jsonWorks}.filter(work => Date.now() < work.expiresAt);
@@ -2979,10 +2980,23 @@ export async function buildWebPlaygroundHtml(
       });
     }
 
-    // Robust Copy WeChat Rich Text
     const btnCopyWechat = document.getElementById('btn-copy-wechat');
     async function copyWechatRichText() {
-      showToast('正在生成公众号排版...');
+      const clipboard = navigator.clipboard;
+      if (!clipboard?.write || !window.ClipboardItem) {
+        if (!clipboard?.writeText) {
+          showToast('当前浏览器无法访问剪贴板，可在导出菜单下载原稿');
+          return;
+        }
+        try {
+          await clipboard.writeText(elInput.value);
+          showToast('已复制 Markdown 原稿，当前浏览器仅支持纯文本');
+        } catch {
+          showToast('复制失败，请检查浏览器的剪贴板权限或下载原稿');
+        }
+        return;
+      }
+      showToast('正在生成公众号排版…');
       let deckRoot = null;
       for (let retry = 0; retry < 12; retry++) {
         try {
@@ -2994,7 +3008,7 @@ export async function buildWebPlaygroundHtml(
       }
 
       if (!deckRoot) {
-        showToast('复制失败: 画布尚未完成渲染');
+        showToast('画布还在渲染，请稍后再复制');
         return;
       }
 
@@ -3019,20 +3033,20 @@ export async function buildWebPlaygroundHtml(
           }
         }
 
-        const htmlStr = '<section data-tool="aimake-studio">' + cloned.innerHTML + '</section>';
-        const textStr = elInput.value;
-        if (navigator.clipboard && window.ClipboardItem) {
-          const blobHtml = new Blob([htmlStr], { type: 'text/html' });
-          const blobText = new Blob([textStr], { type: 'text/plain' });
-          await navigator.clipboard.write([
-            new ClipboardItem({ 'text/html': blobHtml, 'text/plain': blobText })
-          ]);
-        } else if (navigator.clipboard) {
-          await navigator.clipboard.writeText(htmlStr);
+        // The single-slide preview hides the other pages. Include all pages in the pasted article.
+        const slides = [...cloned.querySelectorAll('.aimake-slide')];
+        const layout = slides.find(slide => slide.style.display !== 'none')?.style.display || 'block';
+        for (const slide of slides) {
+          if (slide.style.display === 'none') slide.style.display = layout;
         }
-        showToast('已复制微信公众号富文本 (支持直粘微信后台)');
-      } catch (err) {
-        showToast('复制成功: 已写入系统剪贴板');
+        const htmlStr = '<section data-tool="aimake-studio">' + cloned.innerHTML + '</section>';
+        await clipboard.write([new ClipboardItem({
+          'text/html': new Blob([htmlStr], { type: 'text/html' }),
+          'text/plain': new Blob([elInput.value], { type: 'text/plain' }),
+        })]);
+        showToast('已复制微信公众号富文本，可粘贴到编辑器预览');
+      } catch {
+        showToast('复制失败，请检查浏览器的剪贴板权限或下载原稿');
       }
     }
 
@@ -3199,6 +3213,9 @@ export async function buildWebPlaygroundHtml(
     async function downloadMarkdown() {
       const original = elInput.value;
       let markdown = original;
+      for (const url of SAMPLE_NOTES) {
+        markdown = markdown.replaceAll('cite: ' + url, 'cite: ' + new URL(url, location.href).href);
+      }
       let photoUnavailable = false;
       const photos = [...SAMPLE_PHOTOS].filter(src => original.includes('](' + src + ')'));
       for (const src of photos) {
@@ -3310,13 +3327,15 @@ export async function buildWebPlaygroundHtml(
     }
     function createSourceLink(citation, label) {
       try {
-        const url = new URL(citation);
+        const localNotes = SAMPLE_NOTES.has(citation.split('#')[0]);
+        const url = localNotes ? new URL(citation, location.href) : new URL(citation);
         if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
           const link = document.createElement('a');
           link.href = url.href;
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
-          link.textContent = label || citation;
+          const range = url.hash.slice(1).replace('-L', '–');
+          link.textContent = label || (localNotes ? '编辑核验稿' + (range ? ' · ' + range : '') : citation);
           return link;
         }
       } catch (_) {}
