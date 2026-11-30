@@ -490,6 +490,7 @@ function parseSingleSlide(rawChunk: string, index: number, total: number): DeckS
     imageUrl,
     ...(meta['image-placement'] === 'background' ? { imagePlacement: 'background' as const } : {}),
     cite: meta.cite,
+    ...(meta['cite-label'] ? { citeLabel: meta['cite-label'] } : {}),
     speech,
   };
 }
@@ -503,6 +504,7 @@ export function parseDeckMarkdown(markdown: string, sourcePath?: string): DeckDo
     template: typeof data.template === 'string' ? data.template : DEFAULT_FRONTMATTER.template,
     locale: (typeof data.locale === 'string' ? data.locale : DEFAULT_FRONTMATTER.locale) as SupportedLocale,
     aspect: (typeof data.aspect === 'string' ? data.aspect : DEFAULT_FRONTMATTER.aspect) as AspectRatio,
+    ...(data.edition === 'photo-essay' ? { edition: data.edition } : {}),
     persona: typeof data.persona === 'string' ? data.persona : undefined,
     author: typeof data.author === 'string' ? data.author : undefined,
     handle: typeof data.handle === 'string' ? data.handle : undefined,
@@ -544,6 +546,7 @@ export function serializeDeckMarkdown(doc: DeckDocument): string {
     locale: doc.frontmatter.locale,
     aspect: doc.frontmatter.aspect,
   };
+  if (doc.frontmatter.edition) fmObj.edition = doc.frontmatter.edition;
   if (doc.frontmatter.persona) fmObj.persona = doc.frontmatter.persona;
   if (doc.frontmatter.author) fmObj.author = doc.frontmatter.author;
   if (doc.frontmatter.handle) fmObj.handle = doc.frontmatter.handle;
@@ -558,6 +561,7 @@ export function serializeDeckMarkdown(doc: DeckDocument): string {
     const parts: string[] = [];
     const metaPairs = [`scene: ${s.id}`, `layout: ${s.layout}`];
     if (s.eyebrow) metaPairs.push(`eyebrow: ${s.eyebrow}`);
+    if (s.citeLabel) metaPairs.push(`cite-label: ${s.citeLabel}`);
     if (s.cite) metaPairs.push(`cite: ${s.cite}`);
     if (s.imagePlacement) metaPairs.push(`image-placement: ${s.imagePlacement}`);
     parts.push(`<!-- ${metaPairs.join(' | ')} -->`);

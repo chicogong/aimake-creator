@@ -678,7 +678,7 @@ export async function exportDeckBundle(
   if (format === 'html') {
     await fs.mkdir(path.dirname(outTarget), { recursive: true });
     const { html } = await compileDeckToHtml(doc, {
-      editable: false,
+      standaloneReader: true,
       customTemplatesDir: options?.customTemplatesDir,
     });
     await fs.writeFile(outTarget, html, 'utf8');

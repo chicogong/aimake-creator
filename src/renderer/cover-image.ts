@@ -21,6 +21,10 @@ export async function readCoverImage(
   slide: DeckSlide
 ): Promise<string | undefined> {
   if (!illustratedCoverTemplates.has(deck.frontmatter.template) || slide.layout !== 'cover') return;
+  return readSlideImage(deck, slide);
+}
+
+export async function readSlideImage(deck: DeckDocument, slide: DeckSlide): Promise<string | undefined> {
   if (slide.imageUrl && slide.imageUrl.length <= maxEmbeddedCoverLength && embeddedCoverPattern.test(slide.imageUrl)) {
     return slide.imageUrl;
   }

@@ -47,3 +47,9 @@
 - 首用和已有复测以 #47 为主，优先验收一条工作流从可编辑稿走到平台所需的实际文件。#63 补充稳定版门槛、目标创作者和试点范围。[#47](https://github.com/chicogong/aimake-creator/discussions/47) · [#63](https://github.com/chicogong/aimake-creator/discussions/63)
 - 定时采集、来源追溯与账号草稿回执由 #58 跟踪，#57 为已有端到端事项整理参考实现，#7 提供灵感雷达提案。此次着重本地编辑和文件交付。[#58](https://github.com/chicogong/aimake-creator/discussions/58) · [#57](https://github.com/chicogong/aimake-creator/discussions/57) · [#7](https://github.com/chicogong/aimake-creator/discussions/7)
 - #6 和 #8 说明 2.0 产品定位及模板示例，#46 是公开协作入口。[#6](https://github.com/chicogong/aimake-creator/discussions/6) · [#8](https://github.com/chicogong/aimake-creator/discussions/8) · [#46](https://github.com/chicogong/aimake-creator/discussions/46)
+
+## Genie 4 图文作品补测
+
+原样稿的内页复用了指标框和列表，较长的模型卡网址挤占页脚。网页工坊还会略过标题与列表以外的普通正文。新版[《让雨停下来》](../../examples/news-genie-4/xiaohongshu.deck.md)保留海岸概念图，用可编辑文字排出发布消息、规格和读者实验，页脚显示可点击的来源名称。
+
+在网页工坊打开 Genie 4 样稿，从第二页的「交付」下载 HTML。断网后在 390 像素宽的窗口打开，四页全部可读，两处配图来自文件内嵌数据，普通正文、引文和三个来源均保留。与本地 Studio 的 HTML 逐页核对，标题位置差小于 3 像素。另从网页工坊分别下载了四张 2160 × 2880 PNG，并从 macOS 候选包的渲染器导出整份离线 HTML。

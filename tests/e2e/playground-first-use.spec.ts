@@ -5,6 +5,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { buildStaticSite } from '../../src/site/site-builder.js';
 import { parseDeckMarkdown } from '../../src/renderer/deck-parser.js';
+import { compileDeckToHtml } from '../../src/renderer/html-compiler.js';
 import { readCoverImage } from '../../src/renderer/cover-image.js';
 import { CURATED_TECH_SAMPLES, recentNews } from '../../src/samples/catalog.js';
 import { startStudioServer } from '../../src/studio/studio-server.js';
@@ -105,6 +106,62 @@ test('homepage opens a shared technology sample with a photo and a portable Mark
   await page.getByRole('button', { name: '预览', exact: true }).click();
   await page.locator('#pg-next-slide').click();
   await expect(frame.getByRole('heading', { name: '在场景里直接改天气' })).toBeVisible();
+});
+
+test('photo essay keeps live text and embeds both photos in the offline web and Studio readers', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(baseUrl + '/playground/?sample=genie_4_weather');
+  await page.locator('#pg-next-slide').click();
+  const frame = page.frameLocator('#preview-frame');
+  await expect(frame.locator('.essay-figure figcaption')).toHaveText('海岸观测站局部 · AI 概念图');
+  const currentImage = frame.locator('.essay-figure img');
+  await expect.poll(() => currentImage.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(1080);
+  await page.locator('#btn-open-export').click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '下载 HTML 作品' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('让雨停下来.html');
+  const webHtml = await fs.readFile((await download.path())!, 'utf8');
+  const deckPath = path.resolve('examples/news-genie-4/xiaohongshu.deck.md');
+  const deck = parseDeckMarkdown(await fs.readFile(deckPath, 'utf8'), deckPath);
+  const native = await compileDeckToHtml(deck, { standaloneReader: true });
+  const network: string[] = [];
+  await context.route(/^https?:/, route => { network.push(route.request().url()); return route.abort(); });
+  const pages = [];
+  for (const html of [webHtml, native.html]) {
+    const reader = await context.newPage();
+    await reader.setViewportSize({ width: 390, height: 844 });
+    await reader.setContent(html);
+    await expect(reader).toHaveTitle('让雨停下来');
+    await expect(reader.locator('.photo-essay')).toHaveCount(4);
+    await expect(reader.locator('.photo-essay:visible')).toHaveCount(4);
+    const cover = reader.locator('.photo-essay').first();
+    await expect.poll(async () => Math.round((await cover.boundingBox())!.width)).toBe(366);
+    const figures = reader.locator('.photo-essay img');
+    await expect(figures).toHaveCount(2);
+    for (const figure of await figures.all()) {
+      await expect(figure).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+      await expect.poll(() => figure.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(1080);
+    }
+    await expect(reader.locator('.metric-val').first()).toHaveText('720p');
+    await expect(reader.getByRole('link', { name: 'Google DeepMind · 发布公告' })).toHaveAttribute('href', deck.slides[1]!.cite!);
+    await expect(reader.getByText(/你可以沿路行走/)).toBeVisible();
+    await expect(reader.locator('blockquote')).toContainText('让雨停下来。');
+    const geometry = await reader.locator('.photo-essay').evaluateAll(slides => slides.map(slide => {
+      const zone = slide.querySelector('.content-zone')!;
+      const card = slide.getBoundingClientRect();
+      const title = slide.querySelector('h1')!.getBoundingClientRect();
+      return { clipped: zone.scrollHeight > zone.clientHeight + 2, titleY: Math.round(title.top - card.top) };
+    }));
+    expect(geometry.every(item => !item.clipped)).toBe(true);
+    pages.push(geometry);
+    await reader.close();
+  }
+  for (const [i, page] of pages[0]!.entries()) {
+    expect(Math.abs(page.titleY - pages[1]![i]!.titleY)).toBeLessThan(3);
+  }
+  expect(network).toEqual([]);
 });
 
 test('expires news in an existing site build while keeping explicit sample links usable', async ({ page }) => {

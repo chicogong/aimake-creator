@@ -100,6 +100,7 @@ export interface DeckSlide {
   imageUrl?: string;
   imagePlacement?: 'background';
   cite?: string;
+  citeLabel?: string;
   speech?: string;
 }
 
@@ -108,6 +109,7 @@ export interface DeckFrontmatter {
   template: string;
   locale: SupportedLocale;
   aspect: AspectRatio;
+  edition?: 'photo-essay';
   persona?: string;
   author?: string;
   handle?: string;

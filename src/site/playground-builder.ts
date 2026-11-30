@@ -3,6 +3,8 @@ import path from 'node:path';
 import type { MarketplaceTemplateEntry } from '../marketplace/index.js';
 import { lucideIcon } from '../studio/calm-ui/icons.js';
 import { embeddedCoverPattern, maxEmbeddedCoverLength } from '../renderer/embedded-cover.js';
+import { readerCss, readerScript, readerViewport } from '../renderer/html-reader.js';
+import { composePhotoEssayPage, isPhotoEssay, photoEssayCss } from '../renderer/photo-essay.js';
 import type { FeaturedWork } from './featured-works.js';
 import { newsExpiresAt, recentNews } from '../samples/catalog.js';
 
@@ -1629,6 +1631,17 @@ export async function buildWebPlaygroundHtml(
         <button type="button" class="btn" aria-label="导出当前页 PNG">导出</button>
       </div>
 
+      <div class="export-option-card" id="btn-drawer-html">
+        <div class="export-option-left">
+          ${lucideIcon('code', 'ic ic-lg')}
+          <div>
+            <div class="export-option-title">下载 HTML 作品</div>
+            <div class="export-option-desc">一个文件包含全部页面和配图，可离线阅读</div>
+          </div>
+        </div>
+        <button type="button" class="btn" aria-label="下载 HTML 作品">下载</button>
+      </div>
+
       <div class="export-option-card" id="btn-drawer-print-pdf">
         <div class="export-option-left">
           ${lucideIcon('printer', 'ic ic-lg')}
@@ -1669,6 +1682,9 @@ export async function buildWebPlaygroundHtml(
     const TEMPLATES_DATA = ${jsonTemplates};
     const TEMPLATE_MAP = new Map(TEMPLATES_DATA.map(t => [t.id, t]));
     const SAMPLES = ${jsonSamples};
+    const isPhotoEssay = ${isPhotoEssay.toString()};
+    const composePhotoEssayPage = ${composePhotoEssayPage.toString()};
+    const PHOTO_ESSAY_CSS = ${JSON.stringify(photoEssayCss)};
     const SAMPLE_PHOTOS = new Set(${JSON.stringify(featuredWorks.map(work => work.thumbnailUrl).filter(url => url.startsWith('/samples/')))});
     const COVER_DATA = new RegExp(${JSON.stringify(embeddedCoverPattern.source)});
     const MAX_COVER_SIZE = ${maxEmbeddedCoverLength};
@@ -2030,7 +2046,7 @@ export async function buildWebPlaygroundHtml(
 
     // Markdown Parser
     function parseClientMarkdown(mdText) {
-      const fm = { title: '', template: '', locale: 'zh-CN', aspect: '', author: 'Aimake Studio', handle: '@aimake.cc' };
+      const fm = { title: '', template: '', locale: 'zh-CN', aspect: '', edition: '', author: 'Aimake Studio', handle: '@aimake.cc' };
       mdText = mdText.replace(/\\r\\n/g, '\\n');
       let bodyText = mdText;
 
@@ -2076,9 +2092,11 @@ export async function buildWebPlaygroundHtml(
         let eyebrow = '';
         let layout = 'bullets';
         let cite = '';
+        let citeLabel = '';
         let title = '';
         let subtitle = '';
         let bullets = [];
+        const bodyParagraphs = [];
         let metrics = [];
         let comparison = null;
         let diagram = null;
@@ -2101,6 +2119,7 @@ export async function buildWebPlaygroundHtml(
               if (k === 'eyebrow') eyebrow = v;
               if (k === 'layout') layout = v;
               if (k === 'cite') cite = v;
+              if (k === 'cite-label') citeLabel = v;
               if (k === 'image-placement') imagePlacement = v;
             }
           }
@@ -2176,8 +2195,10 @@ export async function buildWebPlaygroundHtml(
             const safeImage = builtIn || embedded;
             if (safeImage) {
               image = { url: safeImage, alt: illustration[1], markdown: trim };
-              continue;
+            } else {
+              extraChunks.push(trim);
             }
+            continue;
           }
           const separator = plainLines[lineIndex + 1]?.trim() || '';
           if (trim.startsWith('|') && trim.endsWith('|') && /^\\|(?:\\s*:?-{3,}:?\\s*\\|)+$/.test(separator)) {
@@ -2205,6 +2226,9 @@ export async function buildWebPlaygroundHtml(
             }
           } else if (trim.startsWith('- ') || trim.startsWith('* ')) {
             bullets.push(trim.slice(2).trim());
+          } else {
+            bodyParagraphs.push(trim);
+            extraChunks.push(trim);
           }
         }
 
@@ -2215,9 +2239,11 @@ export async function buildWebPlaygroundHtml(
           eyebrow,
           layout,
           cite,
+          citeLabel,
           title: title || fm.title || ('第 ' + (idx + 1) + ' 页'),
           subtitle,
           bullets,
+          bodyParagraphs,
           metrics,
           comparison,
           diagram,
@@ -2416,7 +2442,7 @@ export async function buildWebPlaygroundHtml(
       return isWide ? 46 : 42;
     }
 
-    function renderNativeSlideHtml(slide, idx, total, tpl, aspect, fm, animate) {
+    function renderNativeSlideHtml(slide, idx, total, tpl, aspect, fm, animate, photoEssay) {
       const isWide = aspect === '16:9';
       const isCover = idx === 0 || slide.layout === 'cover';
       const titlePx = autoTitleFontSize(slide.title, isCover, isWide);
@@ -2426,7 +2452,8 @@ export async function buildWebPlaygroundHtml(
       const photo = slide.image ? '<img src="' + esc(slide.image.url) + '" alt="' + esc(slide.image.alt) +
         '"' + (photoBackground ? ' class="cover-backdrop"' : '') + '>' : '';
 
-      let bodyHtml = '';
+      let bodyHtml = slide.bodyParagraphs.map(text =>
+        '<p class="slide-subtitle anim-item">' + formatInline(text) + '</p>').join('');
 
       if (slide.diagram) {
         bodyHtml += '<div class="aimake-diagram-box">' + renderClientMermaidSvg(slide.diagram.code) + '</div>';
@@ -2490,7 +2517,7 @@ export async function buildWebPlaygroundHtml(
       const slideNum = String(idx + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
       const progressScale = ((idx + 1) / Math.max(1, total)).toFixed(3);
 
-      return '<section class="aimake-slide layout-' + esc(slide.layout || 'bullets') +
+      const markup = '<section class="aimake-slide layout-' + esc(slide.layout || 'bullets') +
         (photoBackground ? ' photo-background' : '') + (intro ? ' pg-enter' : '') +
         '" id="slide-' + idx + '" data-slide-idx="' + idx + '"' + hiddenStyle + '>' +
         (photoBackground ? photo : '') +
@@ -2509,6 +2536,12 @@ export async function buildWebPlaygroundHtml(
           (fm.watermark === 'false' ? '' : '<span>' + wmLabel + '</span>') +
         '</div>' +
       '</section>';
+      if (!photoEssay) return markup;
+      const fragment = document.createElement('template');
+      fragment.innerHTML = markup;
+      const section = fragment.content.firstElementChild;
+      composePhotoEssayPage(section, slide.cite, slide.citeLabel, slide.image?.url, slide.image?.alt);
+      return section.outerHTML;
     }
 
     let compileTimeout = null;
@@ -2555,7 +2588,8 @@ export async function buildWebPlaygroundHtml(
       };
       const dim = nativeDims[aspect] || { w: 1920, h: 1080 };
 
-      const slides = parsed.slides.map((s, idx) => renderNativeSlideHtml(s, idx, totalSlides, tpl, aspect, parsed.fm, animate));
+      const photoEssay = isPhotoEssay(parsed.fm.edition, tpl.id, aspect);
+      const slides = parsed.slides.map((s, idx) => renderNativeSlideHtml(s, idx, totalSlides, tpl, aspect, parsed.fm, animate, photoEssay));
       const slidesHtml = slides.join('') ||
         '<section class="aimake-slide"><div class="content-zone"><h1 class="slide-title">写下第一张卡片的标题</h1></div></section>';
 
@@ -2598,12 +2632,13 @@ export async function buildWebPlaygroundHtml(
         'body { width:100%; margin:0; padding:' + (viewMode === 'single' ? '0' : '24px 0 48px') + '; min-height:100vh; height:' + (viewMode === 'single' ? '100vh' : 'auto') + '; background:' + frameBg + ' !important; display:flex !important; flex-direction:column !important; align-items:center !important; justify-content:' + (viewMode === 'single' ? 'center' : 'flex-start') + ' !important; box-sizing:border-box; overflow:' + (viewMode === 'single' ? 'hidden' : 'auto') + '; }\\n' +
         '#aimake-deck-root { display:flex !important; flex-direction:column !important; gap:40px !important; align-items:center !important; }\\n' +
         '.aimake-slide { width:' + dim.w + 'px !important; height:' + dim.h + 'px !important; flex-shrink:0; }\\n' +
+        '@media screen and (prefers-reduced-motion: no-preference) { .pg-preview .pg-enter .slide-title { animation: pg-heading-in 240ms ease-out; } .pg-preview .pg-enter .cover-backdrop { animation: pg-photo-settle 650ms ease-out; } }\\n' +
+        '@keyframes pg-heading-in { from { transform:translateY(12px); opacity:0.65; } } @keyframes pg-photo-settle { from { transform:scale(1.035); } }\\n' +
+        (photoEssay ? PHOTO_ESSAY_CSS :
         '/* Metric KPI cards nowrap, fluid clamp, and balance formatting */\\n' +
         '.content-zone { flex: 1 !important; display: flex !important; flex-direction: column !important; justify-content: flex-start !important; gap: 28px !important; min-height: 0 !important; overflow: hidden !important; margin-top: 16px !important; }\\n' +
         '.pg-slide-figure { margin:0; width:100%; min-height:0; flex:1; overflow:hidden; border-radius:var(--radius, 20px); }\\n' +
         '.pg-slide-figure img { display:block; width:100%; height:100%; object-fit:cover; }\\n' +
-        '@media screen and (prefers-reduced-motion: no-preference) { .pg-preview .pg-enter .slide-title { animation: pg-heading-in 240ms ease-out; } .pg-preview .pg-enter .cover-backdrop { animation: pg-photo-settle 650ms ease-out; } }\\n' +
-        '@keyframes pg-heading-in { from { transform:translateY(12px); opacity:0.65; } } @keyframes pg-photo-settle { from { transform:scale(1.035); } }\\n' +
         '.pg-slide-table { width:100%; border-collapse:collapse; font-size:' + (isWide ? '26px' : '29px') + '; line-height:1.5; color:var(--ink); background:var(--surface); }\\n' +
         '.pg-slide-table th, .pg-slide-table td { border-bottom:1px solid var(--border); padding:20px 24px; text-align:start; }\\n' +
         '.pg-slide-table th { font-weight:700; color:var(--accent); }\\n' +
@@ -2621,7 +2656,7 @@ export async function buildWebPlaygroundHtml(
         '.compare-col h3 { margin: 0 !important; font-size: 20px !important; font-weight: 700 !important; }\\n' +
         '.compare-col p { margin: 0 !important; font-size: 16px !important; line-height: 1.5 !important; color: var(--muted) !important; }\\n' +
         '.compare-col.highlight { border-color: var(--accent) !important; background: var(--accent-soft, rgba(0, 113, 227, 0.06)) !important; }\\n' +
-        '.compare-col.highlight p { color: var(--ink) !important; }\\n' +
+        '.compare-col.highlight p { color: var(--ink) !important; }\\n') +
         '@media print { @page { size:' + (dim.w / 96) + 'in ' + (dim.h / 96) + 'in; margin:0; } body { background:#fff !important; padding:0 !important; height:auto !important; overflow:visible !important; } #aimake-deck-root { zoom:1 !important; gap:0 !important; } .aimake-slide { display:flex !important; break-after:page; box-shadow:none !important; print-color-adjust:exact; } }\\n';
       previewOutput = { dim, frameStyles, slides, locale, slideTheme };
       const fullHtml = '<!DOCTYPE html><html lang="' + locale + '" data-theme="' + slideTheme + '"><head><meta charset="utf-8"/><style>' + frameStyles +
@@ -3027,6 +3062,58 @@ export async function buildWebPlaygroundHtml(
       });
     }
 
+    async function embedArtworkImages(root) {
+      const sources = new Map();
+      async function fetchDataUrl(src) {
+        const response = await fetch(src);
+        if (!response.ok) throw new Error('作品配图无法读取');
+        return asDataUrl(await response.blob());
+      }
+      await Promise.all(Array.from(root.querySelectorAll('img'), async image => {
+        const src = image.src;
+        if (src.startsWith('data:')) return;
+        if (!sources.has(src)) sources.set(src, fetchDataUrl(src));
+        image.src = await sources.get(src);
+      }));
+    }
+
+    const htmlButton = document.querySelector('#btn-drawer-html button');
+    htmlButton.addEventListener('click', async () => {
+      htmlButton.disabled = true;
+      try {
+        compileNow();
+        const { frameStyles, slides, locale, slideTheme } = previewOutput;
+        const title = parseClientMarkdown(elInput.value).fm.title || 'Aimake';
+        const reader = document.implementation.createHTMLDocument(title);
+        reader.documentElement.lang = locale;
+        reader.documentElement.dataset.theme = slideTheme;
+        reader.head.insertAdjacentHTML('afterbegin', '<meta charset="utf-8">' + ${JSON.stringify(readerViewport)});
+        const style = reader.createElement('style');
+        style.textContent = frameStyles + ${JSON.stringify(readerCss)};
+        reader.head.append(style);
+        const root = reader.createElement('main');
+        root.id = 'aimake-deck-root';
+        root.innerHTML = slides.join('');
+        for (const slide of root.children) slide.style.removeProperty('display');
+        await embedArtworkImages(root);
+        const fit = reader.createElement('script');
+        fit.textContent = ${JSON.stringify(readerScript)};
+        reader.body.append(root, fit);
+        const blob = new Blob(['<!doctype html>', reader.documentElement.outerHTML], { type: 'text/html;charset=utf-8' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.href = url;
+        link.download = downloadBasename(title) + '.html';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('已下载 HTML 作品');
+      } catch (error) {
+        showToast(error.message || 'HTML 导出失败');
+      } finally {
+        htmlButton.disabled = false;
+      }
+    });
+
     async function renderSlidePng(preview, page) {
       const { dim, frameStyles, slides, locale, slideTheme } = preview;
       const slideHtml = slides[page];
@@ -3049,11 +3136,7 @@ export async function buildWebPlaygroundHtml(
       const styles = document.createElement('style');
       styles.textContent = frameStyles + '\\n.aimake-slide { margin:0 !important; box-shadow:none !important; }';
       artboard.prepend(styles);
-      await Promise.all(Array.from(artboard.querySelectorAll('img'), async image => {
-        const response = await fetch(image.src);
-        if (!response.ok) throw new Error('封面图片不可用');
-        image.src = await asDataUrl(await response.blob());
-      }));
+      await embedArtworkImages(artboard);
       foreignObject.append(artboard);
       svg.append(foreignObject);
 
@@ -3110,6 +3193,9 @@ export async function buildWebPlaygroundHtml(
     document.querySelector('#btn-drawer-print-pdf button').addEventListener('click', printDeck);
 
     const btnDownloadMd = document.getElementById('btn-download-md');
+    function downloadBasename(title) {
+      return title.replace(/[<>:"/\\\\|?*\\x00-\\x1F]/g, '-').trim().slice(0, 90) || 'deck';
+    }
     async function downloadMarkdown() {
       const original = elInput.value;
       let markdown = original;
@@ -3130,10 +3216,8 @@ export async function buildWebPlaygroundHtml(
       const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const title = parseClientMarkdown(original).fm.title
-        .replace(/[<>:"/\\\\|?*\\x00-\\x1F]/g, '-').trim().slice(0, 90);
       a.href = url;
-      a.download = (title || 'deck') + '.deck.md';
+      a.download = downloadBasename(parseClientMarkdown(original).fm.title) + '.deck.md';
       document.body.append(a);
       a.click();
       a.remove();
@@ -3224,7 +3308,7 @@ export async function buildWebPlaygroundHtml(
       if (exportDrawer) exportDrawer.classList.add('show');
       if (backdrop) backdrop.classList.add('show');
     }
-    function createSourceLink(citation) {
+    function createSourceLink(citation, label) {
       try {
         const url = new URL(citation);
         if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
@@ -3232,7 +3316,7 @@ export async function buildWebPlaygroundHtml(
           link.href = url.href;
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
-          link.textContent = citation;
+          link.textContent = label || citation;
           return link;
         }
       } catch (_) {}
@@ -3247,7 +3331,7 @@ export async function buildWebPlaygroundHtml(
         const item = document.createElement('li');
         const title = document.createElement('strong');
         title.textContent = '第 ' + (index + 1) + ' 页 · ' + slide.title;
-        item.append(title, createSourceLink(slide.cite));
+        item.append(title, createSourceLink(slide.cite, slide.citeLabel));
         return [item];
       });
       if (!items.length) return;
