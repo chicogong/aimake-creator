@@ -98,7 +98,9 @@ export interface DeckSlide {
   grid?: GridItem[];
   imagePrompt?: string;
   imageUrl?: string;
+  imagePlacement?: 'background';
   cite?: string;
+  citeLabel?: string;
   speech?: string;
 }
 
@@ -107,6 +109,7 @@ export interface DeckFrontmatter {
   template: string;
   locale: SupportedLocale;
   aspect: AspectRatio;
+  edition?: 'photo-essay';
   persona?: string;
   author?: string;
   handle?: string;
@@ -202,6 +205,7 @@ export interface RadarItem {
   source: string;
   title: string;
   url: string;
+  discussionUrl?: string;
   publishedAt: string;
   summary?: string;
   score?: number;

@@ -216,34 +216,30 @@ export async function waitForAssetsAndFonts(
 
       // 3. Ensure all <img> tags are completed and decoded
       const images = Array.from(root.querySelectorAll<HTMLImageElement>('img'));
-      await Promise.all(
-        images.map((img) => {
-          if (img.complete && img.naturalWidth > 0) {
-            return typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve();
-          }
-          return new Promise<void>((resolve) => {
-            let done = false;
-            const finish = () => {
-              if (!done) {
-                done = true;
-                img.removeEventListener('load', finish);
-                img.removeEventListener('error', finish);
-                resolve();
-              }
-            };
-            img.addEventListener('load', finish, { once: true });
-            img.addEventListener('error', finish, { once: true });
-            setTimeout(finish, timeout);
-          });
-        })
-      );
+      let deadline = 0;
+      try {
+        await Promise.race([
+          Promise.all(images.map(img => img.decode().catch(() => {}))),
+          new Promise<void>(resolve => { deadline = window.setTimeout(resolve, timeout); }),
+        ]);
+      } finally {
+        clearTimeout(deadline);
+      }
 
-      // 4. Double rAF paint flush
-      await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => resolve());
-        });
-      });
+      // Background Chromium may pause display frames. Capturing the screenshot requests a paint.
+      root.getBoundingClientRect();
+      let frame = 0;
+      try {
+        await Promise.race([
+          new Promise<void>(resolve => {
+            frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => resolve()); });
+          }),
+          new Promise<void>(resolve => { deadline = window.setTimeout(resolve, Math.min(timeout, 250)); }),
+        ]);
+      } finally {
+        clearTimeout(deadline);
+        cancelAnimationFrame(frame);
+      }
     },
     { targetArg: target, timeout: timeoutMs }
   );
@@ -678,7 +674,7 @@ export async function exportDeckBundle(
   if (format === 'html') {
     await fs.mkdir(path.dirname(outTarget), { recursive: true });
     const { html } = await compileDeckToHtml(doc, {
-      editable: false,
+      standaloneReader: true,
       customTemplatesDir: options?.customTemplatesDir,
     });
     await fs.writeFile(outTarget, html, 'utf8');

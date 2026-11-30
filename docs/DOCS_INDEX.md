@@ -1,5 +1,7 @@
 # Aimake Studio 文档索引
 
+- [macOS 安装包签名与公证](./release/macos.md)说明 Preview 和公开公证包的获取、构建和验证方式。
+
 ## 产品战略 / Creator strategy
 
 - [English · International channels](./CREATOR_STRATEGY.md) — channel formats, delivery options and pilot criteria.
@@ -7,11 +9,14 @@
 
 ## 桌面端与样稿
 
+- [工作区素材与组件](./guides/WORKSPACE_RESOURCES.zh-CN.md)包含 NASA 摄影及 Mermaid 版式组件的来源、许可、安装、编辑与卸载。
 - [桌面端快速上手](../README.zh-CN.md#开始使用)说明安装方式、工作区和导出依赖。
 - [黑五 AI 比价社交稿](../examples/news-ai-shopping/README.md)包含四页社交图文、短帖、富文本、事实卡和授权实拍。
 - [Bonsai 2.5 新闻样稿](../examples/news-bonsai-27b/README.md)包含来源核对、公众号正文、小红书图文和视频分镜。
 - [Open Bench 样稿](../examples/open-bench/README.md)包含演示文稿、竖版借用卡、封面素材和来源笔记。
 - [桌面端体验讨论](https://github.com/chicogong/aimake-creator/discussions/47)汇总桌面实测与原生窗口截图。
+- [首次体验记录](./qa/2026-11-30-first-use.md)和[修复与 GitHub 事项核对](./qa/2026-11-30-first-use-follow-up.md)。
+- [外部 AI 协作与上下文](./guides/AI_COLLABORATION_CONTEXT.zh-CN.md)说明 CLI、MCP、ACP、工作区记忆和 Wiki 注入的实际行为。
 - [采集与分发方案](https://github.com/chicogong/aimake-creator/discussions/58)跟踪定时采集、分平台草稿与发布回执的规划。[项目看板](https://github.com/users/chicogong/projects/3)
 
 ## 一、 治理、审计与任务看板 (Governance, Audit & Backlog)

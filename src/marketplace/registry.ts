@@ -20,7 +20,9 @@ import type {
   TemplateCategory,
   TemplateManifest,
 } from '../schema/types.js';
+import { readSlideImage } from '../renderer/cover-image.js';
 import { humanizeText } from '../wiki/humanizer.js';
+import { assertSafeId } from '../speech/foundation.js';
 
 export const MARKETPLACE_DEFAULT_VERSION = '1.0.0' as const;
 
@@ -504,7 +506,7 @@ function computeSha256(content: string | Buffer): string {
   return createHash('sha256').update(content).digest('hex');
 }
 
-function parseItemSpec(spec: string): { id: string; requestedVersion?: string } {
+export function parseItemSpec(spec: string): { id: string; requestedVersion?: string } {
   const trimmed = spec.trim();
   const atIdx = trimmed.lastIndexOf('@');
   if (atIdx > 0) {
@@ -866,19 +868,38 @@ export async function removeInstalledTemplate(
   templateId: string,
   targetWorkspaceDir: string
 ): Promise<{ removed: boolean; templateId: string; remaining: number }> {
+  const { id } = parseItemSpec(templateId);
+  const pack = CURATED_TEMPLATE_PACKS.find(item => item.id === id);
+  if (pack) {
+    throw new Error(
+      `${pack.id} is a pack of shared templates. Run "aimake market installed" to see your workspace, ` +
+      `then "aimake market remove <templateId>" for each member you choose: ${pack.templateIds.join(', ')}.`
+    );
+  }
+  assertSafeId(templateId, 'templateId');
   const existing = await readInstalledRegistry(targetWorkspaceDir);
-  const next = existing.filter((r) => r.id !== templateId);
-  const removed = next.length !== existing.length;
+  const registered = existing.find(record => record.id === templateId);
+  if (!registered) return { removed: false, templateId, remaining: existing.length };
 
-  const { installedRootDir } = getInstalledPaths(targetWorkspaceDir);
-  await fs.rm(path.join(installedRootDir, templateId), { recursive: true, force: true });
-  await writeInstalledRegistry(targetWorkspaceDir, next);
-
-  return {
-    removed,
-    templateId,
-    remaining: next.length,
-  };
+  const root = await fs.realpath(targetWorkspaceDir);
+  const { installedRootDir, registryFilePath } = getInstalledPaths(root);
+  const expectedRelativePath = path.posix.join('.aimake', 'installed-templates', templateId);
+  if (registered.relativePath !== expectedRelativePath || await fs.realpath(registryFilePath) !== registryFilePath) {
+    throw new Error('Cannot remove template: unexpected workspace registry path.');
+  }
+  // Only remove a registered child of this workspace's own installation directory.
+  // Node's rm unlinks a symlink at the child itself, without following it.
+  try {
+    if (await fs.realpath(installedRootDir) !== installedRootDir) {
+      throw new Error('Cannot remove template: the workspace installation directory was redirected.');
+    }
+    await fs.rm(path.join(installedRootDir, templateId), { recursive: true, force: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  const next = existing.filter(record => record.id !== templateId);
+  await writeInstalledRegistry(root, next);
+  return { removed: true, templateId, remaining: next.length };
 }
 
 function adaptLayoutForTemplate(
@@ -1071,9 +1092,9 @@ export async function remixDeckWithStyle(
     remixed.frontmatter.locale = locale ?? refDoc.frontmatter.locale;
     remixed.frontmatter.fps = refDoc.frontmatter.fps;
     remixed.frontmatter.secondsPerSlide = refDoc.frontmatter.secondsPerSlide;
-    if (refDoc.frontmatter.accentColor && !remixed.frontmatter.accentColor) {
-      remixed.frontmatter.accentColor = refDoc.frontmatter.accentColor;
-    }
+    remixed.frontmatter.accentColor = refDoc.frontmatter.accentColor;
+    remixed.frontmatter.edition = resolvedTemplateId === 'xhs-warm-magazine' && resolvedAspect === '3:4'
+      ? refDoc.frontmatter.edition : undefined;
 
     const refLayouts = refDoc.slides.map((s) => s.layout);
     if (refLayouts.length > 0) {
@@ -1092,6 +1113,8 @@ export async function remixDeckWithStyle(
         return {
           ...slide,
           layout: rhythmicLayout,
+          imagePlacement: rhythmicLayout === 'cover' && slide.imageUrl
+            ? refDoc.slides[idx % refLayouts.length]?.imagePlacement : undefined,
         };
       });
     }
@@ -1119,6 +1142,7 @@ export async function remixDeckWithStyle(
 
     remixed.frontmatter.template = manifest.id;
     remixed.frontmatter.aspect = manifest.aspect;
+    if (manifest.id !== 'xhs-warm-magazine' || manifest.aspect !== '3:4') delete remixed.frontmatter.edition;
     if (locale) {
       remixed.frontmatter.locale = locale;
     } else if (!remixed.frontmatter.locale) {
@@ -1147,6 +1171,14 @@ export async function remixDeckWithStyle(
   const finalOutPath = outDeckPath || defaultRemixOutputPath(targetDeckPath, remixed.frontmatter.template);
   await fs.mkdir(path.dirname(finalOutPath), { recursive: true });
 
+  if (path.dirname(path.resolve(finalOutPath)) !== path.dirname(path.resolve(targetDeckPath))) {
+    for (const slide of remixed.slides) {
+      if (slide.imageUrl?.startsWith('./')) {
+        const image = await readSlideImage(targetDoc, slide);
+        if (image) slide.imageUrl = image;
+      }
+    }
+  }
   const markdown = quoteFrontmatterAspect(serializeDeckMarkdown(remixed));
   await fs.writeFile(finalOutPath, markdown, 'utf8');
   remixed.sourcePath = finalOutPath;

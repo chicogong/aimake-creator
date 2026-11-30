@@ -15,7 +15,7 @@ function inlineFormat(text: string, accent: string): string {
     .replace(/`([^`]+)`/g, `<code style="background:#f1f3f7;color:#1e293b;padding:2px 6px;border-radius:4px;font-family:Menlo,Consolas,monospace;font-size:0.9em;">$1</code>`);
 }
 
-function renderSlideSection(slide: DeckSlide, accent: string, index: number, total: number): string {
+function renderSlideSection(slide: DeckSlide, accent: string, index: number, total: number, image?: string): string {
   const parts: string[] = [];
 
   if (index === 0) {
@@ -36,6 +36,11 @@ function renderSlideSection(slide: DeckSlide, accent: string, index: number, tot
     if (slide.subtitle) {
       parts.push(`<p style="margin:0 0 14px 0;font-size:15px;color:#4b5563;line-height:1.7;">${inlineFormat(slide.subtitle, accent)}</p>`);
     }
+  }
+
+  if (image) {
+    parts.push(`<img src="${esc(image)}" alt="${esc(slide.imagePrompt || slide.title)}" style="display:block;width:100%;height:auto;margin:16px 0;" />`);
+    if (slide.imagePrompt) parts.push(`<p style="font-size:12px;color:#64748b;">${esc(slide.imagePrompt)}</p>`);
   }
 
   for (const p of slide.bodyParagraphs) {
@@ -78,6 +83,26 @@ function renderSlideSection(slide: DeckSlide, accent: string, index: number, tot
         </section>
       </section>
     `);
+  }
+
+  if (slide.table) {
+    const cell = (value: string, tag: 'th' | 'td') =>
+      `<${tag} style="padding:6px 8px;border-bottom:1px solid #cbd5e1;text-align:left;">${inlineFormat(value, accent)}</${tag}>`;
+    const header = slide.table.headers.map(value => cell(value, 'th')).join('');
+    const rows = slide.table.rows.map(row => `<tr>${row.map(value => cell(value, 'td')).join('')}</tr>`).join('');
+    parts.push(`<table style="width:100%;border-collapse:collapse;"><thead><tr>${header}</tr></thead><tbody>${rows}</tbody></table>`);
+  }
+  if (slide.chart) {
+    if (slide.chart.title) parts.push(`<h3>${esc(slide.chart.title)}</h3>`);
+    parts.push(`<ul>${slide.chart.data.map(item => `<li>${esc(item.label)} · ${esc(String(item.value))}</li>`).join('')}</ul>`);
+  }
+  const details = [
+    ...(slide.steps || []).map(item => [item.step, item.title, item.desc]),
+    ...(slide.timeline || []).map(item => [item.time, item.event, item.detail]),
+    ...(slide.grid || []).map(item => [item.tag, item.title, item.content]),
+  ];
+  for (const [label, title, body] of details) {
+    parts.push(`<p>${label ? esc(label) + ' · ' : ''}<strong>${inlineFormat(title || '', accent)}</strong>${body ? '<br>' + inlineFormat(body, accent) : ''}</p>`);
   }
 
   if (slide.quote) {
@@ -128,10 +153,10 @@ function renderSlideSection(slide: DeckSlide, accent: string, index: number, tot
 /**
  * Generates 100% inline-styled WeChat Official Account compatible HTML (no <style> tags required).
  */
-export function renderWeChatInlineHtml(doc: DeckDocument): string {
+export function renderWeChatInlineHtml(doc: DeckDocument, images?: readonly (string | undefined)[]): string {
   const accent = doc.frontmatter.accentColor || '#2B6BE6';
   const bodySections = doc.slides
-    .map((s, idx) => renderSlideSection(s, accent, idx, doc.slides.length))
+    .map((s, idx) => renderSlideSection(s, accent, idx, doc.slides.length, images?.[idx]))
     .join('\n');
 
   const signature = doc.frontmatter.watermark

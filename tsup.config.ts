@@ -16,9 +16,13 @@ export default defineConfig({
     'fast-glob',
     'gray-matter',
     'highlight.js',
+    'jsonc-parser',
+    'jszip',
     'marked',
     'picocolors',
     'pptxgenjs',
+    'proper-lockfile',
+    'smol-toml',
     'yaml',
   ],
 });

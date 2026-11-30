@@ -178,3 +178,53 @@ Closes #25"
 # 3. 待 CI 绿灯与 Code Review 完成后，通过 Squash-and-Merge 合并
 gh pr merge <pr-number> --squash --delete-branch
 ```
+
+## macOS 桌面开发、安装与验收
+
+### 平时打开哪一个
+
+| 用途 | 入口 | 如何更新 |
+| --- | --- | --- |
+| 日常创作 | 「应用程序」里的 **Aimake**，从 [GitHub Releases](https://github.com/chicogong/aimake-creator/releases/latest) 安装 | 新版本发布后下载新的 DMG，退出旧版，再将新版拖进「应用程序」替换。作品保存在现有工作区。 |
+| 体验尚在 PR 的桌面改动 | 用户应用程序目录 `~/Applications` 里的 **Aimake Dev** | 从待验收的 PR 提交重新构建，退出再打开。默认打开独立样稿工作区，平时可以直接双击。 |
+| 调试 UI 或改作品源码 | 用 `pnpm desktop:dev` 启动源码服务，再让 Aimake Dev 连接开发 URL | 保存 UI 源码后，服务重启，开发窗口自动加载新代码。若正在编辑未保存的 Markdown，窗口保留原内容并提示保存后刷新。 |
+
+仓库里的 `dist-desktop/Aimake.app` 是打包产物，在 Spotlight 里也会显示为「Aimake」。构建和验收在临时工作树里做，日常启动用上表的入口。独立运行的 Aimake Dev 使用自己的缓存和内置程序。PR 更新后，重建再打开它即可体验新代码。
+
+左栏切换当前工作区内的作品，顶部标签切换工作区。标签旁的「＋」打开最近工作区、选择文件夹或新建工作区。安装包文件由 Release 提供，PR 上的 CI 结果用于验收当前提交。
+
+### 两种开发入口
+
+先在测试工作树里运行 `pnpm install --frozen-lockfile`。只改 Studio 的 TypeScript、CSS 或 HTML 时，用源码服务与测试样稿验证。界面代码变化时由 watch 重启服务，带 `dev=1` 的窗口会自动加载新代码。
+
+```sh
+test_workspace=$(mktemp -d /tmp/aimake-workspace.XXXXXX)
+mkdir -p "$test_workspace/decks"
+cp examples/zh-creator-flywheel.deck.md "$test_workspace/decks/trial.deck.md"
+pnpm desktop:dev --workspace "$test_workspace" "$test_workspace/decks/trial.deck.md"
+```
+
+涉及 Swift、菜单栏、系统对话框等功能时，构建单独的 `Aimake Dev.app`。开发版使用 `cc.aimake.desktop.dev` 与独立的最近工作区记录，首次双击会在 `~/Library/Application Support/Aimake Dev/Workspace` 建立可编辑的样稿工作区。按需用 `--workspace` 打开指定测试目录，或用 `--url` 连接测试用的本地源码服务。
+
+```sh
+pnpm build
+node scripts/build-macos-app.mjs --dev --out "$HOME/Applications"
+open "$HOME/Applications/Aimake Dev.app"
+```
+
+需要在原生窗口里调 UI 时，先退出正在运行的开发版，再在另一个终端执行 `open "$HOME/Applications/Aimake Dev.app" --args --url "http://127.0.0.1:4319/?dev=1"`。之后持续保存代码即可直接在同一原生窗口看结果。
+
+修改 Swift 后，先用 `⌘Q` 退出开发版，再重新构建与打开。普通的 `open` 会复用同一个运行实例。`open -n` 留给需要独立进程的测试。正式版保留 `aimake://` 的系统注册。
+
+### 桌面交互复验
+
+| 入口 | 本轮检查 | 后续问题 |
+| --- | --- | --- |
+| 设置 | 通过顶部齿轮与 macOS 设置入口打开。逐项检查外观、默认终端、视频偏好、工作区、模型和订阅。退出并重开，验证应用偏好保留。 | 单独验证不同终端和模型供应商的真实连接。 |
+| 工作区标签 | 在同一个窗口往返切换两个工作区，验证作品、页码、Markdown 草稿和素材归属，检查关闭标签和键盘切换。 | 标签及未保存编辑随当前窗口会话保留。 |
+| 素材 | 左栏点文件，在中间阅读 Markdown 标题、列表、表格、代码和外链；引用检查折叠在阅读页内。 | 相对图片和 Wiki 双链预览可以继续补齐。 |
+| 创作与舞台 | 创作打开对话；舞台保留画布、页码与缩放。切换到创作时，关闭上一个资料或交付页面。画布快捷键不接管资料页的阅读滚动。 | 继续处理[字段级改稿 #97](https://github.com/chicogong/aimake-creator/issues/97)和[编辑确认 #41](https://github.com/chicogong/aimake-creator/issues/41)。 |
+| 风格与灵感 | 风格画廊和示例按所选标签显示标题，灵感雷达无近期新闻时显示空状态，关闭后返回当前作品。 | 继续验证小窗口的导航密度，以及示例和已保存作品的区分。 |
+| 交付 | 切换到「交付」或点击「导出」都显示同一主区域，关闭返回原画布。检查真实输出及预览。 | 已有[交付文件修复 PR #102](https://github.com/chicogong/aimake-creator/pull/102)与[真实导出诊断 PR #107](https://github.com/chicogong/aimake-creator/pull/107)，平台草稿按渠道验收。 |
+
+先运行 `pnpm verify`，再用 `pnpm desktop:dmg` 生成 Preview 安装包。具备发行凭证时，正式包按[macOS 签名与公证指南](../release/macos.md)运行 `node scripts/build-macos-dmg.mjs --release`。检查 DMG 与 ZIP 的完整性、应用签名，并用隔离工作区从包内 CLI 真实导出一张 PNG。桌面包内含 Playwright 运行库，可使用本机 Chrome、Edge 或已安装的 Playwright Chromium。公开交付还需要 Developer ID 签名和公证。已打开的正式工作区和云端测试安装包分别验收。

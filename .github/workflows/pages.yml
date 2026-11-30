@@ -4,11 +4,15 @@ on:
   push:
     branches: [main]
     paths:
-      - 'src/site/**'
-      - 'src/templates/**'
+      - 'src/**'
+      - 'examples/**'
+      - 'assets/brand/**'
+      - 'pnpm-lock.yaml'
       - 'templates/**'
       - 'package.json'
       - '.github/workflows/pages.yml'
+  schedule:
+    - cron: '17 1 * * *'
   workflow_dispatch:
 
 permissions:
