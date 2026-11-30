@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { marked } from 'marked';
+import { assertRealParentWithinRoot, assertRealPathWithinRoot } from '../speech/foundation.js';
+import { collectArticleAssets } from './article-assets.js';
 import { compoundOutputToWiki } from '../wiki/wiki-engine.js';
 import { adaptContentForPlatforms, parsePublicationDeck } from './markdown-adapter.js';
 import { attemptBrowserPublish, editorUrls } from './browser-publisher.js';
@@ -56,13 +58,13 @@ function isInside(root: string, file: string): boolean {
 
 /** A relative source reference resolves beside a deck first, then inside the selected workspace. */
 async function snapshotCitations(
-  dir: string, source: string, workspace: string, citations: DeliveryCitation[]
+  dir: string, source: string, workspace: string, citations: DeliveryCitation[], sourceCopy: string
 ): Promise<string[]> {
   const copied = new Set<string>();
   for (const cite of citations) {
     const rel = cite.url.split('#')[0].replace(/^\.\//, '');
     if (!/^(sources|wiki)\/.+\.(md|txt|csv|tsv)$/i.test(rel) || rel.includes('\\') || rel.split('/').includes('..')) continue;
-    const bundled = path.posix.join('source', rel);
+    const bundled = path.posix.join(path.posix.dirname(sourceCopy), rel);
     if (!copied.has(bundled)) {
       for (const dirName of new Set([path.dirname(source), workspace])) {
         const root = await fs.realpath(dirName);
@@ -82,11 +84,15 @@ async function snapshotCitations(
 }
 
 /** Preserve the editable manuscript and its local raster artwork at the same relative paths. */
-async function snapshotSource(dir: string, source: string, raw: Buffer, deck: DeckDocument | null): Promise<string[]> {
-  const sourceCopy = path.join('source', path.basename(source));
-  await fs.mkdir(path.join(dir, 'source'), { recursive: true });
+async function snapshotSource(dir: string, sourceCopy: string, raw: Buffer, deck: DeckDocument | null, articleFiles?: Map<string, string>): Promise<string[]> {
+  await fs.mkdir(path.join(dir, path.dirname(sourceCopy)), { recursive: true });
   await fs.writeFile(path.join(dir, sourceCopy), raw);
   const copied = new Set([sourceCopy]);
+  for (const [bundled, original] of articleFiles || []) {
+    await fs.mkdir(path.join(dir, path.dirname(bundled)), { recursive: true });
+    await fs.copyFile(original, path.join(dir, bundled));
+    copied.add(bundled);
+  }
   for (const slide of deck?.slides || []) {
     if (!deck || !slide.imageUrl?.startsWith('./')) continue;
     const asset = path.normalize(slide.imageUrl);
@@ -151,13 +157,20 @@ export async function publishContent(sourceFile: string, options: PublishOptions
   }
   const workspace = path.resolve(options.workspaceDir || process.cwd());
   const source = path.resolve(workspace, sourceFile);
+  if (options.workspaceDir) {
+    await assertRealParentWithinRoot(workspace, source);
+    await assertRealPathWithinRoot(workspace, source);
+  }
   const raw = await fs.readFile(source);
   const markdown = raw.toString('utf8');
   const deck = parsePublicationDeck(markdown, source);
   if (options.editorNote && !deck) {
     throw Object.assign(new Error('编辑手记适用于 .deck.md 作品。'), { code: 'INVALID_ARGUMENTS', exitCode: 2 });
   }
-  const adapted = adaptContentForPlatforms(markdown, source, { ...options, targets }, deck);
+  const imageRoot = !options.workspaceDir && !isInside(workspace, source) ? path.dirname(source) : workspace;
+  const article = deck ? undefined : await collectArticleAssets(markdown, source, imageRoot);
+  const sourceCopy = article?.sourceCopy || path.posix.join('source', path.basename(source));
+  const adapted = adaptContentForPlatforms(article?.channelMarkdown ?? markdown, source, { ...options, targets }, deck);
   const title = adapted.all.title;
   const timestamp = new Date().toISOString();
   const slug = timestamp.slice(0, 10) + '-' + slugify(title);
@@ -166,9 +179,9 @@ export async function publishContent(sourceFile: string, options: PublishOptions
   await fs.mkdir(parent, { recursive: true });
   const staging = await fs.mkdtemp(path.join(parent, '.aimake-delivery-'));
   try {
-    const artifacts = await snapshotSource(staging, source, raw, deck);
+    const artifacts = await snapshotSource(staging, sourceCopy, raw, deck, article?.files);
     const citations = collectCitations(deck, markdown);
-    artifacts.push(...await snapshotCitations(staging, source, workspace, citations));
+    artifacts.push(...await snapshotCitations(staging, source, workspace, citations, sourceCopy));
     let cardExportError: string | undefined;
     if (deck) {
       await writeOfflineReader(path.join(staging, 'work.html'), deck, markdown, path.basename(source, '.deck.md') + '.deck.md');
@@ -189,7 +202,7 @@ export async function publishContent(sourceFile: string, options: PublishOptions
       const item = adapted[platform];
       const content = platform === 'pack' ? JSON.stringify({
         ...item.metadata,
-        sourcePath: path.join('source', path.basename(source)),
+        sourcePath: sourceCopy,
         artifacts: [...new Set([...artifacts, ...targets.map(target => adapted[target].fileName)])],
         receipt: 'receipt.json',
       }, null, 2) + '\n' : item.content;
@@ -219,7 +232,7 @@ export async function publishContent(sourceFile: string, options: PublishOptions
       }),
       ...(deck ? ['- [阅读完整作品](work.html)'] : []),
       ...(artifacts.some(file => file.startsWith('cards/')) ? ['- `cards/` 中的图卡可按页码顺序上传，配文保存在 `xiaohongshu.txt`。'] : []),
-      '', `原稿与配图保存在 \`source/\`。来源、版式与渠道交付状态见 [交付回执](receipt.json)。\n`,
+      '', `[打开可编辑原稿](${sourceCopy.split('/').map(encodeURIComponent).join('/')})。配图保存在 \`source/\`，来源、版式与渠道交付状态见 [交付回执](receipt.json)。\n`,
     ].join('\n'));
     const directory = await installBundle(staging, preferred, slug, Boolean(options.outDir));
     if (options.browser) {

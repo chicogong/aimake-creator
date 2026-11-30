@@ -1,4 +1,5 @@
 import matter from 'gray-matter';
+import { marked } from 'marked';
 import path from 'node:path';
 import { parseDeckMarkdown } from '../renderer/deck-parser.js';
 import { renderWeChatInlineHtml } from '../renderer/wechat-inliner.js';
@@ -14,7 +15,7 @@ function esc(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function inlineFormatHtml(text: string, accent = '#2B6BE6'): string {
+function formatInlineText(text: string, accent: string): string {
   return esc(text).replace(
     /\[([^\]\n]+)\]\((https?:\/\/[^\s()<>]+)\)|\*\*([^*]+)\*\*|`([^`]+)`/g,
     (_, label: string, url: string, bold: string, code: string) => {
@@ -23,6 +24,14 @@ function inlineFormatHtml(text: string, accent = '#2B6BE6'): string {
       return `<code style="background:#f1f5f9;color:#0f172a;padding:2px 6px;border-radius:4px;font-family:Menlo,Consolas,monospace;font-size:0.9em;">${code}</code>`;
     }
   );
+}
+
+function inlineFormatHtml(text: string, accent = '#2B6BE6'): string {
+  if (!text.includes('![')) return formatInlineText(text, accent);
+  return marked.Lexer.lexInline(text).map(token => {
+    if (token.type === 'image') return `<img src="${esc(token.href)}" alt="${esc(token.text)}" style="max-width:100%;height:auto;" />`;
+    return formatInlineText(token.raw, accent);
+  }).join('');
 }
 
 export function normalizeToCdn(text: string): string {
@@ -173,14 +182,15 @@ export function convertStandardMarkdownToWechatHtml(rawMd: string, title: string
     }
 
     // Images: ![alt](url)
-    const imgMatch = line.trim().match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
-    if (imgMatch) {
+    const inline = line.trimStart().startsWith('![') ? marked.Lexer.lexInline(line.trim()) : [];
+    const image = inline.length === 1 && inline[0].type === 'image' ? inline[0] : undefined;
+    if (image) {
       if (inList) {
         htmlParts.push(`</ul>`);
         inList = false;
       }
-      const alt = imgMatch[1];
-      const src = imgMatch[2];
+      const alt = image.text;
+      const src = image.href;
       htmlParts.push(`
         <figure style="margin:24px 0;text-align:center;">
           <img src="${esc(src)}" alt="${esc(alt)}" style="display:block;max-width:100%;margin:0 auto;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.08);" />

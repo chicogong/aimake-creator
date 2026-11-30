@@ -245,38 +245,75 @@ export async function waitForAssetsAndFonts(
   );
 }
 
+type Chromium = typeof import('playwright')['chromium'];
+const missingBrowserDriver = 'Reinstall aimake-studio with optional dependencies enabled (npm install --include=optional aimake-studio).';
+
+function browserInstallHint(): string {
+  const { version } = require('playwright/package.json') as { version: string };
+  return `Install Chrome or Edge, or run npx playwright@${version} install chromium.`;
+}
+
+async function launchAvailableBrowser(
+  chromium: Chromium,
+  timeout?: number
+): Promise<{ browser: Browser; usesSystemBrowser: boolean }> {
+  const options = { headless: true, timeout };
+  try {
+    const defaultExec = chromium.executablePath();
+    if (defaultExec && fsSync.existsSync(defaultExec)) {
+      return { browser: await chromium.launch(options), usesSystemBrowser: false };
+    }
+  } catch {
+    // Fall through to system browser channels.
+  }
+
+  for (const channel of ['chrome', 'msedge'] as const) {
+    try {
+      return { browser: await chromium.launch({ ...options, channel }), usesSystemBrowser: true };
+    } catch {
+      // Try the next channel.
+    }
+  }
+
+  return { browser: await chromium.launch(options), usesSystemBrowser: false };
+}
+
 /**
  * Zero-download browser resolver: dynamically loads optional Playwright so slim npm
  * installs stay fast, reusing Chrome/Edge or Playwright Chromium when exporting PNG/PDF/MP4.
  */
 export async function launchSmartBrowser(): Promise<Browser> {
-  let chromium: typeof import('playwright')['chromium'];
-  try {
-    ({ chromium } = await import('playwright'));
-  } catch {
-    throw new Error(
-      'PNG/PDF/MP4 export requires Playwright. Install it with: npm i -g playwright (or pnpm add -D playwright)'
-    );
+  const playwright = await import('playwright').catch(() => null);
+  if (!playwright) {
+    throw new Error('The browser driver is missing. ' + missingBrowserDriver);
   }
 
   try {
-    const defaultExec = chromium.executablePath();
-    if (defaultExec && fsSync.existsSync(defaultExec)) {
-      return await chromium.launch({ headless: true });
-    }
-  } catch {
-    // fall through to system browser channels
+    const { browser } = await launchAvailableBrowser(playwright.chromium);
+    return browser;
+  } catch (error) {
+    throw new Error('Could not start the browser for export. ' + browserInstallHint(), { cause: error });
+  }
+}
+
+export async function checkExportBrowser(): Promise<{
+  ready: boolean;
+  hasPlaywright: boolean;
+  hasSystemBrowser: boolean;
+  installHint: string;
+}> {
+  const playwright = await import('playwright').catch(() => null);
+  if (!playwright) {
+    return { ready: false, hasPlaywright: false, hasSystemBrowser: false, installHint: missingBrowserDriver };
   }
 
-  for (const channel of ['chrome', 'msedge'] as const) {
-    try {
-      return await chromium.launch({ channel, headless: true });
-    } catch {
-      // try next channel
-    }
+  const launched = await launchAvailableBrowser(playwright.chromium, 3000).catch(() => null);
+  if (!launched) {
+    return { ready: false, hasPlaywright: true, hasSystemBrowser: false, installHint: browserInstallHint() };
   }
 
-  return chromium.launch({ headless: true });
+  await launched.browser.close();
+  return { ready: true, hasPlaywright: true, hasSystemBrowser: launched.usesSystemBrowser, installHint: '' };
 }
 
 export async function resolveWorkingFfmpegBinary(): Promise<string> {
@@ -526,7 +563,7 @@ export async function exportDeckToMp4(
     ffClosePromise.catch(() => {});
 
     const entranceFrames = Math.ceil(Math.max(1, fps * 0.35));
-    const settledSlideCache = new Map<number, Buffer>();
+    let settledFrame: Buffer | undefined;
 
     for (let f = 0; f < totalFrames; f++) {
       if (stdinBroken || proc.exitCode !== null || procStdin.destroyed) {
@@ -540,22 +577,26 @@ export async function exportDeckToMp4(
         }
       }
       const localSlideFrame = f - (slideFrameOffsets[activeSlideIdx] ?? 0);
-      const canReuseSettled =
-        !hasCustomSeek &&
-        localSlideFrame > entranceFrames &&
-        settledSlideCache.has(activeSlideIdx);
+      if (localSlideFrame === 0) settledFrame = undefined;
 
-      let pngBuf: Buffer;
-      if (canReuseSettled) {
-        pngBuf = settledSlideCache.get(activeSlideIdx)!;
-      } else {
-        await page.evaluate(
-          ({ frame, frameRate, slideIdx, localFrame, hasCustomTiming }) => {
+      let pngBuf = settledFrame;
+      if (!pngBuf) {
+        const settled = await page.evaluate(
+          ({ frame, frameRate, slideIdx, localFrame, hasCustomTiming, entranceFrames }) => {
             const w = window as unknown as {
-              aimakeSeek?: (fr: number, rate: number) => void;
+              aimakeSeek?: (frame: number, fps: number, timing: { slideIndex: number; localFrame: number }) =>
+                { holdUntilNextSlide?: boolean } | void;
             };
             if (hasCustomTiming && typeof w.aimakeSeek === 'function') {
-              w.aimakeSeek(frame, frameRate);
+              // A custom template that draws continuously can omit the hold signal.
+              const result = w.aimakeSeek(frame, frameRate, { slideIndex: slideIdx, localFrame });
+              if (result?.holdUntilNextSlide !== true) return false;
+              const active = document.querySelectorAll('.aimake-slide')[slideIdx];
+              // GIF/APNG, media and SVG animation can keep changing after DOM entrances settle.
+              const movingImage = Array.from(active?.querySelectorAll('img') ?? []).some(img =>
+                !img.currentSrc.startsWith('data:image/jpeg;'));
+              return !movingImage && !active?.querySelector('canvas, video, animate, animateMotion, animateTransform') &&
+                !document.getAnimations().some(a => a.pending || a.playState === 'running');
             } else {
               const progress = Math.min(1, localFrame / Math.max(1, frameRate * 0.35));
               document.querySelectorAll<HTMLElement>('.aimake-slide').forEach((el, idx) => {
@@ -568,6 +609,7 @@ export async function exportDeckToMp4(
                 }
               });
             }
+            return localFrame >= entranceFrames;
           },
           {
             frame: f,
@@ -575,6 +617,7 @@ export async function exportDeckToMp4(
             slideIdx: activeSlideIdx,
             localFrame: localSlideFrame,
             hasCustomTiming: hasCustomSeek,
+            entranceFrames,
           }
         );
 
@@ -584,8 +627,8 @@ export async function exportDeckToMp4(
         }
 
         pngBuf = await page.screenshot({ type: 'png' });
-        if (!hasCustomSeek && localSlideFrame >= entranceFrames && !settledSlideCache.has(activeSlideIdx)) {
-          settledSlideCache.set(activeSlideIdx, pngBuf);
+        if (settled) {
+          settledFrame = pngBuf;
         }
       }
 

@@ -1,3 +1,4 @@
+import { readerCitation } from './reader-citation.js';
 import type { DeckDocument, DeckSlide } from '../schema/types.js';
 import { renderMermaidSvg } from './mermaid-svg.js';
 
@@ -143,8 +144,10 @@ function renderSlideSection(slide: DeckSlide, accent: string, index: number, tot
     `);
   }
 
-  if (slide.cite && index < total) {
-    parts.push(`<p style="margin:6px 0 0 0;font-size:11.5px;color:#94a3b8;font-family:Menlo,monospace;">Source Ref: ${esc(slide.cite)}</p>`);
+  const reference = readerCitation(slide.cite, slide.citeLabel);
+  if (reference && index < total) {
+    const attribution = reference.href ? `<a href="${esc(reference.href)}">${esc(reference.text)}</a>` : esc(reference.text);
+    parts.push(`<p style="margin:6px 0 0 0;font-size:11.5px;color:#94a3b8;font-family:Menlo,monospace;">来源：${attribution}</p>`);
   }
 
   return parts.join('\n');

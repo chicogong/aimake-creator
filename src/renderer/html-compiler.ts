@@ -24,6 +24,7 @@ import type {
   TimelineItem,
 } from '../schema/types.js';
 import { readerCss, readerScript, readerViewport } from './html-reader.js';
+import { readerCitation, readerCitationElement } from './reader-citation.js';
 import { composePhotoEssayPage, isPhotoEssay, photoEssayCss } from './photo-essay.js';
 import { readCoverImage, readSlideImage } from './cover-image.js';
 import { renderMermaidSvg } from './mermaid-svg.js';
@@ -255,14 +256,20 @@ export async function compileDeckToHtml(
     }
   }));
 
+  const citations = doc.slides.map(slide => readerCitation(slide.cite, slide.citeLabel, doc.frontmatter.locale));
+  const slides = doc.slides.map((slide, index) => {
+    const reference = citations[index];
+    return reference ? { ...slide, cite: reference.href || reference.text, citeLabel: reference.text } : slide;
+  });
   const payload = {
-    deck: { frontmatter: doc.frontmatter, slides: doc.slides },
+    deck: { frontmatter: doc.frontmatter, slides },
     manifest: effectiveManifest,
     options: {
       editable: Boolean(options.editable),
       singleSlideIndex: options.singleSlideIndex ?? null,
     },
     enhancements: {
+      citations,
       highlightedCodeMap,
       diagramSvgMap,
       chartSvgMap,
@@ -541,6 +548,7 @@ export async function compileDeckToHtml(
       window.renderDeck(window.__AIMAKE_PAYLOAD__.deck, window.__AIMAKE_PAYLOAD__.options);
     }
     ${photoEssay ? 'const composePhotoEssayPage = ' + composePhotoEssayPage.toString() + ';' : ''}
+    const readerCitationElement = ${readerCitationElement.toString()};
     const enh = window.__AIMAKE_PAYLOAD__.enhancements || {};
     const slideEls = document.querySelectorAll('.aimake-slide');
     slideEls.forEach((slideEl, domIdx) => {
@@ -548,8 +556,11 @@ export async function compileDeckToHtml(
         ? window.__AIMAKE_PAYLOAD__.options.singleSlideIndex
         : domIdx;
       const slide = window.__AIMAKE_PAYLOAD__.deck.slides[targetIdx];
+      const source = slideEl.querySelector('.footer-bar > span');
+      const reference = enh.citations[targetIdx];
+      if (source && reference) source.replaceChildren(readerCitationElement(reference));
       ${photoEssay ? `
-      composePhotoEssayPage(slideEl, slide.cite, slide.citeLabel, enh.figureImages[targetIdx], slide.imagePrompt);
+      composePhotoEssayPage(slideEl, enh.figureImages[targetIdx], slide.imagePrompt, slide.imagePlacement);
       ` : `
       if (enh.figureImages[targetIdx]) {
         const figure = document.createElement('figure');

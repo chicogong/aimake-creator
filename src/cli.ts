@@ -17,7 +17,7 @@ import type { AspectRatio, DeckDocument, ExportFormat, RadarItem, SupportedLocal
 import { parseDeckMarkdown, serializeDeckMarkdown } from './renderer/deck-parser.js';
 import { importExternalMarkdownDeck } from './renderer/importers.js';
 import { listTemplates } from './renderer/html-compiler.js';
-import { exportDeckBundle, resolveWorkingFfmpegBinary } from './renderer/exporter-media.js';
+import { checkExportBrowser, exportDeckBundle, resolveWorkingFfmpegBinary } from './renderer/exporter-media.js';
 import {
   auditAiSlop,
   extractStyleDNAFromSamples,
@@ -244,8 +244,17 @@ program
     const detectedHosts = hosts.filter((h) => h.detected);
     const aiStatus = await detectOpenCodeStatus({ sandboxHomeDir: homeDir });
 
+    const browser = await checkExportBrowser();
+    const checks = {
+      node: Number(process.versions.node.split('.')[0]) >= 22,
+      templates: templates.length > 0,
+      hosts: true,
+      browser: browser.ready,
+      ffmpeg: !ffmpegPath.startsWith('not installed'),
+    };
     const report = {
       ok: true,
+      browser,
       nodeVersion: process.version,
       ffmpegPath,
       homeDir: homeDir || 'default-user-home (read-only scan)',
@@ -253,17 +262,14 @@ program
       opencode: aiStatus.opencode,
       detectedHostCount: detectedHosts.length,
       detectedHosts: detectedHosts.map((h) => ({ id: h.id, name: h.name, path: h.targetSkillPath })),
-      checks: {
-        node: true,
-        templates: templates.length > 0,
-        hosts: detectedHosts.length >= 0,
-      },
-      allPassed: true,
+      checks,
+      allPassed: Object.values(checks).every(Boolean),
     };
 
     const lines = [
       `Aimake v${releaseVersion} Doctor`,
       `  Node.js       : ${report.nodeVersion}`,
+      `  Export Browser: ${browser.ready ? 'ready' : browser.installHint}`,
       `  FFmpeg Engine : ${report.ffmpegPath}`,
       `  OpenCode CLI  : ${report.opencode.available ? report.opencode.version : 'not detected'}`,
       `  Host Root     : ${report.homeDir}`,
@@ -591,7 +597,7 @@ wikiCmd
 wikiCmd
   .command('context <vaultDir>')
   .description('Extract topology-bounded (0-2 hop) Agent context bundle via @lwc/core')
-  .requiredOption('--focus <query>', 'Node ID, relative path, basename, or title')
+  .requiredOption('--focus <query>', 'Node ID, relative path, basename, title, or a phrase unique to one wiki note')
   .option('--depth <n>', 'Graph hop depth (0, 1, or 2)', '1')
   .option('--max-words <n>', 'Word budget', '2000')
   .option('--json', 'Emit machine-readable JSON')

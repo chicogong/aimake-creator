@@ -118,6 +118,8 @@ locale: "zh-CN"
       expect(parsed.templateCount).toBe(36);
       expect(typeof parsed.nodeVersion).toBe('string');
       expect(Array.isArray(parsed.detectedHosts)).toBe(true);
+      expect(parsed.browser.ready).toBe(parsed.checks.browser);
+      expect(parsed.allPassed).toBe(Object.values(parsed.checks).every(Boolean));
     });
 
     it('emits pristine JSON array on "aimake templates --json"', async () => {

@@ -1,7 +1,7 @@
+import { deckOutputName, defaultStudioDeckTitle } from '../workspace/deck-output-name.js';
 import { defaultWorkspaceVault } from '../wiki/workspace-vault.js';
 import { readHandoffPage } from '../workspace/draft-handoff.js';
 import crypto from 'node:crypto';
-import childProcess from 'node:child_process';
 import http from 'node:http';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
@@ -33,7 +33,7 @@ import {
 } from '../renderer/deck-parser.js';
 import { compileDeckToHtml, listTemplates } from '../renderer/html-compiler.js';
 import { renderWeChatInlineHtml } from '../renderer/wechat-inliner.js';
-import { exportDeckBundle, exportDeckToPngs } from '../renderer/exporter-media.js';
+import { checkExportBrowser, exportDeckBundle, exportDeckToPngs, resolveWorkingFfmpegBinary } from '../renderer/exporter-media.js';
 import {
   compoundOutputToWiki,
   estimateTokens,
@@ -1039,6 +1039,7 @@ export async function startStudioServer(
     });
   }
 
+  let exportBrowserProbe: ReturnType<typeof checkExportBrowser> | undefined;
   const server = http.createServer(async (req, res) => {
     applySecurityHeaders(res);
 
@@ -1871,6 +1872,7 @@ export async function startStudioServer(
           if (workspaceDir !== targetWorkspace) throw new HttpError(409, '工作区已切换，请重新选择原稿');
           return createWorkspaceDeck(targetWorkspace, {
             title,
+            automaticTitle: !importing && body.automaticTitle === true && title === defaultStudioDeckTitle,
             markdown,
             template: body.template ? String(body.template) : undefined,
             locale: body.locale ? (String(body.locale) as SupportedLocale) : undefined,
@@ -2268,40 +2270,20 @@ export async function startStudioServer(
         const hasJianying = Boolean(localPaths.jianying && fsSync.existsSync(localPaths.jianying));
         const hasCapcut = Boolean(localPaths.capcut && fsSync.existsSync(localPaths.capcut));
 
-        // Check browser availability
-        const chromeApp = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-        const edgeApp = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge';
-        const hasSystemBrowser = fsSync.existsSync(chromeApp) || fsSync.existsSync(edgeApp);
-
-        let hasPlaywright = false;
-        try {
-          require.resolve('playwright');
-          hasPlaywright = true;
-        } catch {
-          hasPlaywright = false;
-        }
-
-        // Check ffmpeg availability
-        let hasFfmpeg = false;
-        try {
-          const check = childProcess.spawnSync('ffmpeg', ['-version'], { timeout: 1500 });
-          hasFfmpeg = check.status === 0;
-        } catch {
-          hasFfmpeg = false;
-        }
+        const [browser, ffmpeg] = await Promise.all([
+          exportBrowserProbe ??= checkExportBrowser().finally(() => { exportBrowserProbe = undefined; }),
+          resolveWorkingFfmpegBinary().catch(() => null),
+        ]);
 
         sendJson(res, 200, {
           ok: true,
           wechat: { ready: true, zeroDependency: true },
           pptx: { ready: true, zeroDependency: true },
           browser: {
-            ready: hasPlaywright || hasSystemBrowser,
-            hasPlaywright,
-            hasSystemBrowser,
-            installHint: 'npm i -g playwright && npx playwright install chromium',
+            ...browser,
           },
           ffmpeg: {
-            ready: hasFfmpeg,
+            ready: Boolean(ffmpeg),
             installHint: 'brew install ffmpeg',
           },
           capcut: {
@@ -2332,7 +2314,7 @@ export async function startStudioServer(
           | 'capcut';
         const rawMarkdown = await fs.readFile(sourceDeck, 'utf8');
         const deck = parseDeckMarkdown(rawMarkdown, sourceDeck);
-        const deckSlug = path.basename(sourceDeck).replace(/(?:\.deck)?\.md$/i, '') || 'deck';
+        const { stem: deckSlug, folder: draftFolder } = await deckOutputName(sourceWorkspace, sourceDeck, deck.frontmatter.title);
         const manuscriptHash = sha256Text(rawMarkdown);
         function exportedFileUrl(file: string) {
           const query = new URLSearchParams({ rel: toRelPosix(base, file), workspace: sha256Text(sourceWorkspace) });
@@ -2351,7 +2333,7 @@ export async function startStudioServer(
 
         const folder = toRelPosix(path.join(sourceWorkspace, 'decks'), path.dirname(sourceDeck));
         const relativeDir = folder && !folder.startsWith('..') && !path.isAbsolute(folder) ? folder : '';
-        const outputDir = path.dirname(await resolveContainedWriteTarget(base, path.join(relativeDir, '.export')));
+        const outputDir = path.dirname(await resolveContainedWriteTarget(base, path.join(relativeDir, draftFolder, '.export')));
 
         if (format === 'capcut') {
           const prefix = path.dirname(sourceDeck) === sourceWorkspace ? '' : deckSlug + '-';

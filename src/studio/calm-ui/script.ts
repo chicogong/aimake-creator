@@ -1043,7 +1043,7 @@ export const CALM_STUDIO_SCRIPT = `
             '</div></div></article>'
           );
         })
-        .join('') || '<p class="nav-empty">没有符合条件的模板。换个关键词或分类试试。</p>';
+        .join('') || '<p class="nav-empty" role="status">没有符合条件的模板。换个关键词或分类试试。</p>';
     }
 
     const sampleGrid = $('gallery-samples-grid');
@@ -1387,7 +1387,7 @@ export const CALM_STUDIO_SCRIPT = `
         '<span class="cmdk-kbd">' + esc(c.kbd) + '</span>' +
         '</button>'
       ))
-      .join('');
+      .join('') || '<p class="nav-empty" role="status">没有匹配的命令。换个关键词试试。</p>';
     list._cmds = cmds;
   }
 
@@ -2945,11 +2945,12 @@ export const CALM_STUDIO_SCRIPT = `
   });
 
   $('btn-confirm-new-deck').addEventListener('click', async () => {
-    const title = ($('new-deck-title').value || '').trim() || '新创作分镜';
+    const chosenTitle = ($('new-deck-title').value || '').trim();
+    const title = chosenTitle || '新创作分镜';
     try {
       await apiJson('/api/workspace/deck/create', {
         method: 'POST',
-        body: JSON.stringify({ title, template: state.selectedNewDeckTpl }),
+        body: JSON.stringify({ title, automaticTitle: !chosenTitle, template: state.selectedNewDeckTpl }),
       });
       if (document.querySelector('#drawer-radar.open, #drawer-plugins.open')) closeAllDrawers(false);
       closeAllModals();
@@ -3806,7 +3807,6 @@ export const CALM_STUDIO_SCRIPT = `
     ) {
       openDrawer('drawer-export', 'deliver');
       if (rawUrl.indexOf('capcut') >= 0) {
-        checkCapCutStatus();
         const btn = $('btn-export-capcut-inject') || $('btn-export-capcut-folder');
         if (btn) btn.click();
       } else if (rawUrl.indexOf('png') >= 0) {
@@ -3877,7 +3877,6 @@ export const CALM_STUDIO_SCRIPT = `
   const initialWorkspaceState = refreshState(true);
   Promise.all([
     initialWorkspaceState.then(() => refreshWorkspaceAndEcosystem()),
-    checkCapCutStatus(),
   ])
     .then(() => {
       connectLiveEvents();

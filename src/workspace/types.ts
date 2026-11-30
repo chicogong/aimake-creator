@@ -319,6 +319,7 @@ export interface InitWorkspaceOptions {
 
 export interface CreateWorkspaceDeckOptions {
   title: string;
+  automaticTitle?: boolean;
   markdown?: string;
   template?: string;
   locale?: SupportedLocale;

@@ -1,14 +1,18 @@
 import { readHandoffPage, writeHandoffPage } from '../workspace/draft-handoff.js';
 import fs from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { MarketplaceTemplateEntry } from '../marketplace/index.js';
 import { WORKSPACE_INTERACTION_CSS, WORKSPACE_THEME_CSS } from '../studio/calm-ui/theme.js';
 import { lucideIcon } from '../studio/calm-ui/icons.js';
 import { embeddedCoverPattern, maxEmbeddedCoverLength } from '../renderer/embedded-cover.js';
 import { readerCss, readerScript, readerViewport } from '../renderer/html-reader.js';
+import { readerCitation, readerCitationElement } from '../renderer/reader-citation.js';
 import { composePhotoEssayPage, isPhotoEssay, photoEssayCss } from '../renderer/photo-essay.js';
 import type { FeaturedWork } from './featured-works.js';
 import { newsExpiresAt, recentNews } from '../samples/catalog.js';
+
+declare const __JSZIP_BROWSER_SOURCE__: string;
 
 export interface PlaygroundBundleData {
   templates: Array<{
@@ -820,7 +824,9 @@ export async function buildWebPlaygroundHtml(
     }
     .plain-action:disabled { opacity: 0.55; cursor: not-allowed; }
     .plain-action[hidden] { display: none; }
-    #cover-background-controls[hidden] { display: none; }
+    .card-image-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+    .card-image-actions .plain-action { min-height:36px; }
+    @media (pointer: coarse) { .card-image-actions .plain-action { min-height:44px; } }
     #btn-local-ai, #btn-open-draft { margin-inline-start: auto; }
     .pg-dialog {
       width: min(420px, calc(100% - 32px)); padding: 20px;
@@ -1201,7 +1207,7 @@ export async function buildWebPlaygroundHtml(
     }
     .export-option-title { font-size: 12.5px; font-weight: 600; color: var(--ink); }
     .export-option-desc { font-size: 11px; color: var(--ink-muted); }
-    #png-download-link { color: var(--ink); font-size: 11px; text-decoration: underline; }
+    #png-download-link, #png-zip-link { color: var(--ink); font-size: 11px; text-decoration: underline; }
 
     /* 4. Global Toast Notification */
     #toast {
@@ -1394,16 +1400,14 @@ export async function buildWebPlaygroundHtml(
           <label for="card-bullets">正文（每行一条）</label>
           <textarea class="card-textarea" id="card-bullets" rows="4" placeholder="- 第一条论据&#10;- 第二条数据支撑"></textarea>
         </div>
+        <div class="card-image-actions" role="group" aria-label="本页图片">
+          <button type="button" class="plain-action" id="btn-page-image">${lucideIcon('image')} <span>添加本页插图</span></button>
+          <button type="button" class="plain-action" id="btn-cover-background" hidden>用作封面背景</button>
+          <input type="file" id="cover-background-file" accept="image/jpeg,image/png" hidden>
+        </div>
         <div class="card-field">
           <label for="card-extra">图表与引文</label>
           <textarea class="card-textarea" id="card-extra" rows="6" placeholder="保留或编辑本页的图表、指标、对比或金句模块..."></textarea>
-        </div>
-        <div class="card-field" id="cover-background-controls" hidden>
-          <div>
-            <button type="button" class="plain-action" id="btn-cover-background">${lucideIcon('image')} 选择封面背景图</button>
-            <button type="button" class="plain-action" id="btn-cover-inset" hidden>改回插图</button>
-          </div>
-          <input type="file" id="cover-background-file" accept="image/jpeg,image/png" hidden>
         </div>
       </div>
 
@@ -1596,6 +1600,18 @@ export async function buildWebPlaygroundHtml(
         <button type="button" class="btn" aria-label="导出当前页 PNG">导出</button>
       </div>
 
+      <div class="export-option-card" id="btn-drawer-png-zip">
+        <div class="export-option-left">
+          ${lucideIcon('download', 'ic ic-lg')}
+          <div>
+            <div class="export-option-title">下载整套 PNG</div>
+            <div class="export-option-desc" id="png-zip-status" aria-live="polite" aria-atomic="true">所有页面按顺序打包为 ZIP</div>
+            <a id="png-zip-link" hidden>下载已生成的 ZIP</a>
+          </div>
+        </div>
+        <button type="button" class="btn" aria-label="下载整套 PNG（ZIP）">下载 ZIP</button>
+      </div>
+
       <div class="export-option-card" id="btn-drawer-html">
         <div class="export-option-left">
           ${lucideIcon('code', 'ic ic-lg')}
@@ -1647,6 +1663,8 @@ export async function buildWebPlaygroundHtml(
     const TEMPLATES_DATA = ${jsonTemplates};
     const TEMPLATE_MAP = new Map(TEMPLATES_DATA.map(t => [t.id, t]));
     const SAMPLES = ${jsonSamples};
+    const readerCitation = ${readerCitation.toString()};
+    const readerCitationElement = ${readerCitationElement.toString()};
     const isPhotoEssay = ${isPhotoEssay.toString()};
     const composePhotoEssayPage = ${composePhotoEssayPage.toString()};
     const PHOTO_ESSAY_CSS = ${JSON.stringify(photoEssayCss)};
@@ -1677,6 +1695,7 @@ export async function buildWebPlaygroundHtml(
     const allowedAspects = ['16:9', '3:4', '9:16', '1:1', '4:5'];
 
     let currentSlideIdx = 0;
+    let imageSelectionVersion = 0;
     let totalSlides = 1;
     let viewMode = 'single';
     let userZoomScale = 'auto';
@@ -1762,6 +1781,7 @@ export async function buildWebPlaygroundHtml(
     }
 
     function setManuscript(markdown, sample, page) {
+      imageSelectionVersion++;
       activeSampleKey = sample === 'imported' || Object.hasOwn(SAMPLES, sample) ? sample : DEFAULT_SAMPLE;
       currentSlideIdx = Number.isInteger(page) ? Math.max(0, page) : 0;
       manuscriptLineEnding = markdown.match(/\\r\\n|\\r|\\n/)?.[0] || '\\n';
@@ -1846,8 +1866,8 @@ export async function buildWebPlaygroundHtml(
 
     // The rail presents the same editorial samples as the public gallery.
     const deckListEl = document.getElementById('pg-deck-list');
-    const sampleEntries = WORKS_LIST.length ? WORKS_LIST : [
-      { sampleKey: DEFAULT_SAMPLE, title: '我的第一张卡片', meta: '空白起稿' }
+    const sampleEntries = [...WORKS_LIST,
+      { sampleKey: 'starter', title: '从空白卡片开始', meta: '瑞士网格 · 3:4' }
     ];
     sampleEntries.forEach(work => elSample.add(new Option(work.title, work.sampleKey)));
 
@@ -2085,6 +2105,7 @@ export async function buildWebPlaygroundHtml(
         let quote = null;
         let speech = '';
         let image = null;
+        let imageSlot = null;
         let imagePlacement = '';
         let table = null;
 
@@ -2185,9 +2206,10 @@ export async function buildWebPlaygroundHtml(
             const builtIn = SAMPLE_PHOTOS.has(src) ? new URL(src, window.location.href).href : '';
             const embedded = src.length <= MAX_COVER_SIZE && COVER_DATA.test(src) ? src : '';
             const safeImage = builtIn || embedded;
-            if (safeImage) {
-              image = { url: safeImage, alt: illustration[1], markdown: trim };
-            }
+            const start = line.start + line.text.indexOf(trim);
+            const slot = { start, end: start + trim.length };
+            if (safeImage) image = { url: safeImage, alt: illustration[1], slot };
+            imageSlot = slot;
             continue;
           }
           const separator = plainLines[lineIndex + 1]?.text.trim() || '';
@@ -2263,6 +2285,7 @@ export async function buildWebPlaygroundHtml(
           speech,
           image,
           imagePlacement,
+          imageSlot: image?.slot || imageSlot,
           table,
           sourceStart, fields
         };
@@ -2523,7 +2546,8 @@ export async function buildWebPlaygroundHtml(
         bodyHtml += '<div class="quote-box anim-item" style="font-size:24px;line-height:1.6;font-style:italic;"><div>“' + formatInline(slide.quote.text) + '”</div></div>';
       }
 
-      const citeLabel = slide.cite ? esc(slide.cite) : esc(fm.author || 'Aimake Studio');
+      const citation = readerCitation(slide.cite, slide.citeLabel, fm.locale);
+      const citeLabel = citation ? readerCitationElement(citation).outerHTML : esc(fm.author || 'Aimake Studio');
       const wmLabel = 'Made with Aimake.cc · #' + esc(tpl.id);
       const slideNum = String(idx + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
       const progressScale = ((idx + 1) / Math.max(1, total)).toFixed(3);
@@ -2551,7 +2575,7 @@ export async function buildWebPlaygroundHtml(
       const fragment = document.createElement('template');
       fragment.innerHTML = markup;
       const section = fragment.content.firstElementChild;
-      composePhotoEssayPage(section, slide.cite, slide.citeLabel, slide.image?.url, slide.image?.alt);
+      composePhotoEssayPage(section, slide.image?.url, slide.image?.alt, slide.imagePlacement);
       return section.outerHTML;
     }
 
@@ -2644,8 +2668,8 @@ export async function buildWebPlaygroundHtml(
         (photoEssay ? PHOTO_ESSAY_CSS :
         '/* Metric KPI cards nowrap, fluid clamp, and balance formatting */\\n' +
         '.content-zone { flex: 1 !important; display: flex !important; flex-direction: column !important; justify-content: flex-start !important; gap: 28px !important; min-height: 0 !important; overflow: hidden !important; margin-top: 16px !important; }\\n' +
-        '.pg-slide-figure { margin:0; width:100%; min-height:0; flex:1; overflow:hidden; border-radius:var(--radius, 20px); }\\n' +
-        '.pg-slide-figure img { display:block; width:100%; height:100%; object-fit:cover; }\\n' +
+        '.pg-slide-figure { margin:0; width:100%; min-height:0; flex:1; overflow:hidden; }\\n' +
+        '.pg-slide-figure img { display:block; width:100%; height:100%; object-fit:contain; }\\n' +
         '.pg-slide-table { width:100%; border-collapse:collapse; font-size:' + (isWide ? '26px' : '29px') + '; line-height:1.5; color:var(--ink); background:var(--surface); }\\n' +
         '.pg-slide-table th, .pg-slide-table td { border-bottom:1px solid var(--border); padding:20px 24px; text-align:start; }\\n' +
         '.pg-slide-table th { font-weight:700; color:var(--accent); }\\n' +
@@ -2684,10 +2708,10 @@ export async function buildWebPlaygroundHtml(
     // Card Form Bi-directional Sync
     const cardEyebrow = document.getElementById('card-eyebrow');
     const cardTitle = document.getElementById('card-title');
-    const coverControls = document.getElementById('cover-background-controls');
-    const coverBackgroundInput = document.getElementById('cover-background-file');
-    const coverBackgroundButton = document.getElementById('btn-cover-background');
-    const coverInsetButton = document.getElementById('btn-cover-inset');
+    const imageInput = document.getElementById('cover-background-file');
+    const imageButton = document.getElementById('btn-page-image');
+    const placementButton = document.getElementById('btn-cover-background');
+    let pickerSelection;
     const cardSubtitle = document.getElementById('card-subtitle');
     const cardBullets = document.getElementById('card-bullets');
     const cardExtra = document.getElementById('card-extra');
@@ -2695,6 +2719,12 @@ export async function buildWebPlaygroundHtml(
     function syncCardFormFromMarkdown() {
       const parsed = parseClientMarkdown(elInput.value);
       const slide = parsed.slides[currentSlideIdx] || parsed.slides[0];
+      const cover = parsed.fm.template === 'xhs-warm-magazine' && (currentSlideIdx === 0 || slide?.layout === 'cover');
+      const background = cover && slide?.imagePlacement === 'background';
+      imageButton.dataset.placement = background ? 'background' : 'inset';
+      imageButton.querySelector('span').textContent = background ? '替换封面背景图' : slide?.imageSlot ? '替换本页插图' : '添加本页插图';
+      placementButton.hidden = !cover;
+      placementButton.textContent = background ? '改为本页插图' : slide?.image ? '用作封面背景' : '选择封面背景图';
       if (!slide) return;
       if (document.activeElement !== cardEyebrow) cardEyebrow.value = slide.eyebrow || '';
       if (document.activeElement !== cardTitle) cardTitle.value = slide.title || '';
@@ -2703,8 +2733,6 @@ export async function buildWebPlaygroundHtml(
       if (document.activeElement !== cardExtra) {
         cardExtra.value = slide.fields.extra.map(part => slide.raw.slice(part.start, part.end)).join('\\n\\n');
       }
-      coverControls.hidden = parsed.fm.template !== 'xhs-warm-magazine' || currentSlideIdx !== 0;
-      coverInsetButton.hidden = slide.imagePlacement !== 'background';
     }
 
     function patchExtraField(slide, value) {
@@ -2787,6 +2815,15 @@ export async function buildWebPlaygroundHtml(
       return [{ start: at, end: at, text: (at ? '\\n' : '') + (field === 'subtitle' ? '## ' : '# ') + value + '\\n' }];
     }
 
+    function applySlideEdits(manuscript, slide, edits) {
+      let updated = slide.raw;
+      for (const edit of edits.sort((a, b) => b.start - a.start)) {
+        updated = updated.slice(0, edit.start) + edit.text + updated.slice(edit.end);
+      }
+      const separator = !slide.raw && manuscript && !manuscript.endsWith('\\n') ? '\\n\\n' : '';
+      elInput.value = manuscript.slice(0, slide.sourceStart) + separator + updated + manuscript.slice(slide.sourceStart + slide.raw.length);
+    }
+
     function applyCardFormToMarkdown(event) {
       const manuscript = elInput.value;
       const slide = parseClientMarkdown(manuscript).slides[currentSlideIdx]
@@ -2794,12 +2831,7 @@ export async function buildWebPlaygroundHtml(
       const field = event.target.id.slice('card-'.length);
       const edits = patchCardField(slide, field, event.target.value);
       if (!edits.length) return;
-      let updated = slide.raw;
-      for (const edit of edits.sort((a, b) => b.start - a.start)) {
-        updated = updated.slice(0, edit.start) + edit.text + updated.slice(edit.end);
-      }
-      const separator = !slide.raw && manuscript && !manuscript.endsWith('\\n') ? '\\n\\n' : '';
-      elInput.value = manuscript.slice(0, slide.sourceStart) + separator + updated + manuscript.slice(slide.sourceStart + slide.raw.length);
+      applySlideEdits(manuscript, slide, edits);
       isApplyingFromCard = true;
       try { compileNow(); } finally { isApplyingFromCard = false; }
     }
@@ -2808,59 +2840,93 @@ export async function buildWebPlaygroundHtml(
       control.addEventListener('input', applyCardFormToMarkdown);
     }
 
-    function updateCoverBackground(data) {
-      const manuscript = elInput.value.replace(/\\r\\n/g, '\\n');
-      const parsed = parseClientMarkdown(manuscript);
-      const cover = parsed.slides[0];
-      if (!cover || parsed.fm.template !== 'xhs-warm-magazine') return;
-      const fields = cover.commentRaw.replace(/^<!--\\s*|\\s*-->$/g, '').split('|')
-        .map(field => field.trim()).filter(field => field && !/^(?:image-placement|layout)\\s*:/i.test(field));
-      fields.push('layout: cover');
-      if (data) fields.push('image-placement: background');
-      const comment = '<!-- ' + fields.join(' | ') + ' -->';
-      let page = cover.commentRaw ? cover.raw.replace(cover.commentRaw, comment) : comment + '\\n\\n' + cover.raw;
+    function writePageImage(mode, data, alt) {
+      const manuscript = elInput.value;
+      const { slides } = parseClientMarkdown(manuscript);
+      const slide = slides[currentSlideIdx] || { raw: '', sourceStart: manuscript.length };
+      const edits = [];
       if (data) {
-        const image = '![封面背景图](' + data + ')';
-        page = cover.image ? page.replace(cover.image.markdown, image) : page + '\\n\\n' + image;
+        const markdown = '![' + alt + '](' + data + ')';
+        const slot = slide.imageSlot;
+        edits.push(slot ? { ...slot, text: markdown } : {
+          start: slide.raw.length, end: slide.raw.length, text: (slide.raw ? '\\n\\n' : '') + markdown
+        });
       }
-      const offset = manuscript.indexOf(cover.raw, manuscript.match(/^---\\n[\\s\\S]*?\\n---\\n/)?.[0].length || 0);
-      if (offset < 0) return;
-      elInput.value = manuscript.slice(0, offset) + page + manuscript.slice(offset + cover.raw.length);
+      // Magazine photography fills its spread. A chosen inset preserves the illustration's edges.
+      const before = slide.commentRaw;
+      const placement = mode === 'background' ? 'background' : 'inset';
+      if (!before) {
+        edits.push({ start: 0, end: 0, text: '<!-- image-placement: ' + placement + ' -->\\n\\n' });
+      } else {
+        const field = /((?:<!--|\\|)\\s*image-placement\\s*:\\s*)[^|]*?(?=\\s*(?:\\||-->))/i;
+        const after = field.test(before)
+          ? before.replace(field, (_, prefix) => prefix + placement)
+          : before.replace(/(\\s*-->)$/, ' | image-placement: ' + placement + '$1');
+        edits.push({ start: slide.commentStart, end: slide.commentStart + before.length, text: after });
+      }
+      applySlideEdits(manuscript, slide, edits);
       compileNow(true);
     }
 
-    coverBackgroundButton.addEventListener('click', () => coverBackgroundInput.click());
-    coverInsetButton.addEventListener('click', () => updateCoverBackground(null));
-    coverBackgroundInput.addEventListener('change', async () => {
-      const file = coverBackgroundInput.files[0];
-      const openedManuscript = elInput.value;
-      coverBackgroundInput.value = '';
+    function selectPageImage(mode) {
+      pickerSelection = { mode, manuscript: elInput.value, page: currentSlideIdx, version: ++imageSelectionVersion };
+      imageInput.click();
+    }
+    imageButton.addEventListener('click', () => selectPageImage(imageButton.dataset.placement));
+    placementButton.addEventListener('click', () => {
+      const slide = parseClientMarkdown(elInput.value).slides[currentSlideIdx];
+      if (!slide?.image) return selectPageImage('background');
+      writePageImage(slide.imagePlacement === 'background' ? 'inset' : 'background');
+    });
+
+    // Preserve transparency and the original bytes of small diagrams. Bound larger images for portable drafts.
+    async function readPageImage(file) {
+      const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+      const signature = file.type === 'image/png' ? [137, 80, 78, 71, 13, 10, 26, 10] : [255, 216, 255];
+      if (!signature.every((byte, i) => header[i] === byte)) throw new Error();
+      const bitmap = await createImageBitmap(file);
+      try {
+        let scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
+        if (scale === 1 && file.size * 4 / 3 + 32 <= MAX_COVER_SIZE) {
+          const data = await asDataUrl(file);
+          if (COVER_DATA.test(data)) return data;
+        }
+        const canvas = document.createElement('canvas');
+        do {
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          const data = canvas.toDataURL(file.type, 0.87);
+          if (data.length <= MAX_COVER_SIZE && COVER_DATA.test(data)) return data;
+          scale *= 0.75;
+        } while (Math.max(canvas.width, canvas.height) > 1);
+        throw new Error();
+      } finally { bitmap.close(); }
+    }
+    imageInput.addEventListener('cancel', () => { pickerSelection = null; });
+    imageInput.addEventListener('change', async () => {
+      const file = imageInput.files[0];
+      const target = pickerSelection || {
+        mode: imageButton.dataset.placement, manuscript: elInput.value,
+        page: currentSlideIdx, version: ++imageSelectionVersion
+      };
+      pickerSelection = null;
+      imageInput.value = '';
       if (!file) return;
       if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 16 * 1024 * 1024) {
         showToast('请选择 16 MB 以内的 JPG 或 PNG');
         return;
       }
       try {
-        const bitmap = await createImageBitmap(file);
-        const scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#0c1423';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        bitmap.close();
-        const data = canvas.toDataURL('image/jpeg', 0.87);
-        if (data.length > MAX_COVER_SIZE || !COVER_DATA.test(data)) throw new Error();
-        if (openedManuscript !== elInput.value) {
-          showToast('当前稿已改变，请重新选择背景图');
+        const data = await readPageImage(file);
+        if (target.version !== imageSelectionVersion || target.manuscript !== elInput.value || target.page !== currentSlideIdx) {
+          showToast('页面或原稿已改变，请在目标页重新选图');
           return;
         }
-        updateCoverBackground(data);
-      } catch (_) {
-        showToast('背景图无法读取，请换一张图片');
-      }
+        const alt = target.mode === 'background' ? '封面背景图' :
+          file.name.replace(/\\.(?:png|jpe?g)$/i, '').replace(/[\\[\\]\\x00-\\x1f]/g, '').trim().slice(0, 120) || '本页插图';
+        writePageImage(target.mode, data, alt);
+      } catch (_) { showToast('图片无法读取，请换一张 JPG 或 PNG'); }
     });
 
     function editSlideSequence(action) {
@@ -2871,6 +2937,7 @@ export async function buildWebPlaygroundHtml(
         showToast('至少保留一页卡片');
         return;
       }
+      imageSelectionVersion++;
       if (action === 'delete') {
         const next = slides[currentSlideIdx + 1];
         const start = next ? slide.sourceStart : slides[currentSlideIdx - 1].sourceStart + slides[currentSlideIdx - 1].raw.length;
@@ -2920,6 +2987,7 @@ export async function buildWebPlaygroundHtml(
     function goToSlide(idx) {
       const previous = currentSlideIdx;
       currentSlideIdx = Math.max(0, Math.min(totalSlides - 1, idx));
+      if (previous !== currentSlideIdx) imageSelectionVersion++;
       syncPageActions();
       rememberDraft();
       const ind = document.getElementById('pg-slide-indicator');
@@ -3194,6 +3262,8 @@ export async function buildWebPlaygroundHtml(
       artboard.dataset.theme = slideTheme;
       artboard.style.cssText = 'margin:0;font-family:var(--font),sans-serif;color:var(--ink);';
       artboard.innerHTML = slideHtml;
+      const slide = artboard.firstElementChild;
+      slide.style.removeProperty('display');
       const styles = document.createElement('style');
       styles.textContent = frameStyles + '\\n.aimake-slide { margin:0 !important; box-shadow:none !important; }';
       artboard.prepend(styles);
@@ -3211,9 +3281,14 @@ export async function buildWebPlaygroundHtml(
       const context = canvas.getContext('2d');
       if (!context) throw new Error('浏览器画布不可用');
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return new Promise((resolve, reject) => {
-        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('无法编码图片')), 'image/png');
-      });
+      try {
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('无法编码图片')), 'image/png');
+        });
+        return { blob, title: slide.querySelector('h1')?.textContent };
+      } finally {
+        canvas.width = canvas.height = 0;
+      }
     }
 
     async function exportCurrentPng() {
@@ -3223,7 +3298,7 @@ export async function buildWebPlaygroundHtml(
         clearTimeout(compileTimeout);
         compileNow();
         const page = currentSlideIdx;
-        const blob = await renderSlidePng(previewOutput, page);
+        const { blob } = await renderSlidePng(previewOutput, page);
         const name = 'slide-' + String(page + 1).padStart(2, '0') + '.png';
         if (lastPngUrl) URL.revokeObjectURL(lastPngUrl);
         lastPngUrl = URL.createObjectURL(blob);
@@ -3247,6 +3322,60 @@ export async function buildWebPlaygroundHtml(
     btnExportPng.addEventListener('click', exportCurrentPng);
     btnDrawerPng.addEventListener('click', exportCurrentPng);
 
+    function createPngArchive() {
+      // The packaged CLI includes this browser build. Initialize it on the first ZIP export.
+      if (!window.JSZip) {
+        ${typeof __JSZIP_BROWSER_SOURCE__ === 'string' ? __JSZIP_BROWSER_SOURCE__ : await fs.readFile(createRequire(import.meta.url).resolve('jszip/dist/jszip.min.js'), 'utf8')}
+      }
+      return new window.JSZip();
+    }
+
+    const zipButton = document.querySelector('#btn-drawer-png-zip button');
+    const zipStatus = document.getElementById('png-zip-status');
+    const zipLink = document.getElementById('png-zip-link');
+    zipButton.addEventListener('click', async () => {
+      if (zipButton.disabled) return;
+      zipButton.disabled = true;
+      zipLink.hidden = true;
+      if (zipLink.hasAttribute('href')) {
+        URL.revokeObjectURL(zipLink.href);
+        zipLink.removeAttribute('href');
+      }
+      let pageNumber = 0;
+      try {
+        clearTimeout(compileTimeout);
+        compileNow();
+        const preview = previewOutput;
+        const count = preview.slides.length;
+        if (!count) throw new Error('请先添加卡片');
+        const archive = createPngArchive();
+        const archiveName = downloadBasename(elStageStatusName.textContent, 50) + '-PNG图集.zip';
+        const digits = Math.max(2, String(count).length);
+        for (let page = 0; page < count; page++) {
+          pageNumber = page + 1;
+          zipStatus.textContent = '正在生成第 ' + pageNumber + ' / ' + count + ' 页…';
+          const { blob, title } = await renderSlidePng(preview, page);
+          const number = String(pageNumber).padStart(digits, '0');
+          const name = '第' + number + '页-' + downloadBasename(title || '卡片', 50) + '.png';
+          archive.file(name, await blob.arrayBuffer());
+        }
+        pageNumber = 0;
+        zipStatus.textContent = '正在打包 ' + count + ' 张 PNG…';
+        const zip = await archive.generateAsync({ type: 'blob', compression: 'STORE' });
+        zipLink.href = URL.createObjectURL(zip);
+        zipLink.download = archiveName;
+        zipLink.hidden = false;
+        zipLink.click();
+        zipStatus.textContent = '已生成 ' + count + ' 张 PNG，可再次下载';
+        showToast('已生成 ' + archiveName);
+      } catch (error) {
+        zipStatus.textContent = (pageNumber ? '第 ' + pageNumber + ' 页导出失败。' : '图集导出失败。') + (error.message || '请重试');
+        showToast(zipStatus.textContent);
+      } finally {
+        zipButton.disabled = false;
+      }
+    });
+
     function printDeck() {
       elFrame.contentWindow.print();
     }
@@ -3254,8 +3383,9 @@ export async function buildWebPlaygroundHtml(
     document.querySelector('#btn-drawer-print-pdf button').addEventListener('click', printDeck);
 
     const btnDownloadMd = document.getElementById('btn-download-md');
-    function downloadBasename(title) {
-      return title.replace(/[<>:"/\\\\|?*\\x00-\\x1F]/g, '-').trim().slice(0, 90) || 'deck';
+    function downloadBasename(title, maxLength = 90) {
+      const clean = title.replace(/[<>:"/\\\\|?*\\x00-\\x1F]/g, '-').trim();
+      return Array.from(clean).slice(0, maxLength).join('') || 'deck';
     }
     async function downloadMarkdown(handoff = false) {
       const index = currentSlideIdx;
@@ -3405,22 +3535,12 @@ export async function buildWebPlaygroundHtml(
     }
     function openExportDrawer() { openDrawer(exportDrawer); }
     function createSourceLink(citation, label) {
-      try {
-        const localNotes = SAMPLE_NOTES.has(citation.split('#')[0]);
-        const url = localNotes ? new URL(citation, location.href) : new URL(citation);
-        if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
-          const link = document.createElement('a');
-          link.href = url.href;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          const range = url.hash.slice(1).replace('-L', '–');
-          link.textContent = label || (localNotes ? '编辑核验稿' + (range ? ' · ' + range : '') : citation);
-          return link;
-        }
-      } catch (_) {}
-      const text = document.createElement('span');
-      text.textContent = citation;
-      return text;
+      if (SAMPLE_NOTES.has(citation.split('#')[0])) {
+        const url = new URL(citation, location.href);
+        const range = url.hash.slice(1).replace('-L', '–');
+        return readerCitationElement(readerCitation(url.href, label || '编辑核验稿' + (range ? ' · ' + range : '')));
+      }
+      return readerCitationElement(readerCitation(citation, label));
     }
 
     function openSourcesDrawer() {
