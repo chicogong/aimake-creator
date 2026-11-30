@@ -5,6 +5,7 @@ import path from 'node:path';
 import { parseDeckMarkdown, serializeDeckMarkdown } from '../renderer/deck-parser.js';
 import { listTemplates } from '../renderer/html-compiler.js';
 import type { AspectRatio, DeckDocument, SupportedLocale } from '../schema/types.js';
+import { rememberDeckName } from './deck-output-name.js';
 import { ingestSource, sha256Hex, slugify } from '../wiki/wiki-engine.js';
 import { configureWorkspaceAgents } from './agent-connector.js';
 import { JOURNAL_COVER_DECK, populateJournalStarter } from './journal-starter.js';
@@ -1085,6 +1086,7 @@ export async function createWorkspaceDeck(
       deckPath = path.join(decksDir, `${finalSlug}.deck.md`);
     }
   }
+  await rememberDeckName(absWorkspace, finalSlug, Boolean(options.automaticTitle && !options.slug));
   const relativePath = `decks/${finalSlug}.deck.md`;
 
   if (config) {

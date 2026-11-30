@@ -236,7 +236,7 @@ describe('native drafts and Telegram delivery via controlled HTTP', () => {
   it('stops before upload when an illustration was omitted or draft content contains a running credential', async () => {
     const input = { ...opts(), thumbMediaId: 'cover' };
     await fs.writeFile(path.join(workspace, file), '# Report\n\nInline ![picture](./image.jpg) in a paragraph');
-    await expect(deliverWeChatDraft(input, env)).rejects.toThrow('配图未进入排版');
+    await expect(deliverWeChatDraft(input, env)).rejects.toThrow('找不到稿件引用的本地图片');
     await fs.writeFile(path.join(workspace, file), '# ' + botToken + '\n\nParagraph');
     await expect(deliverWeChatDraft(input, env)).rejects.toThrow('含有运行时凭证');
     expect(routes).toEqual([]);

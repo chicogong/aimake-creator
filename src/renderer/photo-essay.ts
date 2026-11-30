@@ -5,10 +5,9 @@ export function isPhotoEssay(edition: string | undefined, template: string, aspe
 
 export function composePhotoEssayPage(
   page: HTMLElement,
-  citation: string | undefined,
-  citationLabel: string | undefined,
   imageSrc: string | undefined,
   imageAlt: string | undefined,
+  placement?: 'background' | 'inset',
 ) {
   page.classList.add('photo-essay');
   const zone = page.querySelector('.content-zone');
@@ -29,6 +28,7 @@ export function composePhotoEssayPage(
   const figure = zone?.querySelector('figure');
   if (figure) {
     figure.classList.add('essay-figure');
+    if (placement === 'inset') figure.classList.add('essay-inset');
     if (imageAlt) {
       const caption = document.createElement('figcaption');
       caption.textContent = imageAlt;
@@ -42,23 +42,7 @@ export function composePhotoEssayPage(
     blockquote.append(...Array.from(quote.childNodes));
     quote.replaceWith(blockquote);
   }
-  const source = page.querySelector('.footer-bar > span');
-  if (citation && source) {
-    try {
-      const url = new URL(citation);
-      if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
-        const link = document.createElement('a');
-        link.href = url.href;
-        link.textContent = citationLabel || url.hostname;
-        link.title = url.href;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        source.replaceChildren(link);
-      }
-    } catch {
-      // Workspace-relative citations stay readable in the footer.
-    }
-  }
+
 }
 
 export const photoEssayCss = `
@@ -154,6 +138,7 @@ export const photoEssayCss = `
   object-fit: cover;
   object-position: 50% 35%;
 }
+.photo-essay .essay-inset img { object-fit: contain; object-position: center; }
 .photo-essay .essay-figure figcaption {
   margin-top: 12px;
   color: var(--muted);

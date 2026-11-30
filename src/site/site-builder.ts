@@ -88,11 +88,11 @@ interface LangCopy {
   deckLocale: SupportedLocale;
   siteTitle: string;
   navPlayground: string;
-  navFlywheel: string;
+  navWorks: string;
   navRadar: string;
   navTemplates: string;
   navCli: string;
-  navEcosystem: string;
+
   heroTitleMain: string;
   heroTitleAccent: string;
   heroSub: [lead: string, details: string];
@@ -159,11 +159,11 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     deckLocale: 'zh-CN',
     siteTitle: 'Aimake Studio 爱创工坊 · 尽管想象，自由创作',
     navPlayground: '在线工坊',
-    navFlywheel: '创作飞轮',
+    navWorks: '精选作品',
     navRadar: '灵感雷达',
-    navTemplates: '36 套设计模板',
-    navCli: '终端 & MCP',
-    navEcosystem: '技术架构',
+    navTemplates: '设计模板',
+    navCli: '本地 AI',
+
     heroTitleMain: '尽管想象，',
     heroTitleAccent: '自由创作',
     heroSub: [
@@ -342,11 +342,11 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     deckLocale: 'en',
     siteTitle: 'Aimake Studio · Imagine freely. Make it real.',
     navPlayground: 'Web Playground',
-    navFlywheel: 'Flywheel',
+    navWorks: 'Selected work',
     navRadar: 'Trend Radar',
-    navTemplates: '36 Design Systems',
-    navCli: 'CLI & MCP',
-    navEcosystem: 'Ecosystem',
+    navTemplates: 'Templates',
+    navCli: 'Local AI',
+
     heroTitleMain: 'Imagine freely.',
     heroTitleAccent: 'Make it real.',
     heroSub: [
@@ -525,11 +525,11 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     deckLocale: 'ja',
     siteTitle: 'Aimake Studio · 自由に想像して、作品にしよう',
     navPlayground: 'Web プレイグラウンド',
-    navFlywheel: '制作フライホイール',
+    navWorks: '作品',
     navRadar: 'トレンドレーダー',
-    navTemplates: '36 種デザインシステム',
-    navCli: 'CLI & MCP',
-    navEcosystem: 'エコシステム',
+    navTemplates: 'テンプレート',
+    navCli: 'ローカル AI',
+
     heroTitleMain: '自由に想像して、',
     heroTitleAccent: '作品にしよう',
     heroSub: [
@@ -700,11 +700,11 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
     deckLocale: 'ko',
     siteTitle: 'Aimake Studio · 자유롭게 상상하고, 작품으로',
     navPlayground: '웹 플레이그라운드',
-    navFlywheel: '플라이휠',
+    navWorks: '작품',
     navRadar: '트렌드 레이더',
-    navTemplates: '36 종 디자인 시스템',
-    navCli: 'CLI & MCP',
-    navEcosystem: '에코시스템',
+    navTemplates: '템플릿',
+    navCli: '로컬 AI',
+
     heroTitleMain: '자유롭게 상상하고,',
     heroTitleAccent: '작품으로',
     heroSub: [
@@ -1382,17 +1382,6 @@ function sharedSiteCss(): string {
     .logo-badge {
       display: none;
     }
-    .logo-sub {
-      font-size: 11.5px;
-      font-weight: 500;
-      color: var(--muted);
-      padding-left: 10px;
-      border-left: 1px solid rgba(255, 255, 255, 0.12);
-      white-space: nowrap;
-    }
-    [data-theme="light"] .logo-sub {
-      border-left-color: rgba(20, 20, 19, 0.12);
-    }
     .nav-links {
       display: flex;
       align-items: center;
@@ -1611,7 +1600,6 @@ function sharedSiteCss(): string {
     .hero-split > :only-child { grid-column: 1 / -1; }
     .hero-split:has(.hero-sample[hidden]) { grid-template-columns: minmax(0, 1fr); }
     [data-news-expires][hidden], #works[hidden] { display: none !important; }
-    @media (max-width: 1080px) { .logo-sub { display: none; } }
     @media (max-width: 860px) {
       .hero-split { grid-template-columns: minmax(0, 1fr); }
     }
@@ -2355,7 +2343,6 @@ function sharedSiteCss(): string {
     @media (max-width: 860px) {
       .nav-links, .nav-actions .nav-cta-btn { display: none; }
       .mobile-nav-strip { display: block; }
-      .logo-sub { display: none; }
       .hero-headline { font-size: clamp(36px, 7.2vw, 58px); }
       .hero-sample { width: 100%; max-width: 600px; }
     }
@@ -2416,7 +2403,7 @@ function themeHeadScript(): string {
 (function() {
   try {
     var saved = localStorage.getItem('aimake-theme');
-    var theme = saved || 'dark';
+    var theme = saved === 'light' || saved === 'dark' ? saved : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.style.colorScheme = theme;
   } catch(e) {}
@@ -2457,6 +2444,9 @@ function renderTopNav(lang: SiteLang, activeSuffix = ''): string {
     ko: '한국어',
   };
   const langs: SiteLang[] = ['zh', 'en', 'ja', 'ko'];
+  const sectionLinks = [
+    ['works', copy.navWorks], ['radar', copy.navRadar], ['templates', copy.navTemplates], ['cli', copy.navCli],
+  ].map(([section, label]) => `<a href="/${lang}/#${section}">${esc(label)}</a>`).join('');
   return `
   <nav class="topbar">
     <div class="container nav-inner">
@@ -2465,16 +2455,8 @@ function renderTopNav(lang: SiteLang, activeSuffix = ''): string {
           ${renderBrandTokenSvg(28)}
           <span>Aimake Studio</span>
         </a>
-        <span class="logo-sub">爱创工坊 · Local-First Multimodal Studio</span>
       </div>
-      <div class="nav-links">
-        <a href="/${lang}/#radar">${esc(copy.navRadar)}</a>
-        <a href="/${lang}/#flywheel">${esc(copy.navFlywheel)}</a>
-        <a href="/${lang}/#templates">${esc(copy.navTemplates)}</a>
-        <a href="/${lang}/#cli">${esc(copy.navCli)}</a>
-        <a href="/${lang}/#ecosystem">${esc(copy.navEcosystem)}</a>
-        <a href="${MACOS_RELEASE_URL}" target="_blank" rel="noopener">macOS</a>
-      </div>
+      <div class="nav-links">${sectionLinks}</div>
       <div class="nav-actions">
         <a href="/playground/" class="nav-cta-btn">
           <span>${esc(copy.navPlayground)}</span>
@@ -2517,12 +2499,7 @@ function renderTopNav(lang: SiteLang, activeSuffix = ''): string {
     <div class="mobile-nav-strip">
       <div class="container mobile-nav-scroll">
         <a href="/playground/" class="mobile-nav-pill-highlight">${esc(copy.navPlayground)}</a>
-        <a href="${MACOS_RELEASE_URL}" target="_blank" rel="noopener">macOS</a>
-        <a href="/${lang}/#radar">${esc(copy.navRadar)}</a>
-        <a href="/${lang}/#flywheel">${esc(copy.navFlywheel)}</a>
-        <a href="/${lang}/#templates">${esc(copy.navTemplates)}</a>
-        <a href="/${lang}/#cli">${esc(copy.navCli)}</a>
-        <a href="/${lang}/#ecosystem">${esc(copy.navEcosystem)}</a>
+        ${sectionLinks}
       </div>
     </div>
   </nav>
@@ -2876,7 +2853,7 @@ function renderLandingHtml(
         <a class="hero-workspace-link" href="${journalDownloadPath}" download>${esc(sampleDownload)}</a>
       </div>
       ${heroWork ? `
-      <figure class="hero-sample">
+      <figure class="hero-sample"${featuredWorks.length ? '' : ' id="works"'}>
         <a class="hero-sample-art" href="${esc(featuredWorkPagePath(heroWork))}" aria-label="${esc(heroWork.title)}">
           <img class="hero-sample-cover" src="${esc(heroWork.coverUrl)}" width="768" height="1024" fetchpriority="high" alt="${esc(copy.heroSample.coverAlt)}">
           <img class="hero-sample-checklist" src="${esc(heroWork.secondaryCoverUrl || '')}" width="690" height="920" alt="${esc(copy.heroSample.checklistAlt)}">
@@ -3041,12 +3018,8 @@ function renderLandingHtml(
             <strong style="font-size:15px;color:var(--ink);">Aimake Studio</strong>
           </div>
           <p style="font-size:13px;line-height:1.6;color:var(--muted);margin:0 0 16px;">
-            超级个体的本地创作外脑：从灵感火花到全域多模态出版。素材吸纳、知识蒸馏、私有风格对齐、确定性美学排版。
+            ${esc(copy.heroSub[0])}
           </p>
-          <div style="display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;padding:4px 9px;border-radius:6px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);color:var(--emerald);">
-            <span class="pulse-dot"></span>
-            <span>本地工作区 · 按需连接 AI</span>
-          </div>
         </div>
 
         <div class="footer-col">
@@ -3063,7 +3036,7 @@ function renderLandingHtml(
         <div class="footer-col">
           <h4>架构与协议</h4>
           <ul>
-            <li><a href="https://github.com/chicogong/aimake-studio" target="_blank" rel="noopener">Aimake Engine 核心</a></li>
+            <li><a href="/${lang}/#ecosystem">${esc(copy.familyHeading)}</a></li>
             <li><a href="/${lang}/#cli">CLI 终端工作流</a></li>
             <li><a href="/${lang}/#cli">MCP 智能体协议</a></li>
             <li><a href="/api/radar.json" target="_blank" rel="noopener">开放 REST API</a></li>
@@ -3441,9 +3414,10 @@ export async function buildStaticSite(outDir: string, { asOf = new Date() }: { a
   const radarJson = JSON.stringify(radarPayload, null, 2);
   await fs.writeFile(path.join(apiDir, 'radar.json'), radarJson, 'utf8');
   await fs.writeFile(path.join(radarApiDir, 'index.json'), radarJson, 'utf8');
+  const revision = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA;
   await fs.writeFile(
     path.join(apiDir, 'health.json'),
-    JSON.stringify({ status: 'ok', service: 'aimake-radar-api', timestamp: Date.now() }, null, 2),
+    JSON.stringify({ status: 'ok', service: 'aimake-radar-api', timestamp: Date.now(), revision: /^[0-9a-f]{40}$/i.test(revision || '') ? revision : undefined }, null, 2),
     'utf8'
   );
   urls.push('https://aimake.cc/api/radar.json');

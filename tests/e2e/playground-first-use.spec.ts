@@ -5,9 +5,11 @@ import { createServer } from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { pathToFileURL } from 'node:url';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 import { buildStaticSite } from '../../src/site/site-builder.js';
-import { parseDeckMarkdown } from '../../src/renderer/deck-parser.js';
+import { parseDeckMarkdown, serializeDeckMarkdown } from '../../src/renderer/deck-parser.js';
+import { exportDeckBundle } from '../../src/renderer/exporter-media.js';
 import { compileDeckToHtml } from '../../src/renderer/html-compiler.js';
 import { readCoverImage } from '../../src/renderer/cover-image.js';
 import { CURATED_TECH_SAMPLES, newsExpiresAt, recentNews } from '../../src/samples/catalog.js';
@@ -78,7 +80,13 @@ test('the homepage downloads a portable example workspace with offline editions 
 
 test('homepage opens a shared technology sample with a photo and a portable Markdown export', async ({ page }) => {
   await page.clock.setFixedTime(asOf);
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(baseUrl);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('.nav-links a')).toHaveText(['精选作品', '灵感雷达', '设计模板', '本地 AI']);
+  await page.locator('#theme-toggle-btn').click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('header.hero h1')).toHaveText(/尽管想象，\s*自由创作/);
   await expect(page.getByRole('link', { name: '开始创作', exact: true })).toHaveAttribute('href', '/playground/');
   await expect(page.locator('#works .featured-work')).toHaveCount(recentNews(CURATED_TECH_SAMPLES, asOf).length);
@@ -294,6 +302,261 @@ test('the Cygnus reader and its remix keep both NASA photographs in the exported
     const original = await fs.readFile(path.join('examples/news-cygnus-xl/assets', file));
     expect(exported.slides[slide]!.imageUrl === 'data:image/jpeg;base64,' + original.toString('base64')).toBe(true);
   }
+});
+
+
+async function diagramUpload(page: Page, name: string) {
+  const url = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 400; canvas.height = 100;
+    const ctx = canvas.getContext('2d')!;
+    ['#ff0000', '#00ff00', '#0000ff', '#ff00ff'].forEach((color, i) => {
+      ctx.fillStyle = color;
+      ctx.fillRect((i % 2) * 360, Math.floor(i / 2) * 60, 40, 40);
+    });
+    return canvas.toDataURL('image/png');
+  });
+  return { name, mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1]!, 'base64') };
+}
+
+async function uploadFromCard(page: Page, label: string, file: Awaited<ReturnType<typeof diagramUpload>>) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'), page.getByRole('button', { name: label, exact: true }).click(),
+  ]);
+  await chooser.setFiles(file);
+}
+
+// Read the displayed pixels, including the browser's object positioning and any ancestor clipping.
+async function checkDiagramCorners(page: Page, figure: Locator, evidence: string) {
+  await expect(figure).toBeVisible();
+  const screenshot = await figure.screenshot({ path: evidence });
+  const corners = await page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + base64;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width; canvas.height = image.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+    const found = [false, false, false, false];
+    for (let i = 0; i < pixels.length; i += 4) {
+      const x = (i / 4) % image.width;
+      const y = Math.floor(i / 4 / image.width);
+      const corner = (x < image.width / 2 ? 0 : 1) + (y < image.height / 2 ? 0 : 2);
+      const r = pixels[i]!, g = pixels[i + 1]!, b = pixels[i + 2]!;
+      found[corner] ||= [r > 245 && g < 10 && b < 10, r < 10 && g > 245 && b < 10,
+        r < 10 && g < 10 && b > 245, r > 245 && g < 10 && b > 245][corner]!;
+    }
+    return found;
+  }, screenshot.toString('base64'));
+  expect(corners).toEqual([true, true, true, true]);
+}
+
+for (const width of [390, 1440]) {
+  test('adds and replaces a local diagram on a new second card and reads it offline at ' + width, async ({ browser }, testInfo) => {
+    const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: width === 390 });
+    try {
+      const page = await context.newPage();
+      await page.goto(baseUrl + '/playground/');
+      await page.getByRole('button', { name: '样稿', exact: true }).click();
+      await page.getByRole('button', { name: /从空白卡片开始/ }).click();
+      await page.getByRole('button', { name: '编辑', exact: true }).click();
+      const source = page.locator('#md-input');
+      const first = await source.inputValue();
+      const diagram = await diagramUpload(page, '科技图解.png');
+      await expect(page.getByRole('button', { name: '添加本页插图' })).toBeVisible();
+      await page.locator('#btn-card-add-slide').click();
+      await page.locator('#card-title').fill('刻度读数');
+      const original = await source.inputValue();
+      expect(original.startsWith(first + '\n\n---\n\n')).toBe(true);
+      await uploadFromCard(page, '添加本页插图', diagram);
+      const data = 'data:image/png;base64,' + diagram.buffer.toString('base64');
+      const imageLine = '\n\n![科技图解](' + data + ')';
+      const marked = original.replace('# 刻度读数', '<!-- image-placement: inset -->\n\n# 刻度读数');
+      await expect(source).toHaveValue(marked + imageLine);
+      await uploadFromCard(page, '替换本页插图', { ...diagram, name: '光谱图.png' });
+      await expect(source).toHaveValue(marked + imageLine.replace('科技图解', '光谱图'));
+      await page.getByRole('button', { name: '替换本页插图' }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('editor.png') });
+      await page.getByRole('button', { name: '预览', exact: true }).click();
+      const image = page.frameLocator('#preview-frame').locator('#slide-1 img');
+      await expect(image).toHaveAttribute('src', data);
+      await checkDiagramCorners(page, image, testInfo.outputPath('preview.png'));
+      await page.locator('#btn-open-export').click();
+      const [download] = await Promise.all([
+        page.waitForEvent('download'), page.getByRole('button', { name: '下载 HTML 作品' }).click(),
+      ]);
+      const html = testInfo.outputPath('diagram.html');
+      await download.saveAs(html);
+      await context.setOffline(true);
+      const offline = await context.newPage();
+      await offline.goto(pathToFileURL(html).href);
+      await expect(offline.locator('#slide-0 img')).toHaveCount(0);
+      await expect(offline.locator('#slide-1 img')).toHaveAttribute('src', data);
+      await checkDiagramCorners(offline, offline.locator('#slide-1 img'), testInfo.outputPath('offline.png'));
+      await offline.locator('#slide-1').scrollIntoViewIfNeeded();
+      await offline.screenshot({ path: testInfo.outputPath('reader.png') });
+    } finally { await context.close(); }
+  });
+}
+
+test('magazine photos keep their crop while an uploaded figure and its cover placement remain editable', async ({ page }, testInfo) => {
+  await page.goto(baseUrl + '/playground/?sample=genie_4_weather');
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  const source = page.locator('#md-input');
+  const original = await source.inputValue();
+  const frame = page.frameLocator('#preview-frame');
+  await expect(frame.locator('#slide-0 .cover-backdrop')).toHaveCSS('object-fit', 'cover');
+  await page.getByRole('button', { name: '改为本页插图' }).click();
+  await expect(source).toHaveValue(original.replace('image-placement: background', 'image-placement: inset'));
+  await expect(frame.locator('#slide-0 .essay-figure img')).toHaveCSS('object-fit', 'contain');
+  await page.getByRole('button', { name: '用作封面背景' }).click();
+  await expect(source).toHaveValue(original);
+  await page.locator('#card-slide-pills button').nth(1).click();
+  await expect(frame.locator('#slide-1 .essay-figure img')).toHaveCSS('object-fit', 'cover');
+  const diagram = await diagramUpload(page, '沿岸观测图.png');
+  await uploadFromCard(page, '替换本页插图', { ...diagram, buffer: Buffer.from('unreadable') });
+  await expect(page.locator('#toast')).toContainText('图片无法读取');
+  await expect(source).toHaveValue(original);
+  await uploadFromCard(page, '替换本页插图', diagram);
+  const replacement = frame.getByRole('img', { name: '沿岸观测图' });
+  await expect(replacement).toHaveCSS('object-fit', 'contain');
+  await expect(frame.locator('#slide-1 figcaption')).toHaveText('沿岸观测图');
+  await checkDiagramCorners(page, replacement, testInfo.outputPath('magazine-inset.png'));
+});
+
+test('a mobile diagram imported into local Studio keeps its corners and original aspect in native outputs', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(baseUrl + '/playground/?sample=genie_4_weather');
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.locator('#card-slide-pills button').nth(1).click();
+  const file = await diagramUpload(page, '近岸频谱.png');
+  await uploadFromCard(page, '替换本页插图', file);
+  await expect(page.locator('#md-input')).toHaveValue(/!\[近岸频谱\]\(data:image\/png/);
+  await page.getByRole('button', { name: '本地 AI 改稿' }).click();
+  const [draft] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: '下载当前稿' }).click(),
+  ]);
+  const filename = testInfo.outputPath('mobile.deck.md');
+  await draft.saveAs(filename);
+  const workspaceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-inset-'));
+  const deckPath = path.join(workspaceDir, 'existing.deck.md');
+  await fs.writeFile(deckPath, '# Existing workspace');
+  const studio = await startStudioServer({ workspaceDir, deckPath, registryPath: path.join(workspaceDir, 'recent.json') });
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(studio.url);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('aimake:deeplink', {
+      detail: { url: 'aimake://pane/import-draft' },
+    })));
+    await page.getByRole('dialog', { name: '导入原稿' }).locator('#import-deck-file').setInputFiles(filename);
+    await expect(page.locator('[data-jump-slide="1"]')).toHaveAttribute('aria-current', 'page');
+    const nativeFigure = page.frameLocator('#preview-frame').getByRole('img', { name: '近岸频谱' });
+    await checkDiagramCorners(page, nativeFigure, testInfo.outputPath('studio.png'));
+    const { activeDeckRel } = await page.request.get(studio.url + '/api/state').then(response => response.json());
+    const activePath = path.join(workspaceDir, activeDeckRel);
+    const doc = parseDeckMarkdown(await fs.readFile(activePath, 'utf8'), activePath);
+    expect(parseDeckMarkdown(serializeDeckMarkdown(doc)).slides.map(slide => slide.imagePlacement)).toEqual([
+      'background', 'inset', undefined, undefined,
+    ]);
+
+    const [html] = await exportDeckBundle(doc, 'html', testInfo.outputPath('local.html'));
+    const reader = await page.context().newPage();
+    await reader.goto(pathToFileURL(html!).href);
+    await checkDiagramCorners(reader, reader.getByRole('img', { name: '近岸频谱' }), testInfo.outputPath('local-html.png'));
+    await reader.close();
+    const [pdf] = await exportDeckBundle(doc, 'pdf', testInfo.outputPath('local.pdf'));
+    expect((await fs.readFile(pdf!)).subarray(0, 5).toString('ascii')).toBe('%PDF-');
+
+    const [pptx] = await exportDeckBundle(doc, 'pptx', testInfo.outputPath('local.pptx'));
+    const archive = await JSZip.loadAsync(await fs.readFile(pptx!));
+    const xml = await archive.file('ppt/slides/slide2.xml')!.async('string');
+    const relation = await archive.file('ppt/slides/_rels/slide2.xml.rels')!.async('string');
+    const geometry = await page.evaluate(({ xml, relation }) => {
+      const parse = (text: string) => new DOMParser().parseFromString(text, 'application/xml');
+      const pic = parse(xml).getElementsByTagName('p:pic')[0]!;
+      const size = pic.getElementsByTagName('a:ext')[0]!;
+      const id = pic.getElementsByTagName('a:blip')[0]!.getAttribute('r:embed');
+      const rel = [...parse(relation).getElementsByTagName('Relationship')].find(el => el.getAttribute('Id') === id)!;
+      return { ratio: Number(size.getAttribute('cx')) / Number(size.getAttribute('cy')), crop: pic.getElementsByTagName('a:srcRect').length,
+        asset: rel.getAttribute('Target')! };
+    }, { xml, relation });
+    expect(geometry.ratio).toBeCloseTo(4, 4);
+    expect(geometry.crop).toBe(0);
+    expect(await archive.file(path.posix.join('ppt/slides', geometry.asset))!.async('nodebuffer')).toEqual(file.buffer);
+  } finally {
+    await studio.close();
+    await fs.rm(workspaceDir, { recursive: true, force: true });
+  }
+});
+
+test('the same card attachment remains available and fitted through every installed Playground template', async ({ page }) => {
+  await page.goto(baseUrl + '/playground/?sample=starter');
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.locator('#btn-card-add-slide').click();
+  await uploadFromCard(page, '添加本页插图', await diagramUpload(page, '光谱.png'));
+  await expect(page.frameLocator('#preview-frame').getByRole('img', { name: '光谱' })).toBeVisible();
+  const select = page.locator('#template-select');
+  const templates = await select.locator('option').evaluateAll(options => options.map(el => (el as HTMLOptionElement).value));
+  expect(templates.length).toBeGreaterThanOrEqual(36);
+  for (const id of templates) {
+    await select.selectOption(id);
+    await expect(page.locator('#char-count')).toContainText(id);
+    await expect(page.getByRole('button', { name: '替换本页插图' })).toBeVisible();
+    const image = page.frameLocator('#preview-frame').getByRole('img', { name: '光谱' });
+    await expect(image).toBeVisible();
+    await expect(image).toHaveCSS('object-fit', 'contain');
+  }
+});
+
+test('discarding a late image after changing pages or reopening an identical manuscript preserves its exact source', async ({ page }) => {
+  await page.goto(baseUrl + '/playground/');
+  const raw = '# A\n\n::: speech\nNarration with ![science](./diagram.png)\n:::\n\n~~~markdown\n![science](./diagram.png)\n~~~\n\n' +
+    '  ![science](./diagram.png)   \n\n<!-- cite: https://example.org | custom: Yes -->\n\n> unchanged';
+  const original = '---\ntitle: Science\ntemplate: xhs-swiss-grid\ncustom: private\n---\n\n' + raw + '\n\n----\n\n' + raw + '\n';
+  const manuscript = { name: 'science.deck.md', mimeType: 'text/markdown', buffer: Buffer.from(original) };
+  const importer = page.locator('#pg-draft-file');
+  await importer.setInputFiles(manuscript);
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  const pills = page.locator('#card-slide-pills button');
+  await pills.nth(1).click();
+  const image = await diagramUpload(page, '轨道.png');
+  await page.evaluate(() => {
+    const decode = window.createImageBitmap.bind(window);
+    window.createImageBitmap = (async (file: Blob) => {
+      const bitmap = await decode(file);
+      await new Promise<void>(resolve => {
+        document.body.dataset.pendingTestImage = 'yes';
+        window.addEventListener('resume-test-image', () => {
+          delete document.body.dataset.pendingTestImage;
+          resolve();
+        }, { once: true });
+      });
+      return bitmap;
+    }) as typeof window.createImageBitmap;
+  });
+  for (const change of ['page', 'manuscript']) {
+    await uploadFromCard(page, '替换本页插图', image);
+    await expect(page.locator('body')).toHaveAttribute('data-pending-test-image', 'yes');
+    if (change === 'page') { await pills.nth(0).click(); await pills.nth(1).click(); }
+    else { await importer.setInputFiles(manuscript); await pills.nth(1).click(); }
+    await page.evaluate(() => new Promise<void>(resolve => {
+      const observer = new MutationObserver(() => { observer.disconnect(); resolve(); });
+      observer.observe(document.getElementById('toast')!, { childList: true, subtree: true });
+      window.dispatchEvent(new Event('resume-test-image'));
+    }));
+    await expect(page.locator('#toast')).toContainText('请在目标页重新选图');
+    await expect(page.locator('#md-input')).toHaveValue(original);
+  }
+  await page.reload();
+  await importer.setInputFiles(manuscript);
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await pills.nth(1).click();
+  await uploadFromCard(page, '替换本页插图', image);
+  const index = original.lastIndexOf('![science](./diagram.png)');
+  const markdown = '![轨道](data:image/png;base64,' + image.buffer.toString('base64') + ')';
+  await expect(page.locator('#md-input')).toHaveValue(original.slice(0, index) + markdown + original.slice(index + '![science](./diagram.png)'.length).replace('custom: Yes -->', 'custom: Yes | image-placement: inset -->'));
 });
 
 test('expires news in an existing site build while keeping explicit sample links usable', async ({ page }) => {
@@ -658,4 +921,105 @@ test('homepage commands run from a blank directory and denied clipboard access s
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }
+});
+
+test('mobile PNG ZIP keeps the selected page and retries an interrupted export without partial downloads', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(baseUrl + '/playground/');
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.getByRole('tab', { name: 'Markdown' }).click();
+  const source = page.locator('#md-input');
+  await source.fill(portraitDraft);
+  await page.getByRole('button', { name: '预览', exact: true }).click();
+  await page.locator('#btn-open-export').click();
+  const drawer = page.getByRole('dialog', { name: '导出与交付' });
+  const [firstPng] = await Promise.all([
+    page.waitForEvent('download'), drawer.getByRole('button', { name: '导出当前页 PNG' }).click(),
+  ]);
+  const firstPage = await fs.readFile((await firstPng.path())!);
+  await drawer.getByRole('button', { name: '关闭' }).click();
+  await page.locator('#pg-next-slide').click();
+  await page.locator('#btn-open-export').click();
+  const zipButton = drawer.getByRole('button', { name: '下载整套 PNG（ZIP）' });
+  const zipStatus = drawer.locator('#png-zip-status');
+  let downloads = 0;
+  page.on('download', () => { downloads++; });
+  expect(await page.evaluate(() => 'JSZip' in window)).toBe(false);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), zipButton.evaluate(button => { button.click(); button.click(); }),
+  ]);
+  expect(download.suggestedFilename()).toBe('试用草稿-PNG图集.zip');
+  const archive = await JSZip.loadAsync(await fs.readFile((await download.path())!), { checkCRC32: true });
+  const names = Object.keys(archive.files);
+  expect(names).toEqual(['第01页-第一个画面.png', '第02页-第二个画面.png']);
+  const images = await Promise.all(names.map(name => archive.file(name)!.async('nodebuffer')));
+  const [reference, first, second] = await page.evaluate(async files => {
+    return Promise.all(files.map(async data => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + data;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = 90;
+      canvas.height = 160;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return Array.from(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+    }));
+  }, [firstPage, ...images].map(png => png.toString('base64')));
+  // Chrome may round an antialiased edge by one channel level between renders.
+  expect(first.every((value, i) => Math.abs(value - reference[i]) <= 2)).toBe(true);
+  expect(first.some((value, i) => Math.abs(value - second[i]) > 20)).toBe(true);
+  for (const png of images) {
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2160, 3840]);
+  }
+  await expect(zipStatus).toContainText('已生成 2 张 PNG');
+  await expect(page.locator('#pg-slide-indicator')).toHaveText('02 / 02');
+  await expect(source).toHaveValue(portraitDraft);
+  expect(downloads).toBe(1);
+
+  await page.evaluate(() => {
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    let count = 0;
+    HTMLCanvasElement.prototype.toBlob = function(callback, ...args) {
+      if (++count === 2) {
+        HTMLCanvasElement.prototype.toBlob = encode;
+        callback(null);
+      } else {
+        encode.call(this, callback, ...args);
+      }
+    };
+  });
+  await zipButton.click();
+  await expect(zipStatus).toContainText('第 2 页导出失败');
+  await expect(drawer.locator('#png-zip-link')).toBeHidden();
+  expect(downloads).toBe(1);
+  await expect(zipButton).toBeEnabled();
+  await Promise.all([page.waitForEvent('download'), zipButton.click()]);
+  await expect(zipStatus).toContainText('已生成 2 张 PNG');
+  await expect(source).toHaveValue(portraitDraft);
+});
+
+test('private workspace citations show the label in the Playground and its offline reader', async ({ page, context }) => {
+  const draft = '---\ntitle: 像素实验\ntemplate: xhs-warm-magazine\n---\n\n<!-- scene: sample | cite: ../wiki/私有数据.md#L5 | cite-label: 本地实验记录 -->\n# 样本对照';
+  await page.goto(baseUrl + '/playground/');
+  await page.locator('#pg-draft-file').setInputFiles({
+    name: 'pixel.deck.md', mimeType: 'text/markdown', buffer: Buffer.from(draft),
+  });
+  await page.getByRole('button', { name: '预览', exact: true }).click();
+  await expect(page.frameLocator('#preview-frame').locator('.footer-bar > span').first()).toHaveText('本地实验记录');
+  await page.locator('#btn-toggle-context-drawer').click();
+  await expect(page.locator('#source-list')).toContainText('本地实验记录');
+  await expect(page.locator('#source-list a')).toHaveCount(0);
+  await page.locator('#btn-close-context-drawer').click();
+  await page.locator('#btn-open-export').click();
+  const [file] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: '下载 HTML 作品' }).click(),
+  ]);
+  const html = await fs.readFile((await file.path())!, 'utf8');
+  expect(html).not.toContain('私有数据.md');
+  const reader = await context.newPage();
+  await reader.setContent(html);
+  await expect(reader.locator('.footer-bar > span').first()).toHaveText('本地实验记录');
+  await expect(reader.locator('.footer-bar a')).toHaveCount(0);
 });

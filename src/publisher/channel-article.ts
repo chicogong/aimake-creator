@@ -23,7 +23,10 @@ async function loadImage(source: string, reference: string): Promise<ArticleImag
     if (/^[a-z]+:|^[/\\]|[?#]/i.test(reference)) throw new Error('请将正文配图存为稿件旁的本地 JPEG 或 PNG，再提交微信草稿。');
     const folder = path.dirname(source);
     const file = path.resolve(folder, reference);
-    await assertRealPathWithinRoot(folder, file);
+    try { await assertRealPathWithinRoot(folder, file); } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Error('找不到稿件引用的本地图片。');
+      throw error;
+    }
     const stat = await fs.stat(file);
     if (!stat.isFile() || stat.size >= maxBytes) throw new Error('微信正文图片必须是小于 1 MB 的图片文件。');
     bytes = await fs.readFile(file);

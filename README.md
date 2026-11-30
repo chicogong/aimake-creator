@@ -39,6 +39,8 @@ For the proposed LinkedIn, Instagram, X, newsletter and video workflows, see the
 
 ### Export formats
 
+The default npm install includes the Playwright driver. It can use Chrome, Edge, or Playwright Chromium already on your machine. Run `aimake doctor` to check the browser and get the installation command if needed.
+
 | Format | Use | Runtime |
 | --- | --- | --- |
 | PNG | High-resolution social cards and slide images | Playwright and Chromium |

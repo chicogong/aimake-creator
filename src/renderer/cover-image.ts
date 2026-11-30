@@ -20,7 +20,7 @@ export async function readCoverImage(
   deck: DeckDocument,
   slide: DeckSlide
 ): Promise<string | undefined> {
-  if (!illustratedCoverTemplates.has(deck.frontmatter.template) || slide.layout !== 'cover') return;
+  if (slide.imagePlacement === 'inset' || slide.layout !== 'cover' || !illustratedCoverTemplates.has(deck.frontmatter.template)) return;
   return readSlideImage(deck, slide);
 }
 

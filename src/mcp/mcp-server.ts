@@ -141,7 +141,7 @@ const MCP_TOOLS = [
       required: ['vaultDir', 'focus'],
       properties: {
         vaultDir: { type: 'string' },
-        focus: { type: 'string', description: 'Node ID, relative path, basename, or title' },
+        focus: { type: 'string', description: 'Node ID, relative path, basename, title, or a phrase unique to one wiki note' },
         depth: { type: 'number', default: 1 },
         maxWords: { type: 'number', default: 2000 },
       },

@@ -14,7 +14,7 @@ test('third-party photography and an editable diagram survive uninstall, reload 
   const studio = await startStudioServer({ workspaceDir: dir, deckPath: deck, registryPath: path.join(dir, 'recent.json') });
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.route('**/api/market', route => route.fulfill({ status: 503, body: '{}' }), { times: 1 });
+    await page.route('**/api/market', route => route.fulfill({ status: 503, body: '{}' }));
     await page.goto(studio.url);
     const open = async () => {
       await page.locator('#btn-open-gallery').click();
@@ -24,7 +24,10 @@ test('third-party photography and an editable diagram survive uninstall, reload 
     const diagram = page.locator('[data-resource-id="mermaid-request-flow"]');
     await open();
     await expect(page.getByRole('button', { name: '素材与组件', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: '重新读取' }).click();
+    const retry = page.getByRole('button', { name: '重新读取' });
+    await expect(retry).toBeVisible();
+    await page.unroute('**/api/market');
+    await retry.click();
     await expect(diagram).toBeVisible();
     await page.getByRole('searchbox', { name: '搜索素材、组件或作者' }).fill('Mermaid');
     await expect(photos).toHaveCount(0);

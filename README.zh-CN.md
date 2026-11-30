@@ -37,6 +37,8 @@ aimake studio --demo
 
 ### 导出格式
 
+默认 npm 安装内含 Playwright 驱动，可以直接使用电脑上的 Chrome、Edge 或 Playwright Chromium。`aimake doctor` 会实际启动浏览器，缺少组件时显示对应的安装命令。
+
 | 格式 | 用途 | 运行依赖 |
 | --- | --- | --- |
 | PNG | 高清卡片、幻灯片图片 | Playwright 和 Chromium |

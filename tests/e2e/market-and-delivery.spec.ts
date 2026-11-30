@@ -19,6 +19,10 @@ test('uses installed pack members, opens the actual WeChat file and downloads na
   try {
     await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
     await page.goto(studio.url);
+    await page.locator('#btn-open-cmdk').click();
+    await page.locator('#cmdk-input').fill('no-matching-template-or-command');
+    await expect(page.locator('#cmdk-list').getByRole('status')).toContainText('没有匹配的命令');
+    await page.keyboard.press('Escape');
     await page.locator('#btn-open-gallery').click();
     await page.locator('#gallery-search').fill('不存在的星河配色');
     await expect(page.locator('#gallery-template-grid')).toContainText('没有符合条件的模板');

@@ -174,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var selfTestStarted = false
     private var pendingDeepLinks: [String] = []
     private var selfTestWatchdog: DispatchWorkItem?
+    private var selfTestPhase = ""
     private var appearanceMode = "light"
     private static let appearanceKey = "studioAppearance"
     private static let studioPreferencesKey = "studioPreferences"
@@ -204,9 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         setupStatusBarItem()
         setupMainWindowAndWebView()
 
-        if isSelfTestMode {
-            scheduleSelfTestWatchdog()
-        }
+        scheduleSelfTestWatchdog(for: "local server startup", after: 20)
 
         startTargetSession()
     }
@@ -331,18 +330,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func setupStatusBarItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            if let iconUrl = Bundle.main.url(forResource: "TrayIcon", withExtension: "png"),
-               let img = NSImage(contentsOf: iconUrl) {
-                img.size = NSSize(width: 18, height: 18)
-                img.isTemplate = true
-                button.image = img
-                button.imagePosition = .imageOnly
-                button.title = ""
-            } else if let altIconUrl = Bundle.main.url(forResource: "TrayIcon@2x", withExtension: "png"),
-                      let img = NSImage(contentsOf: altIconUrl) {
-                img.size = NSSize(width: 18, height: 18)
-                img.isTemplate = true
-                button.image = img
+            let iconSize = NSSize(width: 18, height: 18)
+            let icon = NSImage(size: iconSize)
+            // Register both densities at the same point size so AppKit can select one for the display.
+            for resource in ["TrayIcon", "TrayIcon@2x"] {
+                if let url = Bundle.main.url(forResource: resource, withExtension: "png"),
+                   let data = try? Data(contentsOf: url),
+                   let bitmap = NSBitmapImageRep(data: data) {
+                    bitmap.size = iconSize
+                    icon.addRepresentation(bitmap)
+                }
+            }
+
+            if !icon.representations.isEmpty {
+                icon.isTemplate = true
+                button.image = icon
                 button.imagePosition = .imageOnly
                 button.title = ""
             } else {
@@ -803,6 +805,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         hasNavigatedToStudio = true
         window.deminiaturize(nil)
         window.makeKeyAndOrderFront(nil)
+        scheduleSelfTestWatchdog(for: "WKWebView navigation", after: 45)
         studioNavigation = webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30))
     }
 
@@ -1710,6 +1713,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
         if isSelfTestMode && !selfTestStarted {
             selfTestStarted = true
+            scheduleSelfTestWatchdog(for: "bridge, canvas and snapshot checks", after: 20)
             Task { @MainActor in
                 await runAutomatedSelfTest()
             }
@@ -1733,14 +1737,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         )
     }
 
-    private func scheduleSelfTestWatchdog() {
+    private func scheduleSelfTestWatchdog(for phase: String, after seconds: TimeInterval) {
+        guard isSelfTestMode else { return }
+        selfTestWatchdog?.cancel()
+        selfTestPhase = phase
         let item = DispatchWorkItem { [weak self] in
             Task { @MainActor in
-                self?.failSelfTest(reason: "Timed out waiting for WKWebView self-test completion")
+                guard let self, self.selfTestPhase == phase else { return }
+                self.failSelfTest(reason: "Timed out waiting for \(phase)")
             }
         }
         selfTestWatchdog = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20.0, execute: item)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: item)
     }
 
     private func evalJS(_ script: String) async throws -> Any? {
@@ -1869,6 +1877,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             let windowHeight = Int( contentSize.height.rounded() )
             let menuCount = NSApp.mainMenu?.items.count ?? 0
             let hasStatus = (statusItem != nil)
+            let statusIcon = statusItem?.button?.image
+            let retinaStatusIcon = statusIcon?.representations.contains {
+                $0.pixelsWide == 36 && $0.pixelsHigh == 36 && $0.size == NSSize(width: 18, height: 18)
+            } ?? false
 
             let allChecksPassed = (
                 detectedShell == Self.desktopShellId &&
@@ -1887,6 +1899,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 "windowHeight": windowHeight,
                 "menuCount": menuCount,
                 "hasStatusItem": hasStatus,
+                "hasRetinaStatusIcon": retinaStatusIcon,
                 "pageTitle": pageTitle,
                 "desktopShell": detectedShell,
                 "nativeBridgeVerified": nativeReplyOk,

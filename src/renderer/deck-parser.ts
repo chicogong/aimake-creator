@@ -467,6 +467,7 @@ function parseSingleSlide(rawChunk: string, index: number, total: number): DeckS
       ? explicitLayout
       : inferLayout(partial, index, total);
 
+  const placement = meta['image-placement'];
   return {
     index,
     id: meta.scene || meta.id || `slide-${index + 1}`,
@@ -488,7 +489,7 @@ function parseSingleSlide(rawChunk: string, index: number, total: number): DeckS
     grid,
     imagePrompt,
     imageUrl,
-    ...(meta['image-placement'] === 'background' ? { imagePlacement: 'background' as const } : {}),
+    ...(placement === 'background' || placement === 'inset' ? { imagePlacement: placement } : {}),
     cite: meta.cite,
     ...(meta['cite-label'] ? { citeLabel: meta['cite-label'] } : {}),
     speech,
