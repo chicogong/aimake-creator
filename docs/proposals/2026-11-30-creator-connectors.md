@@ -72,3 +72,27 @@ Canva 的企业审批可以配置为必需或可选，发布前核对定稿，�
 4. **接 Postiz 和原生草稿。** 对一组测试账号保存并回读 LinkedIn 与 YouTube 的 Postiz 草稿，再单独验证公众号原生草稿。小红书在平台能力确认前验收图组、顺序和配文交付。每个渠道升级前，重新验证非发布测试账号上的回执。
 
 截至 2026 年 11 月 30 日，Aimake 本地已通过 MCP stdio 发现采集、渲染和交付工具，也已实际导出 PNG。本地 RSS 样例验证了首次拉取和重复去重；同一 URL 更改标题时，目前沿用旧缓存。上表的 IM、真实 RSSHub 路由、Postiz 和原生草稿仍需逐项验收。
+
+## 交付到社交平台
+
+Studio 的「交付」从当前作品版本生成可编辑的平台稿。每个账号一行，显示平台、目标账号、版本、媒体顺序和一次操作。已有匹配授权时，用户点击「存到草稿」即确认该份稿件。成功后显示该次交接的状态和可以打开的位置。用户在目标应用里检查、补充并点击发布。
+
+| 平台 | 首选接入 | 回执与用户动作 |
+| --- | --- | --- |
+| 微信公众号 | 官方 `draft/add` 保存图文或图片消息，`draft/get` 用返回的媒体 ID 回读。先上传正文图片和封面，支持该能力的账号再开展试点。 | 回读成功后标为「公众号草稿」。能验证直达地址时打开该稿，其余账号打开公众号后台草稿列表并显示标题。 [新建草稿](https://developers.weixin.qq.com/doc/subscription/api/draftbox/draftmanage/api_draft_add.html) · [获取草稿](https://developers.weixin.qq.com/doc/service/api/draftbox/draftmanage/api_getdraft.html) |
+| 小红书 | 先交付图组、视频与可复制文案。具备合作资质时，使用官方分享 SDK 把媒体移交给手机 App。 | 显示「已准备图组」或实测对应的「已交给小红书」。JS SDK 的标题、文案和话题填充受限，公开授权列表的写笔记权限仍为规划中。 [分享 SDK](https://agora.xiaohongshu.com/doc/js) · [公开授权范围](https://openaccount.xiaohongshu.com/docs/scope) |
+| X | 先用官方 Web Intent 打开填好标题的发帖页。多账号编辑排程可用 Postiz。 | 显示「在 X 撰写」或「Postiz 草稿」。Web Intent 由用户在浏览器决定编辑和发送，图像须由用户上传。 [X Publish](https://publish.x.com/) · [Postiz 草稿](https://docs.postiz.com/public-api/posts/create) |
+| TikTok | 申请官方 Content Posting 的上传能力，测试账号授权后上传。 | 回执可显示「已上传」或「请在 TikTok 收件箱继续」。按官方流程由用户点通知编辑发布。 [上传到 TikTok](https://developers.tiktok.com/doc/content-posting-api-get-started-upload-content) |
+| 抖音 | 桌面端交付视频和文案。官方创建视频是发布能力，单独评估授权、审核和发布流程。 | 打开创作者入口，由用户在抖音完成。 [抖音创建视频接口](https://developer.open-douyin.com/docs/resource/zh-CN/dop/develop/openapi/video-management/douyin/create-video/video-create) |
+| LinkedIn、YouTube、Instagram | 已启用的账号复用 Postiz 接入、媒体上传与 `type: draft`，按平台填写各自字段。 | 在 Postiz 回读草稿 ID、账号、文本和媒体后再显示入口。发布结果由 Postiz 回执确认。 [创建稿件](https://docs.postiz.com/public-api/posts/create) · [回读稿件](https://docs.postiz.com/public-api/posts/list) |
+
+交付按版本、平台和账号去重。网络超时后先读回识别是否已经写入。验证优先级为公众号原生草稿、Postiz 的 LinkedIn 和 YouTube 草稿、TikTok 收件箱。每条用测试账号验收用户到底能打开哪里、是否能看到原稿、是否能继续编辑、再次提交是否重复。公开发布由用户操作。接口能力来自官方文档，已授权账号上的实际草稿写入与直达链接需要试点验收。
+
+## 中文热点和 X 来源
+
+打开雷达、手动刷新及面板可见时每 5 分钟检查一次。默认中文优先，先接有原始发布日期的 RSS 和公开来源。时间窗为近三天，按原文发布日期过滤，展示出处、发布日期和本次检查时间。示例作品始终留在独立入口。现有订阅和外部聚合器后续接入同一日期与去重规则。
+
+- **优先复用 RSS。** 用 IT 之家等原生 RSS 验收近期新闻，补充 RSSHub 路由。DailyHotApi 可补中文热榜，榜单采集时间单列，只有原文时间可核验时才进入近期新闻。已自托管的 FreshRSS 用户可沿用既有订阅。 [IT 之家 RSS](https://www.ithome.com/rss/) · [RSSHub](https://github.com/DIYgod/RSSHub) · [DailyHotApi](https://github.com/imsyy/DailyHotApi) · [FreshRSS](https://github.com/FreshRSS/FreshRSS)
+- **X 用官方检索和系统浏览器。** 第一阶段从 Studio 打开 X，用户把原帖链接作为素材交回。授权接入使用 Recent Search、语言过滤与选定账号列表，保存原帖 ID、作者、原帖时间和链接。摘要、评论和改写保留引用。转发原文或媒体依据来源授权。 [X Recent Search](https://github.com/xdevplatform/docs/blob/main/x-api/posts/search/introduction.mdx)
+- **先做阅读面板。** 复用 Mozilla Readability 抽取公开文章正文，保留标题、原文链接和时间，让用户选择保留的段落。对 X 等动态或需登录页面使用系统浏览器，避免再维护一个登录环境。确需在 Studio 并排看片时，用单独的 WKWebView 配置和数据存储加载来源页，其页面不接触 Studio 文件、令牌或原生桥接。 [Mozilla Readability](https://github.com/mozilla/readability) · [Apple WKWebView](https://developer.apple.com/documentation/webkit/wkwebviewconfiguration)
+- **编辑器先复用平台历史。** 文本区 IME、粘贴、重做、撤回由 WebKit 原生实现，后台刷新避开正在编辑的内容。需要语法高亮、段落导航和多选时，评估 CodeMirror 6 的 Markdown、history 和 keymap，验收中文输入、撤回、切稿和桌面打包。 [CodeMirror 6](https://codemirror.net/docs/ref/)
