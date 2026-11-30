@@ -99,6 +99,8 @@ interface LangCopy {
   primaryCta: string;
   downloadCta: string;
   cliCopyNotice: string;
+  cliCopyButton: string;
+  cliCopyFallback: string;
   heroSample: {
     title: string;
     details: string;
@@ -132,13 +134,24 @@ interface LangCopy {
   ecosystemCards: Array<{ badge: string; title: string; desc: string; cta: string; href: string; isExternal?: boolean }>;
 }
 
-const PUBLISH_COMMAND = 'aimake publish decks/growth.deck.md --target all --out exports/growth';
-const PUBLISH_OUTPUT = `exports/growth/
-  wechat.html
-  xiaohongshu.txt
-  zhihu.md
-  juejin.md
-  manifest.json`;
+const terminalExamples = {
+  init: {
+    cmd: 'aimake workspace init journal --starter tech-journal',
+    output: 'journal/\n  decks/cygnus/xiaohongshu.deck.md\n  sources/\n  wiki/index.md\n  exports/',
+  },
+  compose: {
+    cmd: 'aimake render journal/decks/cygnus/xiaohongshu.deck.md -f html -o journal/exports/cygnus.html',
+    output: 'journal/exports/cygnus.html',
+  },
+  publish: {
+    cmd: 'aimake publish decks/cygnus/xiaohongshu.deck.md -w journal --target all --out exports/issue-01',
+    output: 'journal/exports/issue-01/\n  work.html\n  wechat.html\n  xiaohongshu.txt\n  zhihu.md\n  juejin.md\n  receipt.json',
+  },
+  mcp: {
+    cmd: 'aimake workspace agents journal --configure',
+    output: 'journal/\n  .codex/config.toml\n  .mcp.json\n  opencode.json',
+  },
+} as const;
 
 const UI_COPY: Record<SiteLang, LangCopy> = {
   zh: {
@@ -230,49 +243,34 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         details: ['本机保存原稿与素材', '离线排版与编译', '可选 Ollama / LM Studio'],
       },
     ],
-    terminalHeading: '极简终端命令与 MCP 协议 · 无缝集成 16+ AI 助手',
-    terminalSub:
-      '用终端创建工作区、排版作品、生成平台交付包。通过 MCP，Claude Code 和 OpenAI Codex 也能调用这些工具。',
+    cliCopyButton: '复制命令',
+    cliCopyFallback: '请选中命令手动复制。',
+    terminalHeading: '用终端或 AI 助手创作',
+    terminalSub: '安装 Aimake CLI 后，在同一个目录里依次运行下面的命令。每一步都使用同一份科技图刊。',
     terminalScenarios: [
       {
         id: 'init',
-        label: '1. 初始化工作区',
-        cmd: 'aimake init my-workspace --scenario creator-growth',
-        desc: '在本地新建包含 7 大预设 Skill（零软链接污染）、Karpathy Wiki 骨架与示例原稿的独立创作工作区。',
-        output: `✔ Created local workspace at ./my-workspace
-✔ Materialized 7 preset skills (0 symlinks) into .agents/skills/
-✔ Initialized Karpathy LLM Wiki skeleton in wiki/
-✔ Generated starter storyboard in decks/welcome.deck.md
-✓ Done! Run 'cd my-workspace && aimake studio' to open canvas.`,
+        ...terminalExamples.init,
+        label: '创建图刊',
+        desc: '生成两期图刊的原稿、图片、来源和编辑手记。',
       },
       {
         id: 'compose',
-        label: '2. 创作与排版',
-        cmd: 'aimake compose decks/growth.deck.md --template xhs-swiss-grid',
-        desc: '根据 Markdown 原稿与选定视觉风格，在 80ms 内极速编译出 3x Retina PNG、公众号富文本与可编辑 PPTX。',
-        output: `✔ Parsed decks/growth.deck.md (4 slides, 16:9 aspect)
-✔ Applied 4-locale Humanizer (0 AI clichés detected)
-✔ Compiled Retina PNG: exports/growth-01.png ~ exports/growth-04.png
-✔ Generated WeChat Inline HTML: exports/growth-wechat.html
-✔ Built Native PowerPoint: exports/growth.pptx (real editable OOXML text)`,
+        ...terminalExamples.compose,
+        label: '导出作品',
+        desc: '将第一期图刊的四页图文导出为 HTML，在浏览器里打开。',
       },
       {
         id: 'publish',
-        label: '3. 准备发布稿',
-        cmd: PUBLISH_COMMAND,
-        desc: '把各平台的稿件写入 exports/growth，在对应编辑器完成发布。',
-        output: PUBLISH_OUTPUT,
+        ...terminalExamples.publish,
+        label: '准备发布稿',
+        desc: '保存各平台的文稿、图片和交付记录，可在对应编辑器中继续发布。',
       },
       {
         id: 'mcp',
-        label: '4. 启动 MCP 协议',
-        cmd: 'aimake mcp',
-        desc: '启动独立 Model Context Protocol 服务，为 Claude Code、OpenAI Codex 与 Cursor 提供本地编译与排版工具。',
-        output: `[aimake-mcp] Server initialized on stdio (JSON-RPC 2.0)
-[aimake-mcp] Registered 16 atomic tools: aimake_intake_source,
-             aimake_pipeline_inspect, aimake_publish_content,
-             aimake_remix_deck, aimake_render_deck, aimake_stage_focus...
-[aimake-mcp] Ready to receive host requests from Claude / Cursor / AGY / WorkBuddy.`,
+        ...terminalExamples.mcp,
+        label: '连接 AI 工具',
+        desc: '将 MCP 配置写入这个工作区，用 Codex、Claude Code 或 OpenCode 打开 journal 文件夹继续编辑。',
       },
     ],
     pillarsHeading: '为什么超级个体与专业团队选择 Aimake？',
@@ -428,49 +426,34 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         details: ['Local drafts and sources', 'Offline rendering', 'Optional Ollama or LM Studio'],
       },
     ],
-    terminalHeading: 'Minimal CLI & Standalone MCP Server for 16+ AI Hosts',
-    terminalSub:
-      'Create a workspace, render a deck, and prepare platform files from the CLI. Connect an AI host through MCP to use the same tools.',
+    cliCopyButton: 'Copy command',
+    cliCopyFallback: 'Select the command and copy it manually.',
+    terminalHeading: 'Create with the CLI or an AI assistant',
+    terminalSub: 'After installing the Aimake CLI, run these commands in order from the same directory. Each step uses the same technology journal.',
     terminalScenarios: [
       {
         id: 'init',
-        label: '1. Initialize Workspace',
-        cmd: 'aimake init my-workspace --scenario creator-growth',
-        desc: 'Scaffolds an isolated local workspace with 7 materialized preset skills (zero symlinks), Karpathy Wiki, and a starter storyboard.',
-        output: `✔ Created local workspace at ./my-workspace
-✔ Materialized 7 preset skills (0 symlinks) into .agents/skills/
-✔ Initialized Karpathy LLM Wiki skeleton in wiki/
-✔ Generated starter storyboard in decks/welcome.deck.md
-✓ Done! Run 'cd my-workspace && aimake studio' to open canvas.`,
+        ...terminalExamples.init,
+        label: 'Create a journal',
+        desc: 'Create two editions with manuscripts, images, sources and editorial notes.',
       },
       {
         id: 'compose',
-        label: '2. Compose & Compile',
-        cmd: 'aimake compose decks/growth.deck.md --template xhs-swiss-grid',
-        desc: 'Compiles your Markdown deck into 3x Retina PNGs, newsletter HTML, and native PowerPoint in under 80ms.',
-        output: `✔ Parsed decks/growth.deck.md (4 slides, 16:9 aspect)
-✔ Applied 4-locale Humanizer (0 AI clichés detected)
-✔ Compiled Retina PNG: exports/growth-01.png ~ exports/growth-04.png
-✔ Generated WeChat Inline HTML: exports/growth-wechat.html
-✔ Built Native PowerPoint: exports/growth.pptx (real editable OOXML text)`,
+        ...terminalExamples.compose,
+        label: 'Export the story',
+        desc: 'Render the first four-page issue as HTML and open it in your browser.',
       },
       {
         id: 'publish',
-        label: '3. Prepare platform files',
-        cmd: PUBLISH_COMMAND,
-        desc: 'Write the platform drafts to exports/growth, then review them in the relevant editors.',
-        output: PUBLISH_OUTPUT,
+        ...terminalExamples.publish,
+        label: 'Prepare channel files',
+        desc: 'Save channel drafts, images and the delivery receipt for use in the platform editors.',
       },
       {
         id: 'mcp',
-        label: '4. Standalone MCP Server',
-        cmd: 'aimake mcp',
-        desc: 'Starts a standard Model Context Protocol server exposing compiler, humanizer, and publishing tools to your AI agent.',
-        output: `[aimake-mcp] Server initialized on stdio (JSON-RPC 2.0)
-[aimake-mcp] Registered 16 atomic tools: aimake_intake_source,
-             aimake_pipeline_inspect, aimake_publish_content,
-             aimake_remix_deck, aimake_render_deck, aimake_stage_focus...
-[aimake-mcp] Ready to receive host requests from Claude / Cursor / AGY / WorkBuddy.`,
+        ...terminalExamples.mcp,
+        label: 'Connect an AI tool',
+        desc: 'Write MCP configuration to this workspace. Open the journal folder in Codex, Claude Code or OpenCode to continue editing.',
       },
     ],
     pillarsHeading: 'Engineered for Solopreneurs & High-Output Teams',
@@ -618,49 +601,34 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         details: ['原稿と資料は端末上', 'オフラインのレイアウト', 'Ollama / LM Studio に対応'],
       },
     ],
-    terminalHeading: '洗練された CLI ＆ MCP 連携 · 16以上の AI エージェントに対応',
-    terminalSub:
-      'CLI でワークスペース作成、組版、媒体別の書き出しを実行できます。Claude Code や Cursor は MCP 経由で接続できます。',
+    cliCopyButton: 'コマンドをコピー',
+    cliCopyFallback: 'コマンドを選択してコピーしてください。',
+    terminalHeading: 'CLI や AI ツールで制作する',
+    terminalSub: 'Aimake CLI のインストール後、同じディレクトリで順に実行してください。すべて同じ技術誌を使います。',
     terminalScenarios: [
       {
         id: 'init',
-        label: '1. ワークスペース初期化',
-        cmd: 'aimake init my-workspace --scenario creator-growth',
-        desc: '7つのプリセットSkill（0シンボリックリンク）、Karpathy Wiki、サンプル原稿を含む独立環境を即座に作成。',
-        output: `✔ Created local workspace at ./my-workspace
-✔ Materialized 7 preset skills (0 symlinks) into .agents/skills/
-✔ Initialized Karpathy LLM Wiki skeleton in wiki/
-✔ Generated starter storyboard in decks/welcome.deck.md
-✓ Done! Run 'cd my-workspace && aimake studio' to open canvas.`,
+        ...terminalExamples.init,
+        label: '技術誌を作成',
+        desc: '原稿、画像、出典、編集メモを含む技術誌を2号分作成します。',
       },
       {
         id: 'compose',
-        label: '2. 原稿コンパイル',
-        cmd: 'aimake compose decks/growth.deck.md --template x-zukai-quad',
-        desc: 'Markdown原稿から80ms以内で高解像度PNG、インラインHTML、編集可能PPTXを一括コンパイル。',
-        output: `✔ Parsed decks/growth.deck.md (4 slides, 16:9 aspect)
-✔ Applied 4-locale Humanizer (0 AI clichés detected)
-✔ Compiled Retina PNG: exports/growth-01.png ~ exports/growth-04.png
-✔ Generated WeChat Inline HTML: exports/growth-wechat.html
-✔ Built Native PowerPoint: exports/growth.pptx (real editable OOXML text)`,
+        ...terminalExamples.compose,
+        label: '作品を書き出す',
+        desc: '第1号の4ページを HTML に書き出してブラウザで確認できます。',
       },
       {
         id: 'publish',
-        label: '3. 媒体別に書き出す',
-        cmd: PUBLISH_COMMAND,
-        desc: '媒体ごとの原稿を exports/growth に保存します。各サービスのエディタで確認して公開できます。',
-        output: PUBLISH_OUTPUT,
+        ...terminalExamples.publish,
+        label: '投稿原稿を準備',
+        desc: '各媒体の原稿、画像、書き出し記録を保存します。媒体のエディタで公開できます。',
       },
       {
         id: 'mcp',
-        label: '4. MCP サーバー起動',
-        cmd: 'aimake mcp',
-        desc: 'Claude Code や OpenAI Codex に標準 MCP ツール（コンパイル・文体調整・配信）を提供。',
-        output: `[aimake-mcp] Server initialized on stdio (JSON-RPC 2.0)
-[aimake-mcp] Registered 6 tools: aimake_compile_deck, aimake_humanize,
-             aimake_publish_content, aimake_remix_template,
-             aimake_wiki_distill, aimake_market_search
-[aimake-mcp] Ready to receive host requests.`,
+        ...terminalExamples.mcp,
+        label: 'AI ツールを接続',
+        desc: 'このワークスペースに MCP 設定を書き込みます。Codex、Claude Code、OpenCode で journal フォルダを開いて編集できます。',
       },
     ],
     pillarsHeading: '個人の発信力を複利で伸ばす4つのコア設計',
@@ -808,49 +776,34 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         details: ['원고와 자료 로컬 저장', '오프라인 레이아웃', 'Ollama / LM Studio 지원'],
       },
     ],
-    terminalHeading: '미니멀 CLI & 독립 MCP 서버 · 16개 이상 AI 에이전트 연동',
-    terminalSub:
-      'CLI로 작업 공간을 만들고 작품을 편집해 플랫폼별 파일로 내보냅니다. Claude Code, Codex, Cursor는 MCP로 연결할 수 있습니다.',
+    cliCopyButton: '명령어 복사',
+    cliCopyFallback: '명령어를 선택해 직접 복사하세요.',
+    terminalHeading: 'CLI 또는 AI 도구로 창작하기',
+    terminalSub: 'Aimake CLI를 설치한 후 같은 디렉터리에서 순서대로 실행하세요. 모든 단계에서 같은 과학기술 잡지를 사용합니다.',
     terminalScenarios: [
       {
         id: 'init',
-        label: '1. 워크스페이스 초기화',
-        cmd: 'aimake init my-workspace --scenario creator-growth',
-        desc: '7가지 프리셋 Skill(0 심볼릭 링크), Karpathy 위키 골격, 시작 예제 원고가 포함된 독립 환경을 생성합니다.',
-        output: `✔ Created local workspace at ./my-workspace
-✔ Materialized 7 preset skills (0 symlinks) into .agents/skills/
-✔ Initialized Karpathy LLM Wiki skeleton in wiki/
-✔ Generated starter storyboard in decks/welcome.deck.md
-✓ Done! Run 'cd my-workspace && aimake studio' to open canvas.`,
+        ...terminalExamples.init,
+        label: '잡지 만들기',
+        desc: '원고, 이미지, 출처, 편집 메모를 포함한 두 호의 잡지를 만듭니다.',
       },
       {
         id: 'compose',
-        label: '2. 원고 컴파일',
-        cmd: 'aimake compose decks/growth.deck.md --template ig-cardnews-kr',
-        desc: '마크다운 원고를 80ms 이내에 고해상도 PNG, 인라인 HTML, 수정 가능한 PPTX로 일괄 변환합니다.',
-        output: `✔ Parsed decks/growth.deck.md (4 slides, 16:9 aspect)
-✔ Applied 4-locale Humanizer (0 AI clichés detected)
-✔ Compiled Retina PNG: exports/growth-01.png ~ exports/growth-04.png
-✔ Generated WeChat Inline HTML: exports/growth-wechat.html
-✔ Built Native PowerPoint: exports/growth.pptx (real editable OOXML text)`,
+        ...terminalExamples.compose,
+        label: '작품 내보내기',
+        desc: '첫 호의 네 페이지를 HTML로 저장한 후 브라우저에서 열어 보세요.',
       },
       {
         id: 'publish',
-        label: '3. 게시용 파일 준비',
-        cmd: PUBLISH_COMMAND,
-        desc: '플랫폼별 원고는 exports/growth에 저장됩니다. 각 플랫폼 편집기에서 검토하고 게시하세요.',
-        output: PUBLISH_OUTPUT,
+        ...terminalExamples.publish,
+        label: '게시 원고 준비',
+        desc: '플랫폼별 원고, 이미지, 내보내기 기록을 저장합니다. 각 플랫폼의 편집기에서 게시할 수 있습니다.',
       },
       {
         id: 'mcp',
-        label: '4. MCP 프로토콜 구동',
-        cmd: 'aimake mcp',
-        desc: 'Claude Code나 Cursor에 컴파일, 문체 정돈, 게시 준비 도구를 제공하는 표준 MCP 서버를 실행합니다.',
-        output: `[aimake-mcp] Server initialized on stdio (JSON-RPC 2.0)
-[aimake-mcp] Registered 6 tools: aimake_compile_deck, aimake_humanize,
-             aimake_publish_content, aimake_remix_template,
-             aimake_wiki_distill, aimake_market_search
-[aimake-mcp] Ready to receive host requests.`,
+        ...terminalExamples.mcp,
+        label: 'AI 도구 연결',
+        desc: '이 작업 공간에 MCP 설정을 저장합니다. Codex, Claude Code 또는 OpenCode에서 journal 폴더를 열어 편집하세요.',
       },
     ],
     pillarsHeading: '1인 크리에이터와 실무 팀을 위한 4대 핵심 아키텍처',
@@ -1990,116 +1943,62 @@ function sharedSiteCss(): string {
       font-weight: 600;
     }
 
-    /* Interactive Terminal Section */
     .terminal-shell {
-      background: #08090e;
-      border: var(--hairline-dark);
-      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
       overflow: hidden;
-      box-shadow: var(--shadow-stage);
     }
-    .terminal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 18px;
-      background: #0e1118;
-      border-bottom: var(--hairline-dark);
-      box-shadow: var(--inset-highlight);
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .terminal-dots { display: flex; gap: 7px; align-items: center; }
-    .t-dot { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 1px 1px rgba(0,0,0,0.35); }
-    .t-dot-red { background: #ff5f56; }
-    .t-dot-yellow { background: #ffbd2e; }
-    .t-dot-green { background: #27c93f; }
-    .terminal-title { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
     .terminal-tabs {
       display: flex;
-      gap: 6px;
-      padding: 10px 18px;
-      background: #0a0d14;
-      border-bottom: var(--hairline-dark);
       flex-wrap: wrap;
+      gap: 4px 16px;
+      padding: 6px 20px 0;
+      border-bottom: 1px solid var(--border);
     }
     .terminal-tab-btn {
-      background: rgba(255, 255, 255, 0.03);
-      border: var(--hairline-dark);
+      font: inherit;
+      font-size: 14px;
+      background: none;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: 10px 0;
       color: var(--muted);
-      font-family: var(--mono);
-      font-size: 11.5px;
-      padding: 6px 12px;
-      border-radius: 6px;
       cursor: pointer;
-      box-shadow: var(--inset-highlight);
-      transition: all var(--duration-fast) var(--ease-spring);
     }
-    .terminal-tab-btn:hover { color: #ffffff; border-color: var(--hairline-dark-hover); background: rgba(255, 255, 255, 0.06); }
-    .terminal-tab-btn.active {
-      background: var(--am-blue-soft);
-      color: #ffffff;
-      border-color: var(--am-blue-hairline);
-      box-shadow: 0 0 10px var(--am-blue-glow), var(--inset-highlight);
-    }
+    .terminal-tab-btn:hover, .terminal-tab-btn.active { color: var(--ink); }
+    .terminal-tab-btn.active { border-bottom-color: currentColor; }
     .terminal-prompt-bar {
       display: flex;
+      align-items: baseline;
       justify-content: space-between;
-      align-items: center;
-      padding: 12px 20px;
-      background: rgba(14, 17, 24, 0.85);
-      border-bottom: var(--hairline-dark);
-      gap: 12px;
       flex-wrap: wrap;
+      gap: 8px 16px;
+      padding: 18px 20px 8px;
     }
-    .terminal-prompt-cmd {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-family: var(--mono);
-      font-size: 13.5px;
-      color: #93c5fd;
-      font-weight: 600;
-      overflow-x: auto;
-    }
-    .terminal-prompt-prefix { color: var(--am-emerald); }
+    .terminal-prompt-cmd { flex: 1 1 32ch; min-width: 0; overflow-wrap: anywhere; font: 14px/1.6 var(--mono); color: var(--code-ink); }
     .btn-copy-cmd {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: rgba(255, 255, 255, 0.05);
-      border: var(--hairline-dark);
-      box-shadow: var(--inset-highlight);
-      color: var(--ink-secondary);
-      font-family: var(--mono);
-      font-size: 11.5px;
-      padding: 5px 11px;
-      border-radius: 6px;
+      background: transparent;
+      border: 0;
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      padding: 6px 0;
       cursor: pointer;
-      transition: all var(--duration-fast) var(--ease-spring);
     }
-    .btn-copy-cmd:hover { border-color: var(--am-blue-hairline); color: #ffffff; background: var(--am-blue-soft); }
+    .btn-copy-cmd:hover { text-decoration: underline; }
     .terminal-output {
-      padding: 20px 24px;
-      font-family: var(--mono);
-      font-feature-settings: var(--font-features-numbers);
-      font-size: 12.5px;
-      line-height: 1.75;
-      color: #cbd5e1;
-      white-space: pre-wrap;
-      overflow-x: auto;
-      margin: 0;
-      min-height: 144px;
-      background: #08090e;
-    }
-    .terminal-desc-foot {
-      padding: 10px 18px;
-      background: #0b0d14;
-      border-top: var(--hairline-dark);
-      font-size: 12px;
+      font: 13px/1.6 var(--mono);
       color: var(--muted);
-      font-family: var(--sans);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 0;
+      padding: 6px 20px 16px;
     }
+    .terminal-desc-foot { padding: 12px 20px; border-top: 1px solid var(--border); color: var(--ink); font-size: 14px; }
 
     /* Template Cards & Gallery */
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 20px; }
@@ -2648,16 +2547,62 @@ function renderTopNav(lang: SiteLang, activeSuffix = ''): string {
   </script>`;
 }
 
+function commandCopyControls(copy: LangCopy): string {
+  return `<div id="site-toast" role="status" aria-live="polite"></div>
+  <script>
+    (function () {
+      var toast = document.getElementById('site-toast');
+      var timer;
+      async function copyCommand(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {
+          var field = document.createElement('textarea');
+          field.value = text;
+          field.style.position = 'fixed';
+          field.style.opacity = '0';
+          document.body.appendChild(field);
+          field.select();
+          try { return document.execCommand('copy'); }
+          catch (_) { return false; }
+          finally { field.remove(); }
+        }
+      }
+      document.addEventListener('click', async function (event) {
+        var button = event.target.closest('button[data-copy]');
+        if (!button) return;
+        var copied = await copyCommand(button.dataset.copy);
+        button.focus({ preventScroll: true });
+        if (!copied) {
+          var code = button.querySelector('[data-command-text]') || document.getElementById('terminal-active-cmd');
+          var selection = window.getSelection();
+          if (selection && code) {
+            var range = document.createRange();
+            range.selectNodeContents(code);
+            selection.removeAllRanges();
+            selection.addRange(range);
+          }
+        }
+        toast.textContent = copied ? ${JSON.stringify(copy.cliCopyNotice)} : ${JSON.stringify(copy.cliCopyFallback)};
+        toast.classList.add('show');
+        clearTimeout(timer);
+        timer = setTimeout(function () { toast.classList.remove('show'); }, 4000);
+      });
+    })();
+  </script>`;
+}
+
 function renderLandingHtml(
   lang: SiteLang,
   templates: MarketplaceTemplateEntry[],
   packs: TemplatePack[],
   canonicalUrl: string,
-  featuredWorks: FeaturedNewsWork[]
+  featuredWorks: FeaturedNewsWork[],
+  heroWork?: FeaturedNewsWork
 ): string {
   const copy = UI_COPY[lang];
   const langs: SiteLang[] = ['zh', 'en', 'ja', 'ko'];
-  const heroWork = featuredWorks.find((work) => work.key === 'bonsai_27b' && work.secondaryCoverUrl);
 
   const packsHtml = packs
     .map((p) => {
@@ -2669,10 +2614,10 @@ function renderLandingHtml(
           <h3>${esc(p.name[lang])}</h3>
           <p>${esc(p.description[lang])}</p>
         </div>
-        <div class="pack-cmd-box" data-copy="${esc(installCmd)}" title="Click to copy command">
-          <span>${esc(installCmd)}</span>
+        <button type="button" class="pack-cmd-box" data-copy="${esc(installCmd)}" title="${esc(copy.cliCopyButton)}">
+          <span data-command-text>${esc(installCmd)}</span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:0.65;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        </div>
+        </button>
       </div>`;
     })
     .join('\n');
@@ -2931,13 +2876,13 @@ function renderLandingHtml(
         <a class="hero-workspace-link" href="${journalDownloadPath}" download>${esc(sampleDownload)}</a>
       </div>
       ${heroWork ? `
-      <figure class="hero-sample" data-news-expires="${newsExpiresAt(heroWork.news)}">
+      <figure class="hero-sample">
         <a class="hero-sample-art" href="${esc(featuredWorkPagePath(heroWork))}" aria-label="${esc(heroWork.title)}">
           <img class="hero-sample-cover" src="${esc(heroWork.coverUrl)}" width="768" height="1024" fetchpriority="high" alt="${esc(copy.heroSample.coverAlt)}">
           <img class="hero-sample-checklist" src="${esc(heroWork.secondaryCoverUrl || '')}" width="690" height="920" alt="${esc(copy.heroSample.checklistAlt)}">
         </a>
         <figcaption>
-          <span class="hero-sample-details"><strong>${esc(copy.heroSample.title)}</strong> ${esc(copy.heroSample.details)}</span>
+          <span class="hero-sample-details"><strong>${esc(copy.heroSample.title)}</strong> ${esc(copy.heroSample.details)} · <time datetime="${esc(heroWork.news.publishedAt)}">${esc(heroWork.news.publishedAt)}</time></span>
           <a class="hero-sample-link" href="${esc(featuredWorkUrl(heroWork))}">${esc(copy.heroSample.action)} <span aria-hidden="true">↗</span></a>
         </figcaption>
       </figure>` : ''}
@@ -2986,39 +2931,28 @@ function renderLandingHtml(
   <section id="cli" class="section-block">
     <div class="container">
       <div class="section-head">
-        <div class="eyebrow">DEVELOPER &amp; POWER USER WORKFLOW</div>
         <h2>${esc(copy.terminalHeading)}</h2>
         <p>${esc(copy.terminalSub)}</p>
       </div>
 
       <div class="terminal-shell">
-        <div class="terminal-head">
-          <div class="terminal-dots">
-            <span class="t-dot t-dot-red"></span>
-            <span class="t-dot t-dot-yellow"></span>
-            <span class="t-dot t-dot-green"></span>
-          </div>
-          <div class="terminal-title">aimake-terminal — zsh (100% local-first)</div>
-          <button type="button" class="btn-copy-cmd" id="btn-copy-terminal" data-copy="${esc(firstScenario.cmd)}">
-            <svg id="copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            <span id="copy-text">Copy Command</span>
-          </button>
-        </div>
-
         <div class="terminal-tabs">
           ${copy.terminalScenarios
             .map(
               (sc, idx) =>
-                `<button type="button" class="terminal-tab-btn ${idx === 0 ? 'active' : ''}" data-scenario-id="${esc(sc.id)}">${esc(sc.label)}</button>`
+                `<button type="button" class="terminal-tab-btn ${idx === 0 ? 'active' : ''}" aria-pressed="${idx === 0}" data-scenario-id="${esc(sc.id)}">${esc(sc.label)}</button>`
             )
             .join('')}
         </div>
 
         <div class="terminal-prompt-bar">
           <div class="terminal-prompt-cmd">
-            <span class="terminal-prompt-prefix">❯</span>
-            <span id="terminal-active-cmd">${esc(firstScenario.cmd)}</span>
+            <span id="terminal-active-cmd" data-command-text>${esc(firstScenario.cmd)}</span>
           </div>
+          <button type="button" class="btn-copy-cmd" id="btn-copy-terminal" data-copy="${esc(firstScenario.cmd)}">
+            <svg id="copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>${esc(copy.cliCopyButton)}</span>
+          </button>
         </div>
 
         <pre class="terminal-output" id="terminal-active-output">${esc(firstScenario.output)}</pre>
@@ -3163,7 +3097,7 @@ function renderLandingHtml(
   </footer>
 
   <!-- TOAST -->
-  <div id="site-toast"></div>
+  ${commandCopyControls(copy)}
 
   <script>
     (function () {
@@ -3172,50 +3106,6 @@ function renderLandingHtml(
       });
 
       // Toast notification helper
-      var toastEl = document.getElementById('site-toast');
-      var toastTimer = null;
-      function showToast(text) {
-        if (!toastEl) return;
-        toastEl.textContent = text;
-        toastEl.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () {
-          toastEl.classList.remove('show');
-        }, 2200);
-      }
-
-      // Copy helper
-      function copyToClipboard(text, successMsg) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(function () {
-            showToast(successMsg || '${esc(copy.cliCopyNotice)}');
-          }).catch(function () {
-            fallbackCopy(text, successMsg);
-          });
-        } else {
-          fallbackCopy(text, successMsg);
-        }
-      }
-      function fallbackCopy(text, successMsg) {
-        var input = document.createElement('textarea');
-        input.value = text;
-        document.body.appendChild(input);
-        input.select();
-        try {
-          document.execCommand('copy');
-          showToast(successMsg || '${esc(copy.cliCopyNotice)}');
-        } catch (_) {}
-        document.body.removeChild(input);
-      }
-
-      // Copy industry pack commands
-      document.querySelectorAll('.pack-cmd-box[data-copy]').forEach(function (box) {
-        box.addEventListener('click', function () {
-          var cmd = box.getAttribute('data-copy') || '';
-          if (cmd) copyToClipboard(cmd, '${esc(copy.cliCopyNotice)}: ' + cmd);
-        });
-      });
-
       // Terminal scenarios interactive tabs
       var scenarios = ${JSON.stringify(copy.terminalScenarios)};
       var scenarioTabBtns = document.querySelectorAll('.terminal-tab-btn');
@@ -3226,8 +3116,10 @@ function renderLandingHtml(
 
       scenarioTabBtns.forEach(function (btn) {
         btn.addEventListener('click', function () {
-          scenarioTabBtns.forEach(function (b) { b.classList.remove('active'); });
-          btn.classList.add('active');
+          scenarioTabBtns.forEach(function (b) {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-pressed', String(b === btn));
+          });
           var scId = btn.getAttribute('data-scenario-id');
           var activeSc = scenarios.find(function (s) { return s.id === scId; }) || scenarios[0];
           if (termCmdEl) termCmdEl.textContent = activeSc.cmd;
@@ -3236,21 +3128,6 @@ function renderLandingHtml(
           if (btnCopyTerminal) btnCopyTerminal.setAttribute('data-copy', activeSc.cmd);
         });
       });
-
-      if (btnCopyTerminal) {
-        btnCopyTerminal.addEventListener('click', function () {
-          var cmd = btnCopyTerminal.getAttribute('data-copy') || '';
-          if (cmd) {
-            copyToClipboard(cmd, '${esc(copy.cliCopyNotice)}: ' + cmd);
-            var copyText = document.getElementById('copy-text');
-            if (copyText) {
-              var old = copyText.textContent;
-              copyText.textContent = '✓ Copied!';
-              setTimeout(function () { copyText.textContent = old; }, 1800);
-            }
-          }
-        });
-      }
 
       // Template Marketplace search, category filter & expand/collapse
       var searchEl = document.getElementById('site-market-search');
@@ -3361,6 +3238,9 @@ export async function buildStaticSite(outDir: string, { asOf = new Date() }: { a
 
   const [featuredWorks] = await Promise.all([buildFeaturedWorks(PACKAGE_ROOT, outDir), writeJournalDownload(outDir)]);
   const currentWorks = recentNews(featuredWorks, asOf);
+  // The showcase is a dated example. Only the radar and the recent-work shelf expire.
+  const heroWork = featuredWorks.find((work): work is FeaturedNewsWork => work.key === 'bonsai_27b'
+    && Boolean(work.secondaryCoverUrl) && !!work.news && work.news.publishedAt <= asOf.toISOString().slice(0, 10));
 
   const urls: string[] = [
     'https://aimake.cc/',
@@ -3415,13 +3295,13 @@ export async function buildStaticSite(outDir: string, { asOf = new Date() }: { a
     const langDir = path.join(outDir, lang);
     await fs.mkdir(path.join(langDir, 'templates'), { recursive: true });
 
-    const indexHtml = renderLandingHtml(lang, templates, packs, `https://aimake.cc/${lang}/`, currentWorks);
+    const indexHtml = renderLandingHtml(lang, templates, packs, `https://aimake.cc/${lang}/`, currentWorks, heroWork);
     await fs.writeFile(path.join(langDir, 'index.html'), indexHtml, 'utf8');
     urls.push(`https://aimake.cc/${lang}/`);
     pagesWritten++;
 
     if (lang === 'zh') {
-      const rootHtml = renderLandingHtml('zh', templates, packs, 'https://aimake.cc/', currentWorks);
+      const rootHtml = renderLandingHtml('zh', templates, packs, 'https://aimake.cc/', currentWorks, heroWork);
       await fs.writeFile(path.join(outDir, 'index.html'), rootHtml, 'utf8');
       pagesWritten++;
     }
@@ -3508,37 +3388,16 @@ export async function buildStaticSite(outDir: string, { asOf = new Date() }: { a
       <div style="margin-top:20px;display:flex;flex-direction:column;gap:9px;">
         <a class="btn-primary" style="width:100%;justify-content:center;" href="/playground/?template=${esc(tpl.id)}">${esc(copy.detailCtaPlayground)}</a>
         <a class="btn-secondary" style="width:100%;justify-content:center;" href="aimake://remix?template=${esc(tpl.id)}">${esc(copy.detailCtaDesktop)}</a>
-        <button type="button" class="detail-cli-row" id="detail-cli-copy" data-copy="${esc(detailCliCmd)}" title="Click to copy CLI command">
-          <span class="detail-cli-code">${esc(detailCliCmd)}</span>
+        <button type="button" class="detail-cli-row" id="detail-cli-copy" data-copy="${esc(detailCliCmd)}" title="${esc(copy.cliCopyButton)}">
+          <span class="detail-cli-code" data-command-text>${esc(detailCliCmd)}</span>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:0.7;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
         </button>
         <a class="btn-secondary" style="width:100%;justify-content:center;" href="/${lang}/#templates">← ${esc(copy.navTemplates)}</a>
       </div>
     </aside>
   </main>
-  <div id="site-toast"></div>
-  <script>
-    (function () {
-      var btn = document.getElementById('detail-cli-copy');
-      var toast = document.getElementById('site-toast');
-      if (!btn) return;
-      btn.addEventListener('click', function () {
-        var cmd = btn.getAttribute('data-copy') || '';
-        if (!cmd) return;
-        var done = function () {
-          if (!toast) return;
-          toast.textContent = '${esc(copy.cliCopyNotice)}: ' + cmd;
-          toast.classList.add('show');
-          setTimeout(function () { toast.classList.remove('show'); }, 2200);
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(cmd).then(done).catch(done);
-        } else {
-          done();
-        }
-      });
-    })();
-  </script>
+  ${commandCopyControls(copy)}
+
 </body>
 </html>`;
 

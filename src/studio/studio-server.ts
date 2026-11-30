@@ -1,3 +1,5 @@
+import { defaultWorkspaceVault } from '../wiki/workspace-vault.js';
+import { readHandoffPage } from '../workspace/draft-handoff.js';
 import crypto from 'node:crypto';
 import childProcess from 'node:child_process';
 import http from 'node:http';
@@ -8,6 +10,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { knowledgeNoteTemplates } from '../wiki/note-templates.js';
 import { listCreativeMemories, readCreativeMemory } from '../wiki/creative-memory.js';
+import {
+  getMarketResource, insertMarketResource, installMarketResource, listMarketResources,
+  MarketResourceError, previewMarketResource, removeMarketResource,
+} from '../marketplace/resources.js';
 import { isWorkspaceImagePath, listWorkspaceImages, localRasterType, maxWorkspaceImageBytes, placeSlideImage } from './workspace-images.js';
 import { portableManuscript, relativePhotoPath } from '../renderer/portable-manuscript.js';
 import { embeddedCoverPattern, maxEmbeddedCoverLength } from '../renderer/embedded-cover.js';
@@ -623,13 +629,6 @@ function resolveTemplatesRoot(): string {
   return fallback;
 }
 
-function defaultWorkspaceVault(workspaceDir: string): string {
-  const wikiDir = path.join(workspaceDir, 'wiki');
-  if (fsSync.existsSync(path.join(wikiDir, 'index.md'))) return workspaceDir;
-  if (fsSync.existsSync(path.join(wikiDir, 'wiki', 'index.md'))) return wikiDir;
-  const legacy = path.join(workspaceDir, 'vault');
-  return fsSync.existsSync(path.join(legacy, 'wiki', 'index.md')) ? legacy : workspaceDir;
-}
 
 async function resolveSampleFiles(sample: CuratedTechSample) {
   const example = path.join(PACKAGE_ROOT, 'examples', sample.folder);
@@ -1836,12 +1835,15 @@ export async function startStudioServer(
         }
         let title = String(body.title || '').trim();
         let markdown: string | undefined;
+        let slideIndex = 0;
         if (importing) {
           if (typeof body.markdown !== 'string' || !body.markdown.trim() || body.markdown.includes('\0')) {
             throw new HttpError(400, '请选择有效的 Markdown 原稿');
           }
-          markdown = body.markdown;
+          const transfer = readHandoffPage(body.markdown);
+          markdown = transfer.markdown;
           const parsed = parseDeckMarkdown(markdown);
+          slideIndex = Math.min(transfer.index, Math.max(0, parsed.slides.length - 1));
           const photos = new Set(parsed.slides.flatMap(slide => {
             const rel = slide.imageUrl && relativePhotoPath(slide.imageUrl);
             return rel ? [rel] : [];
@@ -1892,6 +1894,7 @@ export async function startStudioServer(
           title,
           rel: created.relativePath,
           deckPath: created.deckPath,
+          ...(importing ? { slideIndex } : {}),
           active: true,
         });
         return;
@@ -2662,7 +2665,7 @@ export async function startStudioServer(
         const packId = url.searchParams.get('packId') || undefined;
 
         const hasFilters = Boolean(q || locale || category || aspect || packId);
-        const [catalogOrSearch, installed] = await Promise.all([
+        const [catalogOrSearch, installed, resources] = await Promise.all([
           hasFilters
             ? searchMarketplace({ q, locale, category, aspect, packId })
             : listMarketplaceCatalog().then((cat) => ({
@@ -2672,6 +2675,7 @@ export async function startStudioServer(
                 totalPacks: cat.packCount,
               })),
           listInstalledTemplates(workspaceDir),
+          listMarketResources(workspaceDir, q),
         ]);
 
         sendJson(res, 200, {
@@ -2682,6 +2686,37 @@ export async function startStudioServer(
           totalPacks: catalogOrSearch.totalPacks,
           installed,
           installedIds: installed.map((item) => item.id),
+          resources,
+        });
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/market/resources/preview') {
+        const item = getMarketResource(url.searchParams.get('id') || '');
+        const preview = await previewMarketResource(PACKAGE_ROOT, item);
+        res.writeHead(200, { 'Content-Type': preview.type, 'X-Content-Type-Options': 'nosniff' });
+        res.end(preview.bytes);
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/market/resources') {
+        const body = await readJsonBody(req, MAX_MARKDOWN_BODY_BYTES);
+        const item = getMarketResource(String(body.id || ''));
+        await withWorkspaceWrite(async () => {
+          if (body.workspaceDir !== workspaceDir) throw new HttpError(409, '工作区已切换，请重新选择资源');
+          const workspace = workspaceDir;
+          if (body.action === 'apply') {
+            if (!body.deckRel || body.deckRel !== toRelPosix(workspace, absDeckPath)) throw new HttpError(409, '作品已切换，请重新选择资源');
+            if (typeof body.markdown !== 'string' || typeof body.slide !== 'number' || !Number.isInteger(body.slide)) throw new HttpError(400, '请选择要插入的位置');
+            const deck = await resolveContainedExistingFile(workspace, body.deckRel);
+            const edit = await insertMarketResource(workspace, item, body.markdown, body.slide, bytes => storeDeckRaster(deck, bytes));
+            sendJson(res, 200, { ok: true, edit });
+            return;
+          }
+          if (body.action === 'install') await installMarketResource(PACKAGE_ROOT, workspace, item);
+          else if (body.action === 'remove') await removeMarketResource(workspace, item);
+          else throw new HttpError(400, '未知的资源操作');
+          sendJson(res, 200, { ok: true, resources: await listMarketResources(workspace) });
         });
         return;
       }
@@ -2876,7 +2911,7 @@ export async function startStudioServer(
 
       sendJson(res, 404, { error: 'Not found' });
     } catch (err) {
-      if (err instanceof HttpError) {
+      if (err instanceof HttpError || err instanceof MarketResourceError) {
         sendJson(res, err.statusCode, { error: err.message });
         return;
       }

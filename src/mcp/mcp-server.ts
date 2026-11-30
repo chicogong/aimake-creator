@@ -1,3 +1,4 @@
+import { releaseVersion } from '../version.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -16,7 +17,7 @@ import {
   verifyDeckCitationsAgainstVault,
 } from '../wiki/wiki-engine.js';
 import {
-  installMarketplaceItem,
+  installMarketSelection, searchMarketResources,
   listMarketplaceCatalog,
   remixDeckWithStyle,
   searchMarketplace,
@@ -52,7 +53,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'aimake_market_search',
-    description: 'Search Aimake Template Marketplace by keyword, locale, category, styleFamily, or aspect ratio; also lists versioned industry template packs.',
+    description: 'Search marketplace templates, industry packs and local-ready photographs or editable components with source and licensing links.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -66,12 +67,12 @@ const MCP_TOOLS = [
   },
   {
     name: 'aimake_market_install',
-    description: 'Install a versioned template or industry pack (e.g. pack-solopreneur-cn@1.0.0) into a workspace with SHA-256 verification.',
+    description: 'Install a photo, editable component, template or industry pack into a workspace with SHA-256 verification. Resource receipts include the local file, source and license for authoring.',
     inputSchema: {
       type: 'object',
       required: ['itemSpec', 'workspaceDir'],
       properties: {
-        itemSpec: { type: 'string', description: 'Template ID or pack ID (optional @version)' },
+        itemSpec: { type: 'string', description: 'Resource, template or pack ID (optional @version)' },
         workspaceDir: { type: 'string', description: 'Target workspace directory' },
       },
     },
@@ -640,7 +641,7 @@ function buildMcpAppPreviewHtml(params: {
               id: msg.id !== undefined ? msg.id : null,
               result: {
                 protocolVersion: '2026-01-26',
-                appInfo: { name: 'aimake-live-preview', version: '2.0.0' },
+                appInfo: { name: 'aimake-live-preview', version: releaseVersion },
                 appCapabilities: { openLink: true }
               }
             }, '*');
@@ -958,7 +959,7 @@ export async function handleMcpRequest(req: JsonRpcRequest): Promise<Record<stri
         },
         serverInfo: {
           name: 'aimake-mcp',
-          version: '2.0.0',
+          version: releaseVersion,
         },
       },
     };
@@ -1058,12 +1059,13 @@ export async function handleMcpRequest(req: JsonRpcRequest): Promise<Record<stri
         const catalog = args.includePacks !== false ? await listMarketplaceCatalog() : undefined;
         return okTool(req.id, {
           templates: matches,
+          resources: args.category || args.styleFamily || (args.locale && args.locale !== 'zh-CN') ? [] : searchMarketResources(String(args.q || '')),
           packs: catalog?.packs ?? [],
         });
       }
 
       if (toolName === 'aimake_market_install') {
-        const res = await installMarketplaceItem(
+        const res = await installMarketSelection(
           String(args.itemSpec),
           path.resolve(String(args.workspaceDir))
         );

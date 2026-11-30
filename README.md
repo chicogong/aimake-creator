@@ -1,18 +1,18 @@
 # Aimake Studio
 
-A local workspace for turning research, notes, and Markdown into slide decks, social cards, and publishing files. Edit a `.deck.md` in the macOS app or your text editor, then export it in the format you need.
+Create illustrated stories, presentations and videos from an idea and its sources. Try an edition in the web playground, continue editing with a local AI assistant, and carry your style and editorial notes into the next issue.
 
 **English** · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
 [Download for macOS](https://github.com/chicogong/aimake-creator/releases/latest) · [Try the web playground](https://aimake.cc/playground/) · [Documentation](./docs/DOCS_INDEX.md) · [Discussions](https://github.com/chicogong/aimake-creator/discussions)
 
-![A four-card AI shopping story in the Aimake macOS app](./docs/assets/desktop-ai-shopping.jpg)
+![The space station cargo story in the macOS technology journal workspace](./docs/assets/desktop-tech-journal.jpg)
 
-*A social story about an AI update, captured in the native macOS app. [Open the carousel and platform copy](./examples/news-ai-shopping/).*
+*A four-page story illustrated with NASA photographs. [Open the manuscript, images and source notes](./examples/news-cygnus-xl/).*
 
 ## Get started
 
-**macOS app.** Download the DMG or ZIP from [Releases](https://github.com/chicogong/aimake-creator/releases/latest), then open Aimake. The app uses Node.js 22 or newer on your Mac. Create a workspace in a folder you can write to, or open one with a `.deck.md` file. See [desktop export dependencies](#export-formats) and the [packaging issue](https://github.com/chicogong/aimake-creator/issues/53) if an export fails.
+**macOS app.** Download the DMG or ZIP from [Releases](https://github.com/chicogong/aimake-creator/releases/latest), then open Aimake. The v2.1 Apple Silicon installer includes Node.js and supports macOS 14 or later. Files marked Preview use an ad-hoc signature. Check the release notes for Apple notarization status. Create a workspace in a folder you can write to, or open one with a `.deck.md` file. See [desktop export dependencies](#export-formats) and the [packaging issue](https://github.com/chicogong/aimake-creator/issues/53) if an export fails.
 
 **CLI.** With Node.js 22 or newer, install from [npm](https://www.npmjs.com/package/aimake-studio) and open the bundled demo.
 
@@ -22,9 +22,7 @@ aimake doctor
 aimake studio --demo
 ```
 
-**Open Bench example.** The repository includes a four-slide report, a 3:4 borrowing card, source notes, and a cover image. Build from source to try the illustrated Bento cover shown here. [Example and reuse instructions](./examples/open-bench/README.md).
-
-The [desk-lighting creator kit](./examples/desk-lighting/) includes a video cover and storyboard, a 3:4 social guide, a 4:5 document carousel, and reusable image assets.
+**Try a complete technology journal.** Choose the journal starter when creating a workspace. It includes two editable issues, three credited images, source notes and offline readers. Blank workspaces also include templates for checking sources, writing a topic brief and tracking updates. [Explore the journal](https://aimake.cc/downloads/aimake-tech-journal.zip).
 
 ## From source material to a deliverable
 
@@ -33,7 +31,7 @@ The [desk-lighting creator kit](./examples/desk-lighting/) includes a video cove
 | Collect | Import files or supported URLs into a workspace with `aimake intake`. Run `aimake radar` on demand for results from connectors including Hacker News, GitHub, and RSS. Track the reliability of live results in [#28](https://github.com/chicogong/aimake-creator/issues/28). |
 | Distill | Turn source material into a brief with `aimake distill`. Check the brief against its sources before drafting. |
 | Create | Start from one of 36 templates, edit slides on the stage or in Markdown, and add metrics, tables, code, or Mermaid diagrams. AI-assisted editing is optional and uses the model provider or local agent you configure. |
-| Deliver | Export files from the app, or use `aimake publish` to build local bundles for WeChat, Zhihu, Juejin, and Xiaohongshu. Verified platform drafts and scheduled collection are tracked in the [distribution and intake plan](https://github.com/chicogong/aimake-creator/discussions/58). |
+| Deliver | Export files from the app, or use `aimake publish` to build local bundles for WeChat, Zhihu, Juejin, and Xiaohongshu. Use `aimake channel` to save a native WeChat draft and optionally notify a Telegram chat. [Channel guide](./docs/guides/CHANNEL_DRAFTS.zh-CN.md). |
 
 [Try the social workflow](./examples/news-ai-shopping/) with post copy, four PNG cards, and an article that exports to rich HTML.
 

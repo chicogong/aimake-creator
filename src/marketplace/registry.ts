@@ -506,7 +506,7 @@ function computeSha256(content: string | Buffer): string {
   return createHash('sha256').update(content).digest('hex');
 }
 
-function parseItemSpec(spec: string): { id: string; requestedVersion?: string } {
+export function parseItemSpec(spec: string): { id: string; requestedVersion?: string } {
   const trimmed = spec.trim();
   const atIdx = trimmed.lastIndexOf('@');
   if (atIdx > 0) {

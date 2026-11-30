@@ -974,7 +974,7 @@ function applyParsedSlides(
   return { updatedDeck: clonedDeck, affectedSlideIndex: safeIdx };
 }
 
-async function callOpenAiCompatibleApi(
+export async function callOpenAiCompatibleApi(
   api: AiApiConfig,
   systemPrompt: string,
   userPrompt: string,

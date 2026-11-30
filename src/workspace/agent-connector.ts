@@ -468,6 +468,24 @@ function canRefreshCli(previous: unknown, cliPath: string): boolean {
     (path.isAbsolute(previous) && /aimake/i.test(previous) && !fsSync.existsSync(previous)));
 }
 
+function packagedNode(cliPath: string): string | undefined {
+  const contents = path.resolve(path.dirname(cliPath), '../..');
+  return contents.endsWith('.app/Contents') ? path.join(contents, 'MacOS', 'node') : undefined;
+}
+
+function nodeCommand(cliPath: string): string {
+  const node = packagedNode(cliPath);
+  return node && fsSync.existsSync(node) ? node : 'node';
+}
+
+function isManagedNode(command: unknown, cli: unknown): boolean {
+  return command === 'node' || (typeof cli === 'string' && typeof command === 'string' && command === packagedNode(cli));
+}
+
+function codexMcpBlock(node: string, cli: string): string {
+  return '[mcp_servers.aimake]\ncommand = ' + JSON.stringify(node) + '\nargs = [' + JSON.stringify(cli) + ', "mcp"]\n';
+}
+
 function editJsonc(input: string, keys: string[], value: unknown): string {
   return applyEdits(input, modify(input, keys, value, {
     formattingOptions: { insertSpaces: true, tabSize: 2, eol: input.includes('\r\n') ? '\r\n' : '\n' },
@@ -476,7 +494,8 @@ function editJsonc(input: string, keys: string[], value: unknown): string {
 
 /** Only edit the workspace's Aimake entry. Return undefined for user-owned or invalid shapes. */
 function mergeMcpJson(input: string | undefined, cliPath: string, openCode: boolean): string | undefined {
-  const server = openCode ? { type: 'local', command: ['node', cliPath, 'mcp'] } : { command: 'node', args: [cliPath, 'mcp'] };
+  const node = nodeCommand(cliPath);
+  const server = openCode ? { type: 'local', command: [node, cliPath, 'mcp'] } : { command: node, args: [cliPath, 'mcp'] };
   const keys = openCode ? ['mcp', 'servers', 'aimake'] : ['mcpServers', 'aimake'];
   if (input === undefined) {
     const config = openCode ? { mcp: { servers: { aimake: server } } } : { mcpServers: { aimake: server } };
@@ -493,7 +512,7 @@ function mergeMcpJson(input: string | undefined, cliPath: string, openCode: bool
     if (Object.keys(doc.mcp).length === 1 && isRecord(doc.mcp.aimake)) {
       const legacy = doc.mcp.aimake;
       if (legacy.type !== 'local' || !Array.isArray(legacy.command) || legacy.command.length !== 3 ||
-          legacy.command[0] !== 'node' || legacy.command[2] !== 'mcp' || !canRefreshCli(legacy.command[1], cliPath) ||
+          !isManagedNode(legacy.command[0], legacy.command[1]) || legacy.command[2] !== 'mcp' || !canRefreshCli(legacy.command[1], cliPath) ||
           Object.keys(legacy).some(key => !['type', 'command', 'enabled'].includes(key))) return undefined;
       text = editJsonc(text, ['mcp', 'aimake'], undefined);
       const migrated = legacy.enabled === false ? { ...server, disabled: true } : server;
@@ -513,28 +532,31 @@ function mergeMcpJson(input: string | undefined, cliPath: string, openCode: bool
   }
   if (!('aimake' in parent)) return editJsonc(text, keys, server);
   const existing = parent.aimake;
-  if (!isRecord(existing) || (openCode ? existing.type !== 'local' : existing.command !== 'node')) return undefined;
+  if (!isRecord(existing) || (openCode && existing.type !== 'local')) return undefined;
   const field = openCode ? 'command' : 'args';
   const args = existing[field];
-  const wanted = openCode ? ['node', cliPath, 'mcp'] : [cliPath, 'mcp'];
+  const wanted = openCode ? [node, cliPath, 'mcp'] : [cliPath, 'mcp'];
   if (!Array.isArray(args) || args.length !== wanted.length ||
-      args.at(-1) !== 'mcp' || !canRefreshCli(args.at(-2), cliPath) || (openCode && args[0] !== 'node')) return undefined;
+      args.at(-1) !== 'mcp' || !canRefreshCli(args.at(-2), cliPath)) return undefined;
+  if (!isManagedNode(openCode ? args[0] : existing.command, args.at(-2))) return undefined;
+  if (!openCode && existing.command !== node) text = editJsonc(text, [...keys, 'command'], node);
   return args.every((val, idx) => val === wanted[idx]) ? text : editJsonc(text, [...keys, field], wanted);
 }
 
 function mergeCodexConfig(input: string | undefined, cliPath: string): string | undefined {
-  const block = '[mcp_servers.aimake]\ncommand = "node"\nargs = [' + JSON.stringify(cliPath) + ', "mcp"]\n';
+  const node = nodeCommand(cliPath);
+  const block = codexMcpBlock(node, cliPath);
   if (input === undefined) return block;
   try {
     const servers = parseToml(input).mcp_servers;
     if (servers !== undefined && !isRecord(servers)) return undefined;
     if (servers && 'aimake' in servers) {
       const current = servers.aimake;
-      if (isRecord(current) && current.command === 'node' && Array.isArray(current.args) &&
-          current.args.length === 2 && current.args[1] === 'mcp' && canRefreshCli(current.args[0], cliPath)) {
-        if (current.args[0] === cliPath) return input;
+      if (isRecord(current) && typeof current.command === 'string' && Array.isArray(current.args) &&
+          current.args.length === 2 && current.args[1] === 'mcp' && isManagedNode(current.command, current.args[0]) && canRefreshCli(current.args[0], cliPath)) {
+        if (current.args[0] === cliPath && current.command === node) return input;
         // Update paths only in the exact block generated by Aimake; keep hand-edited TOML intact.
-        const old = '[mcp_servers.aimake]\ncommand = "node"\nargs = [' + JSON.stringify(current.args[0]) + ', "mcp"]\n';
+        const old = codexMcpBlock(current.command, current.args[0] as string);
         const start = input.indexOf(old);
         if (start !== -1 && (!start || input[start - 1] === '\n')) {
           const updated = input.slice(0, start) + block + input.slice(start + old.length);
@@ -584,8 +606,8 @@ export async function inspectWorkspaceHost(workspace: string, host: AgentHostId,
     if (entry.disabled === true || entry.enabled === false) return { status: 'disabled', file } as const;
     const matches = host === 'opencode'
       ? entry.type === 'local' && Array.isArray(entry.command) && entry.command.length === 3 &&
-        entry.command[0] === 'node' && entry.command[1] === cliPath && entry.command[2] === 'mcp'
-      : entry.command === 'node' && Array.isArray(entry.args) && entry.args.length === 2 &&
+        entry.command[0] === nodeCommand(cliPath) && entry.command[1] === cliPath && entry.command[2] === 'mcp'
+      : entry.command === nodeCommand(cliPath) && Array.isArray(entry.args) && entry.args.length === 2 &&
         entry.args[0] === cliPath && entry.args[1] === 'mcp';
     return { status: matches ? 'configured' : 'custom', file } as const;
   } catch (error) {

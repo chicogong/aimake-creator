@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import JSZip from 'jszip';
 import { createServer } from 'node:http';
 import fs from 'node:fs/promises';
@@ -300,6 +302,7 @@ test('expires news in an existing site build while keeping explicit sample links
   await page.goto(baseUrl);
   await expect(page.locator('#works')).toBeHidden();
   await expect(page.locator('#news-empty')).toBeVisible();
+  await expect(page.locator('.hero-sample-cover')).toBeVisible();
   await page.goto(baseUrl + '/playground/');
   await expect(page.locator('[data-sample-key="bonsai_27b"]')).toHaveCount(0);
   await page.goto(baseUrl + '/playground/?sample=bonsai_27b');
@@ -315,6 +318,7 @@ test('hands the same photo draft to local AI and reopens it in Playground', asyn
 
   await page.locator('#cover-background-file').setInputFiles('examples/news-ai-shopping/assets/shopping.jpg');
   await expect(preview.getByRole('img', { name: '封面背景图' })).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+  await page.locator('#pg-next-slide').click();
   await page.getByRole('button', { name: '本地 AI 改稿' }).click();
   const handoff = page.getByRole('dialog', { name: '在本地用 AI 改稿' });
   await expect(handoff.getByRole('link', { name: /在桌面端导入/ })).toHaveAttribute('href', 'aimake://pane/import-draft');
@@ -340,15 +344,20 @@ test('hands the same photo draft to local AI and reopens it in Playground', asyn
       name: 'bonsai.deck.md', mimeType: 'text/markdown', buffer: portable,
     });
     await expect(page.locator('#chat-input')).toBeFocused();
+    await expect(page.locator('[data-jump-slide="1"]')).toHaveAttribute('aria-current', 'page');
+    await page.locator('[data-jump-slide="0"]').click();
     await expect(preview.getByRole('img', { name: '封面背景图' })).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
     const { activeDeckRel } = await page.request.get(studio.url + '/api/state').then(res => res.json());
-    expect(await fs.readFile(path.join(workspaceDir, activeDeckRel))).toEqual(portable);
+    expect(portable.toString('utf8')).toContain('# aimake:resume-page 2');
+    expect(await fs.readFile(path.join(workspaceDir, activeDeckRel), 'utf8')).toBe(portable.toString('utf8').replace('# aimake:resume-page 2\n', ''));
     expect(await fs.readFile(deckPath, 'utf8')).toBe(existing);
 
     await page.goto(baseUrl + '/playground/');
     await page.locator('#pg-draft-file').setInputFiles({
       name: 'bonsai.deck.md', mimeType: 'text/markdown', buffer: portable,
     });
+    await expect(page.locator('#pg-slide-indicator')).toHaveText(/02/);
+    await page.locator('#pg-prev-slide').click();
     await expect(preview.getByRole('img', { name: '封面背景图' })).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
   } finally {
     await studio.close();
@@ -603,4 +612,50 @@ test('appearance, preview controls and template choices work across keyboard and
   await expect(page.locator('body')).toHaveClass(/fullscreen-mode/);
   await page.keyboard.press('Escape');
   await expect(page.locator('body')).not.toHaveClass(/fullscreen-mode/);
+});
+
+test('homepage commands run from a blank directory and denied clipboard access selects the exact command', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('denied'); } } });
+    document.execCommand = () => false;
+  });
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-site-cli-'));
+  const commandLine = path.resolve('dist/cli.js');
+  const run = promisify(execFile);
+  try {
+    const commands: string[] = [];
+    for (const lang of ['zh', 'en', 'ja', 'ko']) {
+      await page.goto(baseUrl + '/' + lang + '/#cli');
+      for (const [index, tab] of (await page.locator('[data-scenario-id]').all()).entries()) {
+        await tab.click();
+        const command = await page.locator('#terminal-active-cmd').innerText();
+        expect(command).toMatch(/^aimake /);
+        if (lang === 'zh') {
+          commands.push(command);
+          await run(process.execPath, [commandLine, ...command.split(' ').slice(1)], { cwd: directory });
+        } else {
+          expect(command).toBe(commands[index]);
+        }
+      }
+    }
+    const journal = path.join(directory, 'journal');
+    const rendered = await fs.readFile(path.join(journal, 'exports/cygnus.html'), 'utf8');
+    expect(rendered).toContain('空间站的货单');
+    expect(rendered).toContain('data:image/jpeg;base64,');
+    const receipt = JSON.parse(await fs.readFile(path.join(journal, 'exports/issue-01/receipt.json'), 'utf8'));
+    expect(receipt.results.every((target: { status: string }) => target.status === 'packaged')).toBe(true);
+    for (const file of ['.codex/config.toml', '.mcp.json', 'opencode.json']) {
+      expect((await fs.stat(path.join(journal, file))).size).toBeGreaterThan(0);
+    }
+    await page.goto(baseUrl + '/zh/#cli');
+    await page.locator('#btn-copy-terminal').click();
+    await expect(page.getByRole('status')).toHaveText('请选中命令手动复制。');
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe(commands[0]);
+    await page.goto(baseUrl + '/zh/templates/xhs-swiss-grid/');
+    await page.locator('#detail-cli-copy').click();
+    await expect(page.getByRole('status')).toHaveText('请选中命令手动复制。');
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe(await page.locator('.detail-cli-code').innerText());
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
 });

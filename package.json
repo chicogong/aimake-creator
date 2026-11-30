@@ -1,6 +1,6 @@
 {
   "name": "aimake-studio",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Aimake — Local-first multimodal content creation, 36-template visual studio & Karpathy LLM Wiki CLI for AI Agents and Solopreneurs.",
   "keywords": [
     "aimake",
@@ -50,6 +50,7 @@
     "examples/news-bonsai-27b/assets/compression.jpg",
     "examples/news-bonsai-27b/sources/fact-check.md",
     "examples/news-cygnus-xl",
+    "examples/market-resources",
     "examples/workspace-tech-journal",
     "examples/news-genie-4",
     "examples/news-gpt-62-context",
@@ -58,6 +59,12 @@
     "plugin.json",
     "mcp.json",
     "docs/guides/LOCAL_AI_PLUGIN.zh-CN.md",
+    "docs/guides/STARTER_WORKSPACE.zh-CN.md",
+    "docs/guides/FEED_WATCH.zh-CN.md",
+    "docs/guides/CHANNEL_DRAFTS.zh-CN.md",
+    "docs/guides/WORKSPACE_RESOURCES.zh-CN.md",
+    "docs/guides/FEED_WATCH.zh-CN.md",
+    "docs/guides/CHANNEL_DRAFTS.zh-CN.md",
     ".claude-plugin",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",

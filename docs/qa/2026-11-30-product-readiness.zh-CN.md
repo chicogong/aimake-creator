@@ -1,6 +1,17 @@
 # Aimake Studio 产品验收 · 2026-11-30
 
-**本地候选版已跑通一份科技作品从选题、查证、改稿、配图到交付、再到下期接续的流程。公开 v2.0.0 的独立 macOS 包启动失败。公开网页版刷新丢稿，PNG 导出提示成功却没有文件。** 本轮未公开部署网站、上传安装包或向真实内容账号发稿。GitHub 最新公开版本是 11 月 23 日发布的 v2.0.0。[公开 Release](https://github.com/chicogong/aimake-creator/releases/tag/v2.0.0)
+初测时，公开网站刷新后丢失改稿，PNG 导出没有文件，11 月 23 日发布的 v2.0.0 macOS ZIP 缺少启动依赖。下面保留初测条件、逐项修复与独立复测记录。[初测安装件](https://github.com/chicogong/aimake-creator/releases/tag/v2.0.0)
+
+## 2.1.0 发布候选复测
+
+- 第四轮体验者先在网页改《空间站的货单》第 2 页，再导入本地工作区，由 Codex 润色后审阅差异。第一次试用时工作台回到了封面，源码服务导出 PNG 也报错。第五轮在独立源码服务复测，交接后工作台和分镜助手都定位第 2 页，落盘原稿与下载文件仅相差传输页码注释。实际下载的 2160 × 2880 PNG 与工作区文件一致。断网后四页 HTML、两张原图、第二页标题和 NASA 来源均可读。
+- 体验者从空目录实际执行中文首页的四条命令。示例工作区、HTML、平台交付包和本地 MCP 配置均可找到。四语页面共享同一组命令，剪贴板被拒绝时会选中原命令供手动复制。[网页复测](../../tests/e2e/playground-first-use.spec.ts)
+- 关闭 Studio 后才添加 NASA 订阅，独立进程采集了当日的喜马拉雅山报道。本机 Ollama 整理了带日期、原文与摘录的知识卡。研读保留「待核对」标记；电脑重启后可再次启动后台任务。[后台研读](../guides/FEED_WATCH.zh-CN.md)
+- 在 Studio 和独立 MCP 会话中安装 NASA 图片及 Mermaid 分流组件，改写图中节点，卸载资源后仍能导出含图片与图解的 HTML。目录为精选资源，自助投稿留待后续。[素材与组件](../guides/WORKSPACE_RESOURCES.zh-CN.md)
+- 微信草稿保存与回读、Telegram 审核通知已通过受控 HTTP 服务验证。可回读的真实平台 ID 仍须在获授权的测试账号上核对。[渠道交付](../guides/CHANNEL_DRAFTS.zh-CN.md)
+- 在仓库外分别挂载 DMG、解压 ZIP，使用包内 Node.js 运行 CLI、渲染作品并生成本地 AI 配置。该检查覆盖 Apple Silicon 安装内容与本地签名，公开分发的 Developer ID、公证和 Gatekeeper 结果须核对对应的发行附件。
+
+## v2.0.0 公开版与首轮候选记录
 
 贯穿验收的作品是《空间站的货单》。作者根据 NASA 11 月 29 日发射通报做出四页图文，封面是本次发射，第三页是 Ohalo III 种植装置。分别核对了两张照片、出处、署名和飞船计划捕获时间。手机端使用 Chrome 的 390 × 844 触屏视口模拟，桌面浏览器使用 1440 × 900。原生窗口另外用实际的 AppKit 和 WKWebView 运行。[作品原稿](../../examples/news-cygnus-xl/xiaohongshu.deck.md) · [核验稿与图片来源](../../examples/news-cygnus-xl/sources/fact-check.md) · [首次体验原始记录](./2026-11-30-first-use.md)
 
@@ -55,7 +66,7 @@ P0 表示公开版本的主入口无法启动，P1 表示主任务失败或作�
 | 模型成稿 | 在未配置模型的临时工作区运行 create，修复前生成一张占位卡并返回成功。修复后命令退出码为 3，返回 needsAiSetup，目录没有新增作品，已有作品的内容也保留。 | 在工作区配置 API 提供者后可以生成正文。显式选择离线骨架也可继续。定时采集观察到的模型请求数为零，自动提炼与自动成稿仍须单独触发。[CLI 成稿回归](../../tests/cli-create.test.ts) |
 | 渠道交付 | 用真实 MCP 调用打包公众号、知乎、掘金和小红书用稿。收到了四份渠道用稿、两张 PNG、HTML、可编辑原稿、清单与回执。回执有原稿哈希、作品风格和引文，状态为 packaged。通过原生菜单命令的分发路径测试公众号复制，剪贴板受限时可以打开真实 HTML；两个作品的 PNG 图组下载文件名均带各自作品名。[桌面交付回归](../../tests/e2e/market-and-delivery.spec.ts) | 打开受支持的平台编辑入口仅记录 editor_opened。作者进入自己的账号核对后保存或发布。此次没有平台草稿 ID、公开作品 ID 或已发布 URL。请求直接公开发布会收到明确的错误。本次 pipeline publish 显示的 11 是 exports 目录的文件数。平台排期、跨平台自动发稿和无人值守的端到端发布尚须接入账号并逐渠道验收。[交付回归](../../tests/publisher.test.ts) · [发布方案 Issue #4](https://github.com/chicogong/aimake-creator/issues/4) |
 | 移动 IM 和跨平台协作 | 在标准 UI、CLI、MCP 工具列表和 PR 文件清单中核查了移动消息入口。 | 微信私聊、飞书聊天、Telegram 收发以及 Postiz 排期目前属于可选连接器设计。GitHub PR #104 只改文档，未提供可配置的消息入口。公众号排版导出不能作为微信私聊助手的验收。未进行真实账号收发。[连接器 PR #104](https://github.com/chicogong/aimake-creator/pull/104) |
-| 模板、组件与素材 | 目录包含 36 套模板、7 个行业套件。搜索「瑞士」有两个结果，应用后保留原稿。安装一个套件实际登记八个模板。修订版把按钮更新为「已安装」，展开套件后可以直接应用成员。CLI 已可搜到套件、识别重复安装，并按登记记录移除单模板。 | Studio 仍缺独立的已安装列表和卸载入口。修改安装副本的 HTML 后完整性检查能识别差异，常规 render 仍采用内置同名模板。图片、字体、可独立安装的图表组件尚无市场商品或投稿入口。当前图表与指标使用稿件语法，图片属于作品素材。[市场回归](../../tests/marketplace-and-remix.test.ts) · [模板征集 Issue #2](https://github.com/chicogong/aimake-creator/issues/2) |
+| 模板、组件与素材 | 目录包含 36 套模板、7 个行业套件。搜索「瑞士」有两个结果，应用后保留原稿。安装一个套件实际登记八个模板。修订版把按钮更新为「已安装」，展开套件后可以直接应用成员。CLI 已可搜到套件、识别重复安装，并按登记记录移除单模板。 | 模板仍缺独立的已安装列表和图形卸载入口。修改安装副本的 HTML 后完整性检查能识别差异，常规 render 仍采用内置同名模板。本地 Studio 的「素材与组件」现已验证 NASA 科技摄影和 Mermaid 可编辑流程图两项，支持查看许可、安装、插入、卸载，离线导出保留图片和图形。字体商品与第三方自助投稿尚待实现。[资源用法与实测](../guides/WORKSPACE_RESOURCES.zh-CN.md) [市场回归](../../tests/marketplace-and-remix.test.ts) · [模板征集 Issue #2](https://github.com/chicogong/aimake-creator/issues/2) |
 
 ## GitHub 核对
 
@@ -89,7 +100,7 @@ P0 表示公开版本的主入口无法启动，P1 表示主任务失败或作�
 | --- | --- |
 | [#58 定时采集与多平台草稿交付](https://github.com/chicogong/aimake-creator/discussions/58)、[#7 热点采集 RFC](https://github.com/chicogong/aimake-creator/discussions/7) | 本次已验证实际的订阅周期、单稿选题和本地交付包。脱离 Studio 的定时处理和平台草稿回执仍是待落地的部分。 |
 | [#47 桌面端体验](https://github.com/chicogong/aimake-creator/discussions/47)、[#57 端到端创作参考](https://github.com/chicogong/aimake-creator/discussions/57) | 为真实入口、来源检查、改稿及交付分别保留证据。其中跨端无损接续需要原稿能找到或内嵌实际配图。 |
-| [#8 设计系统与多格式展示](https://github.com/chicogong/aimake-creator/discussions/8)、[#63 研发路线](https://github.com/chicogong/aimake-creator/discussions/63) | 体现模板与多格式创作的方向。实际验收可以确认套件安装和作品导出，图片、字体或独立组件市场还需实现。 |
+| [#8 设计系统与多格式展示](https://github.com/chicogong/aimake-creator/discussions/8)、[#63 研发路线](https://github.com/chicogong/aimake-creator/discussions/63) | 体现模板与多格式创作的方向。实际验收已覆盖套件安装、作品导出，以及两项精选外部资源的安装、插入与卸载。字体和第三方自助投稿仍待实现。 |
 | [#6 产品介绍](https://github.com/chicogong/aimake-creator/discussions/6)、[#46 招募贡献者](https://github.com/chicogong/aimake-creator/discussions/46) | 两项都面向社区。它们说明项目目标与参与方式，当前可交付的能力见上表。 |
 
 ## 候选构建验收

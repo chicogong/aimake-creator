@@ -48,6 +48,7 @@ export function convertStandardMarkdownToWechatHtml(rawMd: string, title: string
       </section>
   `);
 
+  let skippedTitle = false;
   let inCodeBlock = false;
   let codeLang = '';
   let codeBuffer: string[] = [];
@@ -191,7 +192,13 @@ export function convertStandardMarkdownToWechatHtml(rawMd: string, title: string
 
     // Headings
     if (line.startsWith('# ')) {
-      continue; // Skip top H1 since rendered in header banner
+      const heading = line.slice(2).trim();
+      if (!skippedTitle && heading === title) {
+        skippedTitle = true;
+      } else {
+        htmlParts.push(`<h2 style="font-size:19px;line-height:1.45;">${esc(heading)}</h2>`);
+      }
+      continue;
     } else if (line.startsWith('## ')) {
       if (inList) {
         htmlParts.push(`</ul>`);

@@ -1,3 +1,4 @@
+import { releaseVersion } from '../src/version.js';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
@@ -20,7 +21,7 @@ describe('MCP Server 2.0: SEP-1865 MCP Apps & Workspace Sync Tools', () => {
     };
 
     expect(resp.result.serverInfo.name).toBe('aimake-mcp');
-    expect(resp.result.serverInfo.version).toBe('2.0.0');
+    expect(resp.result.serverInfo.version).toBe(releaseVersion);
     expect(resp.result.capabilities.tools).toBeDefined();
     expect(resp.result.capabilities.resources).toEqual({ listChanged: false });
   });
@@ -376,7 +377,7 @@ describe('macOS Native Shell (AimakeApp.swift) System Appearance & Workspace Bri
 
     // Version & shell identifier
     expect(source).toContain('private static let desktopShellId = "appkit-wkwebview"');
-    expect(source).toContain('private static let desktopVersion = "2.0.0"');
+    expect(source).toContain('Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")');
 
     // New native JS bridge actions
     expect(source).toContain('case "setAppearance":');

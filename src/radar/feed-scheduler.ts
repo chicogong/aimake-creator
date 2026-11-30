@@ -120,7 +120,7 @@ export async function loadSchedulerState(workspaceDir: string): Promise<FeedSche
   try {
     const raw = await fs.readFile(filePath, 'utf8');
     const parsed = JSON.parse(raw) as Partial<FeedSchedulerState>;
-    const subs = Array.isArray(parsed.subscriptions) && parsed.subscriptions.length > 0
+    const subs = Array.isArray(parsed.subscriptions)
       ? parsed.subscriptions
       : structuredClone(DEFAULT_SUBSCRIPTIONS);
     const items = rankRecentNews(Array.isArray(parsed.items) ? parsed.items : [], 'all');
@@ -158,6 +158,15 @@ export async function addFeedSubscription(workspaceDir: string, subscription: Fe
     const state = await loadSchedulerState(workspaceDir);
     if (state.subscriptions.some(existing => existing.id === subscription.id)) throw new Error('订阅 ID 已存在');
     state.subscriptions.push(subscription);
+    await saveSchedulerState(workspaceDir, state);
+  });
+}
+
+export async function removeFeedSubscription(workspaceDir: string, id: string): Promise<void> {
+  await withWorkspaceLock(workspaceDir, async () => {
+    const state = await loadSchedulerState(workspaceDir);
+    if (!state.subscriptions.some(feed => feed.id === id)) throw new Error('找不到该订阅');
+    state.subscriptions = state.subscriptions.filter(feed => feed.id !== id);
     await saveSchedulerState(workspaceDir, state);
   });
 }
@@ -230,7 +239,8 @@ export async function pollSubscription(
       return await withWorkspaceLock(workspaceDir, async () => {
         if (signal?.aborted) throw new Error('订阅检查已停止');
         const latestState = await loadSchedulerState(workspaceDir);
-        const sub = latestState.subscriptions.find(s => s.id === subId) || subConfig;
+        const sub = latestState.subscriptions.find(s => s.id === subId);
+        if (!sub) return { subscriptionId: subId, success: false, error: '订阅已取消', newItemsCount: 0, totalItemsCount: 0 };
         const byUrl = new Map(latestState.items.map(item => [item.url, item]));
         let newItemsCount = 0;
         let updatedItemsCount = 0;

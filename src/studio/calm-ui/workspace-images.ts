@@ -108,18 +108,7 @@ export const WORKSPACE_IMAGES_SCRIPT = `
         showToast('稿件或图片已变化，请重新选择');
         return;
       }
-      markdownEditor.setRangeText(result.edit.text, result.edit.start, result.edit.end, 'end');
-      rememberMarkdownEdit();
-      if (dirty || !await saveEditorSource(false)) {
-        openSourceEditor();
-        showToast('图片已加入编辑草稿，核对后保存即可预览。');
-        return;
-      }
-      if (record.workspaceDir !== state.workspaceDir || record.deckRel !== state.activeDeckRel) return;
-      closeAllDrawers(false);
-      setActiveLoopStep('stage');
-      focusSlideInFrame(index);
-      showToast('已将图片用于「' + state.deck.frontmatter.title + '」第 ' + (index + 1) + ' 页');
+      await applySourceEdit(record, result.edit, dirty, index, '已将图片用于「' + state.deck.frontmatter.title + '」第 ' + (index + 1) + ' 页');
     } catch (err) {
       $('workspace-image-status').textContent = err.message;
     } finally {

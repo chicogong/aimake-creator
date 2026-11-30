@@ -1,3 +1,4 @@
+import { MARKET_RESOURCES_SCRIPT } from './market-resources.js';
 import { WORKSPACE_IMAGES_SCRIPT } from './workspace-images.js';
 import { KNOWLEDGE_READER_SCRIPT } from './knowledge.js';
 import { lucideIcon } from './icons.js';
@@ -881,13 +882,16 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   function switchGalleryTab(tabName) {
-    const galleryTitles = { templates: '风格与模板', samples: '科技样稿', packs: '行业套件' };
+    const galleryTitles = { templates: '风格与模板', samples: '科技样稿', packs: '行业套件', resources: '素材与组件' };
     state.galleryTab = tabName;
     $('gallery-title').textContent = galleryTitles[tabName];
     document.querySelectorAll('#gallery-mode-tabs .seg-tab').forEach((b) => {
-      b.classList.toggle('active', b.getAttribute('data-gallery-tab') === tabName);
+      const active = b.getAttribute('data-gallery-tab') === tabName;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
     });
-    ['templates', 'samples', 'packs'].forEach((t) => {
+    if (tabName === 'resources') renderMarketResources();
+    ['templates', 'samples', 'packs', 'resources'].forEach((t) => {
       const panel = $('gallery-panel-' + t);
       if (panel) panel.style.display = t === tabName ? 'block' : 'none';
     });
@@ -992,6 +996,7 @@ export const CALM_STUDIO_SCRIPT = `
   }, 5 * 60 * 1000);
 
   function renderGallery() {
+    if (state.galleryTab === 'resources') renderMarketResources();
     const templatesAll = state.market.templates || state.templates || [];
     const packs = state.market.packs || [];
     const samples = state.samples;
@@ -1208,7 +1213,11 @@ export const CALM_STUDIO_SCRIPT = `
         templates: marketRes.templates || [],
         packs: marketRes.packs || [],
         installedIds: marketRes.installedIds || [],
+        resources: marketRes.resources || [],
       };
+    } else {
+      state.market.resources = [];
+      state.market.resourceLoadFailed = true;
     }
     if (mediaRes) {
       state.media = mediaRes.items || [];
@@ -1393,6 +1402,7 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   function openSourceEditor() {
+    if (!state.workspaceDir || workspaceTransition) return;
     if (!state.deck) { $('btn-new-deck').click(); return; }
     openPolishTab('source');
     openDrawer('drawer-polish', 'author');
@@ -2856,13 +2866,14 @@ export const CALM_STUDIO_SCRIPT = `
       }
       if (document.querySelector('.workspace-view.open')) closeAllDrawers(false);
       closeAllModals();
-      state.activeSlideIndex = 0;
+      state.activeSlideIndex = result.slideIndex || 0;
       await refreshState(true);
       await refreshWorkspaceAndEcosystem();
       setActiveLoopStep('author');
+      focusSlideInFrame(result.slideIndex || 0);
       toggleChatPanel(true);
       $('chat-input').focus();
-      showToast('已导入原稿');
+      showToast('已导入原稿 · 第 ' + (state.activeSlideIndex + 1) + ' 页');
     } catch (error) {
       deckImportStatus.textContent = error.message;
     } finally {
@@ -2980,6 +2991,7 @@ export const CALM_STUDIO_SCRIPT = `
   });
 
   ${WORKSPACE_IMAGES_SCRIPT}
+  ${MARKET_RESOURCES_SCRIPT}
 
   $('source-list').addEventListener('click', (e) => {
     const picture = e.target.closest('[data-workspace-image]');
@@ -3613,6 +3625,22 @@ export const CALM_STUDIO_SCRIPT = `
 
   const saveSourceButton = $('btn-save-source');
   saveSourceButton.addEventListener('click', () => saveEditorSource(true));
+  async function applySourceEdit(record, edit, dirty, index, message) {
+    markdownEditor.setRangeText(edit.text, edit.start, edit.end, 'end');
+    rememberMarkdownEdit();
+    if (dirty || !await saveEditorSource(false)) {
+      if (record !== state.editorDraft) return;
+      openSourceEditor();
+      showToast('内容已加入编辑草稿，核对后保存即可预览。');
+      return;
+    }
+    if (record.workspaceDir !== state.workspaceDir || record.deckRel !== state.activeDeckRel) return;
+    closeAllDrawers(false);
+    setActiveLoopStep('stage');
+    focusSlideInFrame(index);
+    showToast(message);
+  }
+
   async function saveEditorSource(allowOverwrite) {
     if (saveSourceButton.disabled || !state.editorDraft) return;
     const record = state.editorDraft;

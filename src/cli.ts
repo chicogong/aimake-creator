@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { releaseVersion } from './version.js';
+import { registerFeedWorkerCommand } from './radar/feed-worker-cli.js';
 import { distillWorkspace } from './wiki/distill.js';
 import { listCreativeMemories, readCreativeMemory } from './wiki/creative-memory.js';
 import { spawn } from 'node:child_process';
@@ -8,6 +10,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
+import { registerChannelCommands } from './publisher/channel-cli.js';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import type { AspectRatio, DeckDocument, ExportFormat, RadarItem, SupportedLocale } from './schema/types.js';
@@ -57,7 +60,7 @@ import { startStdioMcpServer } from './mcp/mcp-server.js';
 import { startStdioAcpServer } from './acp/index.js';
 import { buildStaticSite } from './site/site-builder.js';
 import {
-  installMarketplaceItem,
+  findMarketResourceSpec, installMarketSelection, listMarketResources, removeMarketResource, searchMarketResources,
   listInstalledTemplates,
   listMarketplaceCatalog,
   remixDeckWithStyle,
@@ -191,8 +194,10 @@ const program = new Command();
 program
   .name('aimake')
   .description('Aimake — Local-first multimodal content creation, Marketplace & Karpathy LLM Wiki studio')
-  .version('2.0.0')
+  .version(releaseVersion)
   .option('--json', 'Emit machine-readable JSON');
+
+registerFeedWorkerCommand(program);
 
 program.configureOutput({
   writeErr: (str) => {
@@ -257,7 +262,7 @@ program
     };
 
     const lines = [
-      `Aimake v2.0.0 Doctor`,
+      `Aimake v${releaseVersion} Doctor`,
       `  Node.js       : ${report.nodeVersion}`,
       `  FFmpeg Engine : ${report.ffmpegPath}`,
       `  OpenCode CLI  : ${report.opencode.available ? report.opencode.version : 'not detected'}`,
@@ -313,14 +318,14 @@ program
 const marketCmd = program
   .command('market')
   .alias('marketplace')
-  .description('Browse, search, and install versioned built-in templates & industry template packs');
+  .description('Browse and install templates, industry packs, photographs and editable components');
 
 marketCmd
   .command('list')
   .description('List all templates and versioned industry packs in the Aimake Marketplace')
   .option('--json', 'Emit machine-readable JSON')
   .action(async (opts: { json?: boolean }) => {
-    const catalog = await listMarketplaceCatalog();
+    const catalog = { ...await listMarketplaceCatalog(), resources: searchMarketResources() };
     const human = [
       `Aimake Template Marketplace — ${catalog.templates.length} Templates · ${catalog.packs.length} Packs`,
       '',
@@ -328,6 +333,9 @@ marketCmd
       ...catalog.packs.map(
         (p) => `  • ${p.id}@${p.version} (${p.templateIds.length} templates) — ${p.name.zh} / ${p.name.en}`
       ),
+      '',
+      'Third-party resources:',
+      ...catalog.resources.map(item => `  • ${item.id}@${item.version} [${item.kind}] — ${item.title} · ${item.license}`),
       '',
       'Built-in Preset Templates:',
       ...catalog.templates.map(
@@ -363,7 +371,9 @@ marketCmd
         styleFamily: opts.style,
         aspect: opts.aspect as never,
       });
+      const resources = opts.category || opts.style || opts.aspect || (opts.locale && opts.locale !== 'zh-CN') ? [] : searchMarketResources(query);
       const human = [
+        ...resources.map(item => `• ${item.id}@${item.version} [${item.kind}] — ${item.title} · ${item.license}`),
         ...results.templates.map(
           (t) => `• ${t.id}@${t.version} [${t.defaultLocale} · ${t.aspect}] (${t.styleFamily}) — ${t.name.zh} / ${t.name.en}`
         ),
@@ -371,47 +381,53 @@ marketCmd
           (p) => `• ${p.spec} [pack · ${p.templateIds.length} templates] — ${p.name.zh} / ${p.name.en}`
         ),
       ].join('\n');
-      printResult(results, opts.json, human || 'No matching marketplace templates or packs.');
+      printResult({ ...results, resources }, opts.json, human || 'No matching marketplace items.');
     }
   );
 
 marketCmd
   .command('install <itemSpec>')
-  .description('Install a versioned template or pack (e.g. pack-solopreneur-cn@1.0.0) into workspace')
+  .description('Install a resource, template or industry pack into the workspace')
   .option('--workspace <dir>', 'Workspace root directory', process.cwd())
   .option('--json', 'Emit machine-readable JSON')
   .action(async (itemSpec: string, opts: { workspace: string; json?: boolean }) => {
-    const res = await installMarketplaceItem(itemSpec, path.resolve(opts.workspace));
+    const res = await installMarketSelection(itemSpec, path.resolve(opts.workspace));
     printResult(
       res,
       opts.json,
-      `Installed ${res.installedRecords.length} template(s) from ${itemSpec} -> ${res.installedRootDir}`
+      'relativePath' in res ? `Installed ${res.title} -> ${res.relativePath}` :
+        `Installed ${res.installedRecords.length} template(s) from ${itemSpec} -> ${res.installedRootDir}`
     );
   });
 
 marketCmd
   .command('installed')
-  .description('List templates installed in the workspace with SHA-256 integrity status')
+  .description('List installed templates and resources with integrity status')
   .option('--workspace <dir>', 'Workspace root directory', process.cwd())
   .option('--json', 'Emit machine-readable JSON')
   .action(async (opts: { workspace: string; json?: boolean }) => {
-    const list = await listInstalledTemplates(path.resolve(opts.workspace));
+    const root = path.resolve(opts.workspace);
+    const list = await listInstalledTemplates(root);
+    const resources = (await listMarketResources(root)).filter(item => item.status !== 'available');
     const human = list
       .map(
         (it) =>
           `• ${it.id}@${it.version} [${it.integrityOk ? 'SHA256 OK' : 'TAMPERED'}] -> ${it.resolvedDir}`
       )
+      .concat(resources.map(item => `• ${item.id}@${item.version} [${item.status}] -> ${item.relativePath}`))
       .join('\n');
-    printResult(list, opts.json, human || 'No marketplace templates installed in workspace yet.');
+    printResult([...list, ...resources], opts.json, human || 'No marketplace items installed in workspace yet.');
   });
 
 marketCmd
   .command('remove <templateId>')
-  .description('Remove one installed template by ID. For a pack, choose the member templates to remove.')
+  .description('Remove an installed resource or single template. For a pack, choose a member template.')
   .option('--workspace <dir>', 'Workspace root directory', process.cwd())
   .option('--json', 'Emit machine-readable JSON')
   .action(async (templateId: string, opts: { workspace: string; json?: boolean }) => {
-    const res = await removeInstalledTemplate(templateId, path.resolve(opts.workspace));
+    const root = path.resolve(opts.workspace);
+    const resource = findMarketResourceSpec(templateId);
+    const res = resource ? { removed: await removeMarketResource(root, resource) } : await removeInstalledTemplate(templateId, root);
     printResult(res, opts.json, res.removed ? `Removed ${templateId}` : `${templateId} was not installed`);
   });
 
@@ -1365,11 +1381,15 @@ workspaceCmd
         const configured = await configureWorkspaceAgents(targetDir, {
           cliPath: path.join(REPO_ROOT, 'dist', 'cli.js'),
         });
-        printResult(
-          { ok: true, ...configured },
-          opts.json,
-          `Configured workspace-local AI tools in ${targetDir}: ${configured.writtenConfigs.join(', ')}`
-        );
+        let summary = `Workspace AI configuration is up to date in ${targetDir}.`;
+        if (configured.writtenConfigs.length) {
+          summary = `Configured workspace-local AI tools in ${targetDir}: ${configured.writtenConfigs.join(', ')}`;
+        }
+        if (configured.preservedConfigs.length) {
+          const preserved = 'Preserved existing settings: ' + configured.preservedConfigs.join(', ');
+          summary = configured.writtenConfigs.length ? summary + '\n' + preserved : preserved;
+        }
+        printResult({ ok: true, ...configured }, opts.json, summary);
         return;
       }
       if (opts.launch) {
@@ -1449,6 +1469,8 @@ program
       );
     }
   );
+
+registerChannelCommands(program);
 
 program
   .command('publish <file>')

@@ -1,3 +1,4 @@
+import { readHandoffPage, writeHandoffPage } from '../workspace/draft-handoff.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { MarketplaceTemplateEntry } from '../marketplace/index.js';
@@ -1530,7 +1531,7 @@ export async function buildWebPlaygroundHtml(
       <button type="button" class="btn btn-primary" id="btn-download-for-ai">下载当前稿</button>
       <a class="plain-action" href="aimake://pane/import-draft">在桌面端导入 ↗</a>
     </div>
-    <p>已经打开 127 本地工作台？在作品集点「导入原稿」。</p>
+    <p>在本地工作台的作品集中点「导入原稿」，选中刚下载的文件。导入后会打开当前页，可直接让 AI 改这一页。</p>
   </dialog>
 
   <!-- Drawers & Modals -->
@@ -1867,6 +1868,8 @@ export async function buildWebPlaygroundHtml(
       if (key) loadSampleKey(key);
     });
 
+    const readTransfer = ${readHandoffPage.toString()};
+    const writeTransfer = ${writeHandoffPage.toString()};
     const draftFileInput = document.getElementById('pg-draft-file');
     document.getElementById('btn-open-draft').addEventListener('click', () => draftFileInput.click());
     draftFileInput.addEventListener('change', async () => {
@@ -1878,11 +1881,11 @@ export async function buildWebPlaygroundHtml(
         return;
       }
       try {
-        const markdown = await file.text();
+        const { markdown, index } = readTransfer(await file.text());
         if (!markdown.trim() || markdown.includes(String.fromCharCode(0))) throw new Error();
         const previousDraft = readDraft();
-        setManuscript(markdown, 'imported', 0);
-        storeDraft({ markdown, sample: 'imported', page: 0, context: draftContext });
+        setManuscript(markdown, 'imported', index);
+        storeDraft({ markdown, sample: 'imported', page: currentSlideIdx, context: draftContext });
         offerDraft(previousDraft);
         sidebarEl.classList.remove('mobile-open');
         showToast('已打开原稿');
@@ -3254,7 +3257,8 @@ export async function buildWebPlaygroundHtml(
     function downloadBasename(title) {
       return title.replace(/[<>:"/\\\\|?*\\x00-\\x1F]/g, '-').trim().slice(0, 90) || 'deck';
     }
-    async function downloadMarkdown() {
+    async function downloadMarkdown(handoff = false) {
+      const index = currentSlideIdx;
       const original = elInput.value;
       let markdown = original;
       for (const url of SAMPLE_NOTES) {
@@ -3274,6 +3278,7 @@ export async function buildWebPlaygroundHtml(
         }
       }
 
+      if (handoff === true) markdown = writeTransfer(markdown, index);
       const blob = new Blob([withOriginalLineEndings(markdown)], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -3289,7 +3294,7 @@ export async function buildWebPlaygroundHtml(
     document.querySelector('#btn-drawer-download-md button').addEventListener('click', downloadMarkdown);
     const localAiDialog = document.getElementById('local-ai-dialog');
     document.getElementById('btn-local-ai').addEventListener('click', () => localAiDialog.showModal());
-    document.getElementById('btn-download-for-ai').addEventListener('click', downloadMarkdown);
+    document.getElementById('btn-download-for-ai').addEventListener('click', () => downloadMarkdown(true));
 
     // Fullscreen Toggle
     function toggleFullscreen() {

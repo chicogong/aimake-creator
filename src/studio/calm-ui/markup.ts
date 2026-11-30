@@ -1,3 +1,4 @@
+import { MARKET_RESOURCES_MARKUP } from './market-resources.js';
 import { WORKSPACE_IMAGES_MARKUP } from './workspace-images.js';
 import { lucideIcon } from './icons.js';
 
@@ -15,15 +16,15 @@ export const CALM_STUDIO_MARKUP = `
     </div>
 
     <nav class="loop-stepper" aria-label="作品视图">
-      <button class="btn btn-ghost btn-sm loop-step" data-loop-step="author" title="编辑作品 (⌘E)">编辑</button>
-      <button class="btn btn-ghost btn-sm loop-step active" data-loop-step="stage" aria-current="step" title="预览作品">预览</button>
+      <button class="btn btn-ghost btn-sm loop-step" data-loop-step="author" disabled title="编辑作品 (⌘E)">编辑</button>
+      <button class="btn btn-ghost btn-sm loop-step active" data-loop-step="stage" disabled aria-current="step" title="预览作品">预览</button>
     </nav>
 
     <div class="topbar-right">
       <button class="btn btn-ghost" id="btn-open-ai" aria-label="AI 协作" aria-controls="popover-ai" aria-expanded="false" title="选择本地 AI 工具或打开对话 (⌘J)">
         ${lucideIcon('workflow')}<span>AI 协作</span>
       </button>
-      <button class="btn btn-primary loop-step" data-loop-step="deliver" id="btn-open-export" aria-label="导出" title="导出作品">
+      <button class="btn btn-primary loop-step" data-loop-step="deliver" disabled id="btn-open-export" aria-label="导出" title="导出作品">
         ${lucideIcon('upload')}<span>导出</span>
       </button>
     </div>
@@ -510,7 +511,7 @@ export const CALM_STUDIO_MARKUP = `
               </div>
               <div class="settings-group">
                 <h4>工作区订阅</h4>
-                <p class="settings-description">工坊打开期间，按设定间隔检查当前工作区的订阅。</p>
+                <p class="settings-description">工坊打开时会定时检查。关闭工坊后也要采集并整理？在工作区终端运行 <code>aimake watch start --ai</code>，可用 <code>aimake watch stop</code> 停用。</p>
                 <div id="settings-feed-list" aria-live="polite"></div>
                 <form id="settings-feed-form" class="settings-fields">
                   <label>名称<input id="settings-feed-name" class="search-input" placeholder="例如：科技新闻" /></label>
@@ -743,9 +744,10 @@ export const CALM_STUDIO_MARKUP = `
     </div>
     <div class="drawer-body">
       <div class="segmented-tabs" id="gallery-mode-tabs">
-        <button class="seg-tab active" data-gallery-tab="templates">全部模板（<span id="gallery-total-badge">36</span>）</button>
-        <button class="seg-tab" data-gallery-tab="samples">科技样稿</button>
-        <button class="seg-tab" data-gallery-tab="packs">行业套件（<span id="packs-total-badge">7</span>）</button>
+        <button class="seg-tab active" data-gallery-tab="templates" aria-pressed="true">全部模板（<span id="gallery-total-badge">36</span>）</button>
+        <button class="seg-tab" data-gallery-tab="samples" aria-pressed="false">科技样稿</button>
+        <button class="seg-tab" data-gallery-tab="resources" aria-pressed="false">素材与组件</button>
+        <button class="seg-tab" data-gallery-tab="packs" aria-pressed="false">行业套件（<span id="packs-total-badge">7</span>）</button>
       </div>
 
       <!-- Tab 1: All 36 Visual Templates -->
@@ -771,7 +773,9 @@ export const CALM_STUDIO_MARKUP = `
         <div class="gallery-grid" id="gallery-samples-grid"></div>
       </div>
 
-      <!-- Tab 3: 7 Industry Packs -->
+      ${MARKET_RESOURCES_MARKUP}
+
+      <!-- Industry Packs -->
       <div id="gallery-panel-packs" style="display:none;">
         <div class="pack-strip" id="gallery-pack-strip"></div>
       </div>

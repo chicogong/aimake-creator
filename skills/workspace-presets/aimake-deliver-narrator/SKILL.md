@@ -1,6 +1,6 @@
 ---
 name: aimake-deliver-narrator
-description: "Prepare spoken narration pacing (speech blocks and SRT timing), export finished Aimake .deck.md decks into PNG, WeChat inline HTML, PDF, native editable PPTX, or 60fps MP4 inside exports/, and save the author’s editorial decisions and delivery receipt in the workspace to close the creator loop."
+description: "Prepare spoken narration pacing (speech blocks and SRT timing), export finished Aimake .deck.md decks into PNG, WeChat inline HTML, PDF, native editable PPTX, or 60fps MP4 inside exports/, and save editorial decisions and delivery receipts. Use for an explicitly requested native WeChat draft or Telegram review notification."
 ---
 
 # Aimake Deliver & Narrator — Multimodal Export & Asset Compounding (`exports/` -> `wiki/`)
@@ -15,7 +15,8 @@ Turn an approved, humanized `decks/<slug>.deck.md` into ready-to-publish deliver
 - **Outputs**:
   - Narration-paced `decks/<slug>.deck.md` (with `::: speech :::` blocks when exporting `mp4` or presentation speaker notes)
   - Rendered artifacts in `exports/<YYYY-MM-DD>-<slug>/` (or `exports/<slug>.<ext>`)
-  - A channel receipt and an edition record in `outputs/` when using a workspace
+  - A local bundle receipt at `summary.receiptPath` and an edition record in `outputs/` when using a workspace
+  - Requested platform actions return separate JSON receipts in `.aimake/channel-receipts/`
 
 ## Workflow Steps
 
@@ -54,6 +55,13 @@ Turn an approved, humanized `decks/<slug>.deck.md` into ready-to-publish deliver
    Read `summary.receiptPath` returned by `aimake_publish_content`. Check each requested artifact, the original source links, and the status for each target. `packaged` means local files exist. `editor_opened` means the platform editor opened. Describe any subsequent publication using confirmation from that platform.
 
    When the creator has an editorial decision worth reusing, pass it in `editorNote` with the workspace directory. Use `aimake_creative_memory` in a new session to select and read the saved edition. For a render-only workflow use `aimake_render_deck` with `vaultDir` and `editorNote`.
+
+## When the author chooses a platform action
+
+- A local delivery finishes at the bundle receipt. When the author explicitly chooses a WeChat Official Account and manuscript, use the active workspace and its approved file. For the bundled technology journal, the command is `aimake channel wechat-draft decks/cygnus/xiaohongshu.deck.md --workspace . --account <selected-app-id> --json`. An article with no illustrations needs the chosen account’s permanent cover ID via `--thumb-media-id`.
+- The CLI reads `AIMAKE_WECHAT_APP_ID` and `AIMAKE_WECHAT_APP_SECRET` from the running host. Keep secret values out of chat, commands, files and receipts. Report `draft_saved` with the returned media ID as a verified draft awaiting editorial review.
+- Only when the author separately requests a notification and identifies the intended Telegram chat, run `aimake channel telegram-notify <draft-receipt-id> --workspace . --chat-id=<selected-numeric-id> --json`. The bot token comes from `AIMAKE_TELEGRAM_BOT_TOKEN`. Report `notified` with the returned message ID.
+- Read local state with `aimake channel status <receipt-id> --workspace . --json`. On `draft_unverified`, repeat the original command with the same manuscript revision to read back the known draft. On `unknown`, stop sending and report the receipt. After the author identifies the draft in the account, append `--recover-media-id <confirmed-id>` to the original command for a read-only check.
 
 ## Verification
 

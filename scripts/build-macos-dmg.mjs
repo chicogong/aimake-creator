@@ -6,11 +6,47 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { releaseSigningIdentity, signMacArtifact } from './build-macos-app.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 
-async function verifyInstalledApp(appPath, workspace) {
+function notaryCredentials() {
+  const profile = process.env.AIMAKE_MACOS_NOTARY_PROFILE;
+  if (!profile) throw new Error('A release DMG requires AIMAKE_MACOS_NOTARY_PROFILE from notarytool store-credentials.');
+  const keychain = process.env.AIMAKE_MACOS_KEYCHAIN;
+  return ['--keychain-profile', profile, ...(keychain ? ['--keychain', keychain] : [])];
+}
+
+function notarize(file, credentials) {
+  let output;
+  let submitFailed = false;
+  try {
+    output = execFileSync('/usr/bin/xcrun', ['notarytool', 'submit', file, ...credentials, '--wait',
+      '--timeout', '60m', '--output-format', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+  } catch (error) {
+    if (!error.stdout?.trim()) throw error;
+    submitFailed = true;
+    output = error.stdout;
+  }
+  const result = JSON.parse(output);
+  if (submitFailed || result.status !== 'Accepted' || !result.id) {
+    throw new Error('Apple notarization ' + (result.status || 'incomplete') + ' for ' + path.basename(file) +
+      ' (submission ' + (result.id || 'unknown') + '). Use xcrun notarytool log with this ID and your keychain profile.');
+  }
+  console.log('Apple accepted ' + path.basename(file) + ' (submission ' + result.id + ').');
+}
+
+function staple(target) {
+  execFileSync('/usr/bin/xcrun', ['stapler', 'staple', target], { stdio: 'inherit' });
+  execFileSync('/usr/bin/xcrun', ['stapler', 'validate', target], { stdio: 'inherit' });
+}
+
+function archiveApp(appPath, zipFile) {
+  execFileSync('/usr/bin/ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', appPath, zipFile]);
+}
+
+async function verifyInstalledApp(appPath, workspace, release) {
   const resources = path.join(appPath, 'Contents', 'Resources');
   const cli = path.join(resources, 'dist', 'cli.js');
   for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) {
@@ -52,16 +88,20 @@ async function verifyInstalledApp(appPath, workspace) {
   await fs.mkdir(testHome);
   const env = { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', HOME: testHome, XDG_CONFIG_HOME: path.join(testHome, '.config') };
   const opts = { cwd: workspace, env, encoding: 'utf8', timeout: 20_000 };
-  execFileSync(process.execPath, [cli, '--version'], opts);
-  execFileSync(process.execPath, [cli, 'render', deck, '-f', 'html', '-o', output], opts);
+  const node = path.join(appPath, 'Contents/MacOS/node');
+  const manifest = JSON.parse(await fs.readFile(path.join(appPath, 'Contents/Resources/package.json'), 'utf8'));
+  if (execFileSync(node, [cli, '--version'], opts).trim() !== manifest.version) {
+    throw new Error('Installed CLI and application versions differ.');
+  }
+  execFileSync(node, [cli, 'render', deck, '-f', 'html', '-o', output], opts);
   if (!(await fs.readFile(output, 'utf8')).includes(displayTitle)) {
     throw new Error('The installed CLI did not render the verification deck.');
   }
   const agentDir = path.join(workspace, 'creator');
-  execFileSync(process.execPath, [cli, 'workspace', 'agents', agentDir, '--configure', '--json'], opts);
+  execFileSync(node, [cli, 'workspace', 'agents', agentDir, '--configure', '--json'], opts);
   const config = JSON.parse(await fs.readFile(path.join(agentDir, 'opencode.json'), 'utf8'));
   const command = config.mcp.servers.aimake.command;
-  if (command[0] !== 'node' || await fs.realpath(command[1]) !== await fs.realpath(cli) || command[2] !== 'mcp') {
+  if (await fs.realpath(command[0]) !== await fs.realpath(node) || await fs.realpath(command[1]) !== await fs.realpath(cli) || command[2] !== 'mcp') {
     throw new Error('OpenCode must use the CLI from the installed app.');
   }
   const pluginFile = path.join(agentDir, '.opencode', 'plugins', 'aimake-live-sync.js');
@@ -77,10 +117,15 @@ async function verifyInstalledApp(appPath, workspace) {
     throw new Error('The installed app did not materialize a working OpenCode v2 hook.');
   }
   execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', appPath]);
+  if (release) {
+    execFileSync('/usr/bin/xcrun', ['stapler', 'validate', appPath], { stdio: 'inherit' });
+    execFileSync('/usr/sbin/spctl', ['--assess', '--type', 'execute', '--verbose=2', appPath], { stdio: 'inherit' });
+    execFileSync('/usr/bin/syspolicy_check', ['distribution', appPath], { stdio: 'inherit' });
+  }
   process.stdout.write(`Verified ${path.basename(appPath)}: bundled renderer, OpenCode v2 hook and package-local MCP command.\n`);
 }
 
-async function verifyInstallers(dmgFile, zipFile, appName) {
+async function verifyInstallers(dmgFile, zipFile, appName, release) {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-installer-check-'));
   const mount = path.join(temp, 'mount');
   const expanded = path.join(temp, 'zip');
@@ -90,10 +135,10 @@ async function verifyInstallers(dmgFile, zipFile, appName) {
     execFileSync('/usr/bin/hdiutil', ['verify', dmgFile]);
     execFileSync('/usr/bin/hdiutil', ['attach', '-readonly', '-nobrowse', '-mountpoint', mount, dmgFile]);
     mounted = true;
-    await verifyInstalledApp(path.join(mount, appName + '.app'), path.join(temp, 'dmg-workspace'));
+    await verifyInstalledApp(path.join(mount, appName + '.app'), path.join(temp, 'dmg-workspace'), release);
 
     execFileSync('/usr/bin/ditto', ['-x', '-k', zipFile, expanded]);
-    await verifyInstalledApp(path.join(expanded, appName + '.app'), path.join(temp, 'zip-workspace'));
+    await verifyInstalledApp(path.join(expanded, appName + '.app'), path.join(temp, 'zip-workspace'), release);
   } finally {
     if (mounted) execFileSync('/usr/bin/hdiutil', ['detach', mount]);
     await fs.rm(temp, { recursive: true, force: true });
@@ -107,78 +152,56 @@ async function main() {
 
   const pkgJsonPath = path.join(repoRoot, 'package.json');
   const pkg = JSON.parse(await fs.readFile(pkgJsonPath, 'utf8'));
-  const version = String(pkg.version || '2.0.0');
+  const version = pkg.version;
 
-  const { values } = parseArgs({ options: { out: { type: 'string' }, dev: { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { out: { type: 'string' }, dev: { type: 'boolean' }, release: { type: 'boolean' } } });
+  const identity = values.release ? releaseSigningIdentity() : null;
+  const credentials = values.release ? notaryCredentials() : null;
   const appName = values.dev ? 'Aimake Dev' : 'Aimake';
-  const fileStem = appName.replaceAll(' ', '-') + '-v' + version + '-macOS';
+  const fileStem = appName.replaceAll(' ', '-') + '-v' + version + '-macOS' + (identity ? '' : '-Preview');
   const outDir = path.resolve(values.out ?? path.join(repoRoot, 'dist-desktop'));
   const appPath = path.join(outDir, appName + '.app');
-  const dmgRoot = path.join(outDir, values.dev ? 'dmg-dev-staging' : 'dmg-staging');
-  const dmgFile = path.join(outDir, fileStem + '.dmg');
-  const zipFile = path.join(outDir, fileStem + '.zip');
+  await fs.mkdir(outDir, { recursive: true });
+  const stage = await fs.mkdtemp(path.join(outDir, '.installer-'));
+  const dmgRoot = path.join(stage, 'root');
+  const dmgFile = path.join(stage, fileStem + '.dmg');
+  const zipFile = path.join(stage, fileStem + '.zip');
 
-  process.stdout.write(`Step 1: Building native ${appName}.app bundle...\n`);
-  execFileSync(process.execPath, [path.join(__dirname, 'build-macos-app.mjs'), '--out', outDir, ...(values.dev ? ['--dev'] : [])], {
-    stdio: 'inherit',
-    cwd: repoRoot,
-  });
-
-  process.stdout.write(`\nStep 2: Preparing DMG staging environment...\n`);
-  await fs.rm(dmgRoot, { recursive: true, force: true });
-  await fs.mkdir(dmgRoot, { recursive: true });
-
-  // Copy Aimake.app
-  execFileSync('/bin/cp', ['-R', appPath, dmgRoot]);
-
-  // Create Applications symlink for drag-and-drop installer
-  const appSymlink = path.join(dmgRoot, 'Applications');
   try {
-    await fs.symlink('/Applications', appSymlink);
-  } catch (err) {
-    execFileSync('/bin/ln', ['-s', '/Applications', appSymlink]);
+    execFileSync(process.execPath, [path.join(__dirname, 'build-macos-app.mjs'), '--out', outDir, '--bundle-node',
+      ...(values.dev ? ['--dev'] : []), ...(identity ? ['--release'] : [])], { stdio: 'inherit', cwd: repoRoot });
+    if (identity) {
+      const submission = path.join(stage, 'app-for-notarization.zip');
+      archiveApp(appPath, submission);
+      notarize(submission, credentials);
+      staple(appPath);
+    }
+    // ZIPs cannot hold a ticket of their own. Package the already-stapled app for both installer formats.
+    archiveApp(appPath, zipFile);
+    await fs.mkdir(dmgRoot);
+    execFileSync('/usr/bin/ditto', [appPath, path.join(dmgRoot, appName + '.app')]);
+    await fs.symlink('/Applications', path.join(dmgRoot, 'Applications'));
+    execFileSync('/usr/bin/hdiutil', ['create', '-volname', appName + ' v' + version + (identity ? '' : ' Preview'),
+      '-srcfolder', dmgRoot, '-format', 'UDZO', dmgFile], { stdio: 'inherit' });
+
+    if (identity) {
+      signMacArtifact(dmgFile, identity, ['--identifier', values.dev ? 'cc.aimake.desktop.dev.dmg' : 'cc.aimake.desktop.dmg']);
+      execFileSync('/usr/bin/codesign', ['--verify', '--strict', dmgFile]);
+      notarize(dmgFile, credentials);
+      staple(dmgFile);
+      execFileSync('/usr/sbin/spctl', ['--assess', '--type', 'open', '--context', 'context:primary-signature', '--verbose=2', dmgFile], { stdio: 'inherit' });
+    }
+    await verifyInstallers(dmgFile, zipFile, appName, Boolean(identity));
+    for (const file of [dmgFile, zipFile]) {
+      const dest = path.join(outDir, path.basename(file));
+      await fs.rename(file, dest);
+      console.log(dest);
+    }
+    console.log(identity ? 'Developer ID signed, Apple-notarized distribution verified.' :
+      'Local preview: ad-hoc signed, not Apple-notarized. Direct download may be blocked by Gatekeeper.');
+  } finally {
+    await fs.rm(stage, { recursive: true, force: true });
   }
-
-  process.stdout.write(`\nStep 3: Creating compressed UDZO Disk Image (DMG)...\n`);
-  await fs.rm(dmgFile, { force: true });
-  execFileSync(
-    '/usr/bin/hdiutil',
-    [
-      'create',
-      '-volname',
-      `${values.dev ? appName : 'Aimake Studio'} v${version}`,
-      '-srcfolder',
-      dmgRoot,
-      '-ov',
-      '-format',
-      'UDZO',
-      dmgFile,
-    ],
-    { stdio: 'inherit' }
-  );
-
-  // Clean staging
-  await fs.rm(dmgRoot, { recursive: true, force: true });
-
-  // Step 4: Also create standard zip archive for portable use
-  process.stdout.write(`\nStep 4: Creating standalone ZIP archive...\n`);
-  await fs.rm(zipFile, { force: true });
-  execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', appPath, zipFile]);
-
-  process.stdout.write('\nStep 5: Verifying bundled runtime in the actual DMG and ZIP...\n');
-  await verifyInstallers(dmgFile, zipFile, appName);
-
-  const dmgStat = await fs.stat(dmgFile);
-  const zipStat = await fs.stat(zipFile);
-
-  process.stdout.write(
-    [
-      `\n✅ Aimake macOS Installer Package Ready:`,
-      `  DMG Installer : ${dmgFile} (${(dmgStat.size / (1024 * 1024)).toFixed(2)} MB)`,
-      `  ZIP Archive   : ${zipFile} (${(zipStat.size / (1024 * 1024)).toFixed(2)} MB)`,
-      `  Drag-and-Drop : Enabled (/Applications symlink included)`,
-    ].join('\n') + '\n'
-  );
 }
 
 main().catch((err) => {

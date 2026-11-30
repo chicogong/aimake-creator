@@ -5,6 +5,14 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      signing:
+        description: macOS signing mode
+        type: choice
+        default: preview
+        options:
+          - preview
+          - release
 
 permissions:
   contents: write
@@ -12,7 +20,8 @@ permissions:
 jobs:
   build-macos:
     name: Build macOS DMG & App Bundle
-    runs-on: macos-14
+    runs-on: macos-15
+    timeout-minutes: 180
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,23 +43,86 @@ jobs:
       - name: Build Web & CLI artifacts
         run: pnpm build
 
-      - name: Build macOS Native App and DMG Installer
-        run: node scripts/build-macos-dmg.mjs
+      - name: Check release version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Release tag must match package.json version $version" >&2
+            exit 1
+          fi
+          echo "AIMAKE_RELEASE_VERSION=$version" >> "$GITHUB_ENV"
 
-      - name: Upload Artifacts
+      - name: Build and verify macOS installers
+        shell: bash
+        env:
+          REQUESTED_SIGNING: ${{ inputs.signing }}
+          AIMAKE_MACOS_DEVELOPER_ID: ${{ vars.MACOS_DEVELOPER_ID }}
+          CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY_BASE64: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [[ "$REQUESTED_SIGNING" == preview || ( "$GITHUB_EVENT_NAME" == push && -z "$AIMAKE_MACOS_DEVELOPER_ID$CERTIFICATE_BASE64$CERTIFICATE_PASSWORD$NOTARY_KEY_BASE64$NOTARY_KEY_ID$NOTARY_ISSUER_ID" ) ]]; then
+            echo "Creating an ad-hoc Preview. Apple notarization is not configured for this run."
+            node scripts/build-macos-dmg.mjs
+            exit 0
+          fi
+          for setting in AIMAKE_MACOS_DEVELOPER_ID CERTIFICATE_BASE64 CERTIFICATE_PASSWORD NOTARY_KEY_BASE64 NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+            if [[ -z "${!setting}" ]]; then echo "Missing signing configuration: $setting" >&2; exit 1; fi
+          done
+          umask 077
+          scratch=$(mktemp -d "$RUNNER_TEMP/aimake-signing.XXXXXXXX")
+          export AIMAKE_MACOS_KEYCHAIN="$scratch/signing.keychain-db"
+          export AIMAKE_MACOS_NOTARY_PROFILE="aimake-release"
+          cleanup() {
+            security delete-keychain "$AIMAKE_MACOS_KEYCHAIN" 2>/dev/null || true
+            rm -rf "$scratch"
+          }
+          trap cleanup EXIT
+          printf '%s' "$CERTIFICATE_BASE64" | base64 -D > "$scratch/certificate.p12"
+          printf '%s' "$NOTARY_KEY_BASE64" | base64 -D > "$scratch/notary.p8"
+          temporary_password=$(openssl rand -hex 32)
+          security create-keychain -p "$temporary_password" "$AIMAKE_MACOS_KEYCHAIN"
+          security set-keychain-settings -lut 10800 "$AIMAKE_MACOS_KEYCHAIN"
+          security unlock-keychain -p "$temporary_password" "$AIMAKE_MACOS_KEYCHAIN"
+          security import "$scratch/certificate.p12" -k "$AIMAKE_MACOS_KEYCHAIN" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$temporary_password" "$AIMAKE_MACOS_KEYCHAIN" >/dev/null
+          xcrun notarytool store-credentials "$AIMAKE_MACOS_NOTARY_PROFILE" --keychain "$AIMAKE_MACOS_KEYCHAIN" \
+            --key "$scratch/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
+          rm -f "$scratch/certificate.p12" "$scratch/notary.p8"
+          unset CERTIFICATE_BASE64 CERTIFICATE_PASSWORD NOTARY_KEY_BASE64 NOTARY_KEY_ID NOTARY_ISSUER_ID temporary_password
+          node scripts/build-macos-dmg.mjs --release
+
+      - name: Package plugin, npm CLI and technology journal
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-plugin.mjs
+          pnpm site:build
+          assets=dist-exports/release
+          mkdir -p "$assets"
+          npm pack --pack-destination "$assets"
+          test -s "$assets/aimake-studio-$AIMAKE_RELEASE_VERSION.tgz"
+          cp "dist-exports/plugin/aimake-local-marketplace-$AIMAKE_RELEASE_VERSION.zip" "$assets/"
+          cp dist-site/downloads/aimake-tech-journal.zip "$assets/aimake-tech-journal-$AIMAKE_RELEASE_VERSION.zip"
+          cp dist-desktop/*.dmg dist-desktop/*.zip "$assets/"
+
+      - name: Upload verified assets
         uses: actions/upload-artifact@v4
         with:
-          name: aimake-macos-installer
-          path: |
-            dist-desktop/*.dmg
-            dist-desktop/*.zip
+          name: aimake-release-${{ env.AIMAKE_RELEASE_VERSION }}-${{ runner.arch }}
+          path: dist-exports/release/*
+          if-no-files-found: error
 
-      - name: Attach Installers to GitHub Release
+      - name: Attach assets to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            dist-desktop/*.dmg
-            dist-desktop/*.zip
+          files: dist-exports/release/*
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

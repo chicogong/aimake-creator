@@ -91,6 +91,9 @@ private func resolveNodeBinary() -> String? {
     if let explicit = env["NODE_BINARY"], !explicit.isEmpty {
         return fm.isExecutableFile(atPath: explicit) ? explicit : nil
     }
+    if let node = Bundle.main.url(forAuxiliaryExecutable: "node"), fm.isExecutableFile(atPath: node.path) {
+        return node.path
+    }
     let home = NSHomeDirectory()
     var candidates = [
         "/opt/homebrew/bin/node",
@@ -181,7 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private static let defaultWindowTitle = "Aimake Studio · 爱创工坊"
     private static let desktopShellId = "appkit-wkwebview"
-    private static let desktopVersion = "2.0.0"
+    private static let desktopVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
 
     init(options: LaunchOptions) {
         self.options = options
