@@ -52,6 +52,7 @@ import {
   CURATED_TREND_FIXTURES,
   generateDeckFromRadarItem,
   runTrendRadar,
+  runRecentNews,
 } from '../radar/radar-engine.js';
 import {
   loadSchedulerState,
@@ -645,6 +646,7 @@ async function buildNormalizedWorkspacePayload(
 export async function startStudioServer(
   options: StudioServerOptions
 ): Promise<StudioServerHandle> {
+  const studioInstance = crypto.randomUUID();
   let absDeckPath = path.resolve(options.deckPath);
   let workspaceDir = options.workspaceDir
     ? path.resolve(options.workspaceDir)
@@ -915,7 +917,7 @@ export async function startStudioServer(
           'Cache-Control': 'no-cache, no-transform',
           Connection: 'keep-alive',
         });
-        res.write(`data: ${JSON.stringify({ type: 'connected', ts: Date.now() })}\n\n`);
+        res.write(`data: ${JSON.stringify({ type: 'connected', instance: studioInstance, ts: Date.now() })}\n\n`);
         sseClients.add(res);
         const cleanup = () => {
           sseClients.delete(res);
@@ -1121,18 +1123,11 @@ export async function startStudioServer(
       // =======================================================================
       if (req.method === 'GET' && url.pathname === '/api/radar') {
         const category = url.searchParams.get('category') || 'all';
-        const limit = Number(url.searchParams.get('limit')) || 12;
+        const language = url.searchParams.get('lang') || 'zh-CN';
+        const limit = Math.floor(Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 12)));
         const week = getCurrentWeekString();
-        try {
-          const items = await runTrendRadar({
-            category,
-            limit,
-          });
-          sendJson(res, 200, { ok: true, week, count: items.length, items });
-        } catch {
-          const items = CURATED_TREND_FIXTURES.slice(0, limit);
-          sendJson(res, 200, { ok: true, week, count: items.length, items });
-        }
+        const items = await runRecentNews(category, language, limit);
+        sendJson(res, 200, { ok: true, week, count: items.length, items, checkedAt: new Date().toISOString() });
         return;
       }
 
@@ -1197,10 +1192,11 @@ export async function startStudioServer(
         }
         if (!targetItem) {
           const items = await runTrendRadar({ limit: 50 }).catch(() => CURATED_TREND_FIXTURES);
-          targetItem = items.find((it) => it.id === itemId) || items[0] || CURATED_TREND_FIXTURES[0];
+          targetItem = itemId ? items.find((it) => it.id === itemId) : items[0];
         }
 
-        const { deckMarkdown, template, aspectRatio, title } = generateDeckFromRadarItem(targetItem as any, {
+        if (!targetItem) throw new HttpError(404, '找不到该条素材，请刷新雷达后重试');
+        const { deckMarkdown, template, aspectRatio, title } = generateDeckFromRadarItem(targetItem, {
           template: customTemplate,
           aspectRatio: customAspect as '3:4' | '16:9' | undefined,
         });
@@ -1893,8 +1889,10 @@ export async function startStudioServer(
           }
         }
 
-        await fs.writeFile(targetAbsPath, String(body.rawMarkdown || ''), 'utf8');
-        sendJson(res, 200, { ok: true, deckPath: targetAbsPath, workspaceDir: targetWs });
+        const rawMarkdown = String(body.rawMarkdown || '');
+        await fs.writeFile(targetAbsPath, rawMarkdown, 'utf8');
+        const rawMarkdownHash = crypto.createHash('sha256').update(rawMarkdown).digest('hex');
+        sendJson(res, 200, { ok: true, deckPath: targetAbsPath, workspaceDir: targetWs, rawMarkdownHash });
         return;
       }
 

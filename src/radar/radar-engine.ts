@@ -9,6 +9,7 @@ export interface RadarQueryOptions {
   timeoutMs?: number;
   apiBase?: string;
   minAuthenticity?: number;
+  liveOnly?: boolean;
 }
 
 export interface DeckGenerationOptions {
@@ -551,7 +552,7 @@ function parseRssXml(xml: string, sourceLabel: string): RadarItem[] {
     const block = match[1];
     const title = extractXmlTag(block, 'title');
     const link = extractXmlTag(block, 'link') || extractXmlTag(block, 'guid');
-    const pubDate = extractXmlTag(block, 'pubDate') || new Date().toISOString();
+    const pubDate = extractXmlTag(block, 'pubDate') || extractXmlTag(block, 'dc:date');
     const desc = extractXmlTag(block, 'description');
     if (title && link) {
       const cleanTitle = cleanCdata(title);
@@ -560,6 +561,7 @@ function parseRssXml(xml: string, sourceLabel: string): RadarItem[] {
       items.push({
         id: `${sourceLabel}:${link}`,
         source: sourceLabel,
+        sourceKind: 'rss',
         title: cleanTitle,
         url: cleanCdata(link),
         publishedAt: safeIsoDate(pubDate),
@@ -580,7 +582,7 @@ function parseRssXml(xml: string, sourceLabel: string): RadarItem[] {
       const linkMatch = block.match(/<link[^>]+href=["']([^"']+)["']/i);
       const link = linkMatch ? linkMatch[1] : extractXmlTag(block, 'id');
       const updated =
-        extractXmlTag(block, 'updated') || extractXmlTag(block, 'published') || new Date().toISOString();
+        extractXmlTag(block, 'published') || extractXmlTag(block, 'updated');
       const summary = extractXmlTag(block, 'summary') || extractXmlTag(block, 'content');
       if (title && link) {
         const cleanTitle = cleanCdata(title);
@@ -589,6 +591,7 @@ function parseRssXml(xml: string, sourceLabel: string): RadarItem[] {
         items.push({
           id: `${sourceLabel}:${link}`,
           source: sourceLabel,
+          sourceKind: 'rss',
           title: cleanTitle,
           url: cleanCdata(link),
           publishedAt: safeIsoDate(updated),
@@ -618,9 +621,9 @@ function stripTags(html: string): string {
   return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function safeIsoDate(input: string): string {
-  const d = new Date(input);
-  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+function safeIsoDate(input?: string): string {
+  const date = new Date(input || '');
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString();
 }
 
 export function parseFeedXml(xml: string, sourceLabel = 'rss'): RadarItem[] {
@@ -674,7 +677,7 @@ async function fetchHackerNewsTop(limit: number, timeoutMs: number): Promise<Rad
           category: 'ai-tech',
           title: data.title,
           url: data.url || `https://news.ycombinator.com/item?id=${data.id}`,
-          publishedAt: data.time ? new Date(data.time * 1000).toISOString() : new Date().toISOString(),
+          publishedAt: data.time ? new Date(data.time * 1000).toISOString() : '',
           score: data.score,
           hotness: `${data.score || 100} pts`,
           author: data.by ? `@${data.by}` : undefined,
@@ -870,7 +873,7 @@ async function fetchRedditDiscussions(limit: number, timeoutMs: number): Promise
         category: 'real-discussion',
         title,
         url: data?.permalink ? `https://reddit.com${data.permalink}` : 'https://reddit.com/r/LocalLLaMA',
-        publishedAt: data?.created_utc ? new Date(data.created_utc * 1000).toISOString() : new Date().toISOString(),
+        publishedAt: data?.created_utc ? new Date(data.created_utc * 1000).toISOString() : '',
         summary: summary || undefined,
         redditComments: data?.num_comments || 0,
         score: data?.score || 100,
@@ -916,7 +919,6 @@ export function filterRadarItems(
       res = res.filter(
         (item) =>
           item.sourceKind === 'x' ||
-          (item.source || '').toLowerCase().includes('x') ||
           (item.source || '').toLowerCase().includes('twitter')
       );
     } else {
@@ -954,7 +956,7 @@ export async function runTrendRadar(options: RadarQueryOptions = {}): Promise<Ra
 
   // 1. Attempt to fetch remote syndicated radar endpoint (https://aimake.cc/api/radar.json)
   const remoteApi = options.apiBase || process.env.AIMAKE_RADAR_API || 'https://aimake.cc/api/radar.json';
-  if (!options.sources && !options.keywords) {
+  if (!options.liveOnly && !options.sources && !options.keywords) {
     try {
       const res = await fetchWithTimeout(remoteApi, Math.min(timeoutMs, 1600));
       if (res.ok) {
@@ -980,6 +982,7 @@ export async function runTrendRadar(options: RadarQueryOptions = {}): Promise<Ra
     sources.map(async (src) => {
       try {
         if (src === 'x') {
+          if (options.liveOnly) return;
           const xItems = CURATED_TREND_FIXTURES.filter((f) => f.source === 'X / Twitter' || f.sourceKind === 'x');
           collected.push(...xItems);
         } else if (src === 'polymarket') {
@@ -1001,13 +1004,14 @@ export async function runTrendRadar(options: RadarQueryOptions = {}): Promise<Ra
           ]);
           collected.push(...zhihu, ...kr36);
         } else if (src === 'rss' && options.rssUrls) {
-          for (const feedUrl of options.rssUrls) {
+          await Promise.allSettled(options.rssUrls.map(async (feedUrl) => {
             const res = await fetchWithTimeout(feedUrl, timeoutMs);
-            if (res.ok) {
-              const xml = await res.text();
-              collected.push(...parseRssXml(xml, new URL(feedUrl).hostname));
-            }
-          }
+            if (!res.ok) return;
+            const host = new URL(feedUrl).hostname;
+            const name = host === 'www.ithome.com' ? 'IT之家' :
+              host === 'news.google.com' ? 'Google 新闻' : host;
+            collected.push(...parseRssXml(await res.text(), name));
+          }));
         }
       } catch {
         // Gracefully continue
@@ -1017,7 +1021,7 @@ export async function runTrendRadar(options: RadarQueryOptions = {}): Promise<Ra
 
   // Always merge with curated fixtures so users always have rich inspiration
   const seenIds = new Set(collected.map((c) => c.id));
-  for (const fixture of CURATED_TREND_FIXTURES) {
+  for (const fixture of options.liveOnly ? [] : CURATED_TREND_FIXTURES) {
     if (!seenIds.has(fixture.id)) {
       collected.push(fixture);
       seenIds.add(fixture.id);
@@ -1036,6 +1040,39 @@ export async function runTrendRadar(options: RadarQueryOptions = {}): Promise<Ra
     filtered = filtered.filter((i) => (i.authenticityScore ?? 0) >= options.minAuthenticity!);
   }
   return filtered.slice(0, limit);
+}
+
+const CHINESE_NEWS_FEEDS = [
+  'https://www.ithome.com/rss/',
+  'https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=zh-CN&gl=CN&ceid=CN:zh-Hans',
+];
+
+export function rankRecentNews(items: RadarItem[], language: string, now = Date.now()): RadarItem[] {
+  const oldest = now - 3 * 24 * 60 * 60 * 1000;
+  const byUrl = new Map<string, RadarItem>();
+  for (const item of items) {
+    const published = Date.parse(item.publishedAt);
+    if (!item.title || !/^https?:\/\//i.test(item.url) || !(published >= oldest && published <= now)) continue;
+    const previous = byUrl.get(item.url);
+    if (!previous || published > Date.parse(previous.publishedAt)) byUrl.set(item.url, item);
+  }
+  const prefersChinese = /^zh(?:-|$)/i.test(language);
+  return [...byUrl.values()].sort((a, b) => {
+    const chineseFirst = prefersChinese ? Number(/\p{Script=Han}/u.test(b.title)) - Number(/\p{Script=Han}/u.test(a.title)) : 0;
+    return chineseFirst || Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
+  });
+}
+
+export async function runRecentNews(category: string, language: string, limit: number): Promise<RadarItem[]> {
+  if (category === 'x') return [];
+  const items = await runTrendRadar({
+    sources: category === 'real-discussion' ? ['hackernews'] :
+      category === 'dev' ? ['github'] : ['rss', 'hackernews'],
+    rssUrls: CHINESE_NEWS_FEEDS,
+    liveOnly: true,
+    limit: 120,
+  });
+  return rankRecentNews(items, language).slice(0, limit);
 }
 
 /**

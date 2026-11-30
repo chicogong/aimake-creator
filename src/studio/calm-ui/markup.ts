@@ -47,7 +47,7 @@ export const CALM_STUDIO_MARKUP = `
         <span>灵感雷达</span>
       </button>
 
-      <button class="btn" id="btn-open-gallery" title="浏览 36 套高颜值视觉风格与 2026 时事范例，一键做同款">
+      <button class="btn" id="btn-open-gallery" title="浏览视觉风格和示例作品">
         ${lucideIcon('layoutGrid')}
         <span>风格与同款</span>
       </button>
@@ -344,6 +344,11 @@ export const CALM_STUDIO_MARKUP = `
               </details>
             </section>
 
+            <section class="delivery-section" aria-labelledby="delivery-social-title">
+              <h4 id="delivery-social-title">社交媒体</h4>
+              <a class="btn btn-sm" id="btn-compose-x" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">在 X 撰写</a>
+            </section>
+
             <details class="delivery-section delivery-capcut">
               <summary>剪映 / CapCut 草稿</summary>
               <p class="delivery-note" id="capcut-install-badge">检查剪映…</p>
@@ -415,9 +420,11 @@ export const CALM_STUDIO_MARKUP = `
           </div>
 
           <div id="polish-panel-source" style="display:none;">
-            <textarea class="code-editor" id="markdown-editor" spellcheck="false"></textarea>
+            <textarea class="code-editor" id="markdown-editor" aria-label="Markdown 源码" spellcheck="false"></textarea>
             <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
               <div>
+                <button class="btn" id="btn-markdown-undo" title="撤回（⌘Z / Ctrl+Z）">撤回</button>
+                <button class="btn" id="btn-markdown-redo" title="重做（⇧⌘Z / Ctrl+Y）">重做</button>
                 <button class="btn" id="btn-import-cover">插入封面图</button>
                 <input type="file" id="cover-image-file" accept=".jpg,.jpeg,.png" hidden />
               </div>
@@ -537,6 +544,7 @@ export const CALM_STUDIO_MARKUP = `
     <fieldset>
       <legend>外观</legend>
       <label><input type="radio" name="studio-appearance" value="light" />浅色</label>
+      <label><input type="radio" name="studio-appearance" value="paper" />暖纸色</label>
       <label><input type="radio" name="studio-appearance" value="dark" />深色</label>
       <label><input type="radio" name="studio-appearance" value="system" />跟随系统</label>
     </fieldset>
@@ -632,7 +640,7 @@ export const CALM_STUDIO_MARKUP = `
       <div class="segmented-tabs" id="gallery-mode-tabs">
         <button class="seg-tab active" data-gallery-tab="templates">全部模板（<span id="gallery-total-badge">36</span>）</button>
         <button class="seg-tab" data-gallery-tab="radar">实时灵感雷达（<span id="radar-total-badge">16</span>）</button>
-        <button class="seg-tab" data-gallery-tab="trending">2026 时事范例（<span id="trending-total-badge">6</span>）</button>
+        <button class="seg-tab" data-gallery-tab="trending">示例作品（<span id="trending-total-badge">6</span>）</button>
         <button class="seg-tab" data-gallery-tab="packs">行业套件（<span id="packs-total-badge">7</span>）</button>
       </div>
 
@@ -670,20 +678,20 @@ export const CALM_STUDIO_MARKUP = `
 
       <!-- Tab 4: Live Inspiration Radar (实时灵感雷达) -->
       <div id="gallery-panel-radar" style="display:none;">
-        <p style="margin:0 0 14px;font-size:12.5px;color:var(--ink-secondary);line-height:1.55;">
-          聚合全球 X/Twitter、GitHub Trending、知乎、36Kr 实时热点事实。点击卡片右下角<strong>「一键制作」</strong>，系统自动匹配最佳模板并在 1 秒内生成完整文稿。
-        </p>
         <div class="filter-bar" style="margin-bottom:14px;">
           <div class="chip-row" id="radar-category-chips">
-            <button class="filter-chip active" data-radar-cat="all">全网热点</button>
-            <button class="filter-chip" data-radar-cat="real-discussion">🎯 真实讨论 (last30days)</button>
-            <button class="filter-chip" data-radar-cat="prediction">📈 预测市场</button>
-            <button class="filter-chip" data-radar-cat="x">𝕏 前沿爆款</button>
-            <button class="filter-chip" data-radar-cat="ai-tech">AI & 科技</button>
-            <button class="filter-chip" data-radar-cat="social">社交热榜</button>
-            <button class="filter-chip" data-radar-cat="creative">创作者经济</button>
-            <button class="filter-chip" data-radar-cat="dev">开发者开源</button>
+            <button class="filter-chip active" data-radar-cat="all">近期新闻</button>
+            <button class="filter-chip" data-radar-cat="real-discussion">社区讨论</button>
+            <button class="filter-chip" data-radar-cat="dev">新开源项目</button>
+            <button class="filter-chip" data-radar-cat="x">X</button>
           </div>
+          <select id="radar-language" aria-label="推荐语言" class="search-input">
+            <option value="zh-CN">中文优先</option>
+            <option value="all">全部语言</option>
+          </select>
+          <button class="btn btn-sm" id="btn-refresh-radar">刷新</button>
+          <a class="btn btn-sm" href="https://x.com/" target="_blank" rel="noopener noreferrer">打开 X</a>
+          <span id="radar-status" class="delivery-note" role="status"></span>
         </div>
         <div class="radar-grid" id="gallery-radar-grid"></div>
       </div>

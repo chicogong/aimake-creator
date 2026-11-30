@@ -190,7 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let stored = UserDefaults.standard.string(forKey: Self.appearanceKey) ?? "light"
-        if ["system", "light", "dark"].contains(stored) {
+        if ["system", "light", "paper", "dark"].contains(stored) {
             appearanceMode = stored
         }
         setupMainMenu()
@@ -1333,7 +1333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func applyNativeAppearance(_ mode: String) {
         let appearance: NSAppearance?
         switch mode {
-        case "light":
+        case "light", "paper":
             appearance = NSAppearance(named: .aqua)
         case "dark":
             appearance = NSAppearance(named: .darkAqua)
@@ -1346,10 +1346,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     private func handleSetAppearance(requestId: String, mode: String) {
-        guard ["system", "light", "dark"].contains(mode) else {
+        guard ["system", "light", "paper", "dark"].contains(mode) else {
             replyToWeb(id: requestId, payload: [
                 "ok": false,
-                "error": "Unsupported appearance mode: \(mode). Expected system, light, or dark.",
+                "error": "Unsupported appearance mode: \(mode). Expected system, light, paper, or dark.",
             ])
             return
         }
@@ -1859,6 +1859,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     // MARK: - WKNavigationDelegate & Automated Self-Test
+
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if navigationAction.targetFrame == nil,
+           navigationAction.navigationType == .linkActivated,
+           let url = navigationAction.request.url,
+           ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+           url.host != nil {
+            NSWorkspace.shared.open(url)
+        }
+        return nil
+    }
 
     func webView(
         _ webView: WKWebView,

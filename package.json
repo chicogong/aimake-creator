@@ -51,6 +51,7 @@
   "scripts": {
     "aimake": "tsx src/cli.ts",
     "build": "tsc --noEmit && tsup src/cli.ts src/index.ts --format esm --dts --clean",
+    "desktop:dev": "tsx watch src/cli.ts studio --port 4319 --no-open",
     "desktop:build": "pnpm build && node scripts/build-macos-app.mjs",
     "desktop:dmg": "pnpm build && node scripts/build-macos-dmg.mjs",
     "desktop:open": "open dist-desktop/Aimake.app",

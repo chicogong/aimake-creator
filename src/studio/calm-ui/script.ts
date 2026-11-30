@@ -14,6 +14,9 @@ export const CALM_STUDIO_SCRIPT = `
     if (!val || typeof val !== 'object') return '';
     return val[preferred || 'zh'] || val.zh || val['zh-CN'] || val.en || Object.values(val)[0] || '';
   };
+  const markdownEditor = $('markdown-editor');
+  const devSession = new URLSearchParams(location.search).get('dev') === '1';
+  let devServerInstance;
   const emptyExportPreview = $('export-preview-stage').innerHTML;
   const LOCALE_LABELS = { 'zh-CN': '中文', en: 'EN', ja: '日本語', ko: '한국어' };
 
@@ -95,7 +98,7 @@ export const CALM_STUDIO_SCRIPT = `
   let appearanceChanged = false;
 
   function applyAppearance(mode, persist = true) {
-    const appearance = ['light', 'dark', 'system'].includes(mode) ? mode : 'light';
+    const appearance = ['light', 'paper', 'dark', 'system'].includes(mode) ? mode : 'light';
     state.appearance = appearance;
     document.documentElement.dataset.theme = appearance;
     document.querySelectorAll('input[name="studio-appearance"]').forEach((input) => {
@@ -227,6 +230,10 @@ export const CALM_STUDIO_SCRIPT = `
     if (aspectLabel && state.deck && state.deck.frontmatter) {
       aspectLabel.textContent = state.deck.frontmatter.aspect || '16:9';
     }
+
+    const headline = state.deck?.frontmatter?.title || slides[0]?.title || '';
+    const composeText = Array.from(headline).slice(0, 130).join('');
+    $('btn-compose-x').href = 'https://x.com/intent/tweet?' + new URLSearchParams({ text: composeText });
 
     const statusDeck = $('status-deck-name');
     if (statusDeck) {
@@ -449,10 +456,6 @@ export const CALM_STUDIO_SCRIPT = `
     const aspectLabel = $('active-aspect-label');
     if (aspectLabel) aspectLabel.textContent = aspect;
 
-    const mdEditor = $('markdown-editor');
-    if (mdEditor && document.activeElement !== mdEditor) {
-      mdEditor.value = state.rawMarkdown || '';
-    }
     renderSlidePills();
 
     const slides = (state.deck && state.deck.slides) || [];
@@ -567,66 +570,54 @@ export const CALM_STUDIO_SCRIPT = `
     }
   }
 
+  let radarRequest = 0;
   async function fetchAndRenderRadar(category) {
     const cat = category || 'all';
     state.radarCategory = cat;
+    const request = ++radarRequest;
     const grid = $('gallery-radar-grid');
-    if (!grid) return;
-    if (!state.radar || state.radar.length === 0 || cat !== 'all') {
-      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--ink-secondary);"><span class="live-dot" style="display:inline-block;margin-right:8px;"></span>正在连接灵感雷达，聚合全网最新热点…</div>';
-      try {
-        const res = await apiJson('/api/radar?category=' + encodeURIComponent(cat) + '&limit=16');
-        state.radar = res.items || [];
-      } catch (err) {
-        // Fallback gracefully
+    const status = $('radar-status');
+    const language = $('radar-language').value;
+    status.textContent = '正在更新…';
+    grid.innerHTML = '';
+    try {
+      const query = new URLSearchParams({ category: cat, lang: language, limit: '16' });
+      const res = await apiJson('/api/radar?' + query);
+      if (request !== radarRequest) return;
+      const items = res.items || [];
+      state.radar = items;
+      $('radar-total-badge').textContent = String(items.length);
+      status.textContent = '最近检查 ' + new Date(res.checkedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+      if (!items.length) {
+        grid.textContent = cat === 'x' ? 'X 需要官方账号连接。可打开 X，再将原帖链接添加到素材库。' : '暂未获取到近 3 天有发布日期的新闻。';
+        return;
+      }
+      grid.innerHTML = items.map((item) =>
+        '<article class="radar-card"><div class="radar-card-head"><span class="radar-badge-source">' +
+        esc(item.source) + '</span><time datetime="' + esc(item.publishedAt) + '">' +
+        esc(new Date(item.publishedAt).toLocaleString('zh-CN', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'})) +
+        '</time></div><h4 class="radar-title">' + esc(item.title) + '</h4><p class="radar-summary">' +
+        esc(item.summary || '') + '</p><div class="radar-card-foot"><a class="btn btn-sm" href="' +
+        esc(item.url) + '" target="_blank" rel="noopener noreferrer">看原文</a>' +
+        '<button class="btn btn-sm" data-radar-make="' + esc(item.id) + '">生成草稿</button></div></article>'
+      ).join('');
+    } catch (err) {
+      if (request === radarRequest) {
+        state.radar = [];
+        $('radar-total-badge').textContent = '0';
+        status.textContent = '更新失败';
+        grid.textContent = err.message;
       }
     }
-    const items = (state.radar || []).filter((it) => {
-      if (cat === 'all' || cat === 'trending') return true;
-      if (cat === 'x') return (it.source || '').includes('X') || (it.source || '').includes('Twitter');
-      if (cat === 'real-discussion') {
-        return (it.category === 'real-discussion') ||
-          (it.source || '').toLowerCase().includes('reddit') ||
-          (it.source || '').includes('论坛') ||
-          (it.source || '').includes('讨论') ||
-          (it.hotness || '').includes('讨论') ||
-          (it.hotness || '').includes('Comments') ||
-          (it.id || '').includes('reddit');
-      }
-      if (cat === 'prediction') {
-        return (it.category === 'prediction') ||
-          (it.source || '').toLowerCase().includes('polymarket') ||
-          (it.source || '').includes('预测') ||
-          (it.hotness || '').includes('%') ||
-          (it.id || '').includes('poly');
-      }
-      return (it.category || 'ai-tech') === cat;
-    });
-    const badge = $('radar-total-badge');
-    if (badge) badge.textContent = String(items.length);
-
-    if (items.length === 0) {
-      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--ink-muted);">暂无匹配热点素材</div>';
-      return;
-    }
-
-    grid.innerHTML = items.map((it) => {
-      return (
-        '<div class="radar-card" data-radar-id="' + esc(it.id) + '">' +
-        '<div class="radar-card-head">' +
-        '<span class="radar-badge-source">' + esc(it.source) + '</span>' +
-        '<span class="radar-badge-hot">' + esc(it.hotness || '前沿') + '</span>' +
-        '</div>' +
-        '<h4 class="radar-title">' + esc(it.title) + '</h4>' +
-        '<p class="radar-summary">' + esc(it.summary || '') + '</p>' +
-        '<div class="radar-card-foot">' +
-        '<span class="radar-template-tag">建议: ' + esc(it.suggestedTemplate || 'apple-bento-launch') + ' (' + esc(it.suggestedAspectRatio || '3:4') + ')</span>' +
-        '<button class="btn-radar-make" data-radar-make="' + esc(it.id) + '">一键制作</button>' +
-        '</div>' +
-        '</div>'
-      );
-    }).join('');
   }
+
+  $('btn-refresh-radar').addEventListener('click', () => fetchAndRenderRadar(state.radarCategory));
+  $('radar-language').addEventListener('change', () => fetchAndRenderRadar(state.radarCategory));
+  setInterval(() => {
+    if (!document.hidden && state.galleryTab === 'radar' && $('drawer-gallery').classList.contains('open')) {
+      fetchAndRenderRadar(state.radarCategory);
+    }
+  }, 5 * 60 * 1000);
 
   function renderGallery() {
     const templatesAll = state.market.templates || state.templates || [];
@@ -767,7 +758,6 @@ export const CALM_STUDIO_SCRIPT = `
     state.deck = data.deck;
     state.rawMarkdown = data.rawMarkdown;
     state.rawMarkdownHash = data.rawMarkdownHash;
-    state.editorBaseHash = data.rawMarkdownHash;
     state.templates = data.templates || [];
     state.activeManifest = data.activeManifest;
     if (state.workspaceDir !== (data.workspaceDir || '')) {
@@ -776,9 +766,14 @@ export const CALM_STUDIO_SCRIPT = `
     }
     state.workspaceDir = data.workspaceDir || '';
     state.activeDeckRel = data.activeDeckRel || '';
-    state.editorWorkspaceDir = data.workspaceDir || '';
-    state.editorDeckRel = data.activeDeckRel || '';
-    state.editorInitialContent = data.rawMarkdown || '';
+    const sameEditorTarget = state.editorWorkspaceDir === state.workspaceDir && state.editorDeckRel === state.activeDeckRel;
+    if (!sameEditorTarget || markdownEditor.value === state.editorInitialContent) {
+      state.editorWorkspaceDir = state.workspaceDir;
+      state.editorDeckRel = state.activeDeckRel;
+      state.editorBaseHash = data.rawMarkdownHash;
+      state.editorInitialContent = data.rawMarkdown || '';
+      if (markdownEditor.value !== state.editorInitialContent) markdownEditor.value = state.editorInitialContent;
+    }
     if (data.workspace) state.workspace = data.workspace;
     renderDockMeta();
     renderSidebar();
@@ -877,7 +872,18 @@ export const CALM_STUDIO_SCRIPT = `
     es.onmessage = async (ev) => {
       try {
         const msg = JSON.parse(ev.data);
-        if (msg.type === 'connected') return;
+        if (msg.type === 'connected') {
+          const serverChanged = devServerInstance && devServerInstance !== msg.instance;
+          devServerInstance = msg.instance;
+          if (devSession && serverChanged) {
+            if (markdownEditor.value === state.editorInitialContent) {
+              location.reload();
+            } else {
+              showToast('界面代码已更新。保存当前源码后刷新窗口。');
+            }
+          }
+          return;
+        }
         if (msg.type === 'deck-changed' || msg.type === 'stage-focus') {
           await refreshState(true);
           await refreshWorkspaceAndEcosystem();
@@ -936,9 +942,9 @@ export const CALM_STUDIO_SCRIPT = `
   // Command Palette (⌘K)
   function getCommands() {
     return [
-      { label: '打开灵感雷达（实时热点 · 一键制作）', kbd: 'RADAR', run: () => { switchGalleryTab('radar'); openDrawer('drawer-gallery', 'stage'); } },
+      { label: '打开灵感雷达', kbd: 'RADAR', run: () => { switchGalleryTab('radar'); openDrawer('drawer-gallery', 'stage'); } },
       { label: '浏览 36 套视觉风格画廊 · 一键做同款', kbd: 'G', run: () => { switchGalleryTab('templates'); openDrawer('drawer-gallery', 'stage'); } },
-      { label: '打开时事热点范例（6 套精选成品）', kbd: 'HOT', run: () => { switchGalleryTab('trending'); openDrawer('drawer-gallery', 'stage'); } },
+      { label: '打开示例作品', kbd: 'HOT', run: () => { switchGalleryTab('trending'); openDrawer('drawer-gallery', 'stage'); } },
       { label: '协同创作（选择终端或图形工具）', kbd: 'A', run: () => togglePopover('popover-ai') },
       { label: '新建创作作品', kbd: '⌘N', run: () => { openModal('modal-new-deck'); setTimeout(() => $('new-deck-title').focus(), 20); } },
       { label: '多模态导出（公众号 / 高清图 / PDF / PPTX / 口播 MP4）', kbd: 'E', run: () => openDrawer('drawer-export', 'deliver') },
@@ -2565,13 +2571,15 @@ export const CALM_STUDIO_SCRIPT = `
       const btn = e.target.closest('[data-radar-make]');
       if (!btn) return;
       const id = btn.getAttribute('data-radar-make');
+      const item = state.radar.find((entry) => entry.id === id);
+      if (!item) return;
       const origText = btn.textContent;
       btn.disabled = true;
       btn.textContent = '生成中…';
       try {
         const res = await apiJson('/api/radar/make', {
           method: 'POST',
-          body: JSON.stringify({ id }),
+          body: JSON.stringify({ id, item }),
         });
         state.activeSlideIndex = 0;
         await refreshState(true);
@@ -2705,6 +2713,20 @@ export const CALM_STUDIO_SCRIPT = `
     }
   });
 
+  function editMarkdownHistory(action) {
+    markdownEditor.focus();
+    document.execCommand(action);
+  }
+  $('btn-markdown-undo').addEventListener('click', () => editMarkdownHistory('undo'));
+  $('btn-markdown-redo').addEventListener('click', () => editMarkdownHistory('redo'));
+  markdownEditor.addEventListener('keydown', (event) => {
+    if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    event.preventDefault();
+    editMarkdownHistory(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+  });
+
   const coverInput = $('cover-image-file');
   const coverButton = $('btn-import-cover');
   if (coverButton && coverInput) {
@@ -2738,7 +2760,9 @@ export const CALM_STUDIO_SCRIPT = `
         }
         const alt = file.name.replace(/\\.[^.]+$/, '').replace(/[\\[\\]\\r\\n]/g, ' ');
         editor.focus();
-        editor.setRangeText('\\n![' + alt + '](' + saved.relativePath + ')\\n', start, end, 'end');
+        editor.setSelectionRange(start, end);
+        const reference = '\\n![' + alt + '](' + saved.relativePath + ')\\n';
+        if (!document.execCommand('insertText', false, reference)) editor.setRangeText(reference, start, end, 'end');
         showToast('图片已加入源码，保存后查看封面');
       } catch (err) {
         showToast('插入封面图失败：' + err.message);
@@ -2790,39 +2814,38 @@ export const CALM_STUDIO_SCRIPT = `
     });
   }
 
-  $('btn-save-source').addEventListener('click', async () => {
+  const saveSourceButton = $('btn-save-source');
+  saveSourceButton.addEventListener('click', async () => {
+    const draft = {
+      rawMarkdown: markdownEditor.value,
+      deckRel: state.editorDeckRel,
+      workspaceDir: state.editorWorkspaceDir,
+      baseHash: state.editorBaseHash || state.rawMarkdownHash,
+    };
+    const save = (force = false) => apiJson('/api/markdown', {
+      method: 'POST',
+      body: JSON.stringify({ ...draft, force }),
+    });
+    saveSourceButton.disabled = true;
     try {
-      await apiJson('/api/markdown', {
-        method: 'POST',
-        body: JSON.stringify({
-          rawMarkdown: $('markdown-editor').value,
-          deckRel: state.editorDeckRel || state.activeDeckRel || state.deckRel,
-          workspaceDir: state.editorWorkspaceDir || state.workspaceDir,
-          baseHash: state.editorBaseHash || state.rawMarkdownHash,
-        }),
-      });
-      state.editorInitialContent = $('markdown-editor').value;
+      let written;
+      try {
+        written = await save();
+      } catch (err) {
+        if (!err.message?.includes('外部被修改')) throw err;
+        if (!confirm('目标文件已被外部修改，是否强制保存覆盖？')) return;
+        written = await save(true);
+      }
+      if (state.editorDeckRel === draft.deckRel && state.editorWorkspaceDir === draft.workspaceDir) {
+        state.editorInitialContent = draft.rawMarkdown;
+        state.editorBaseHash = written.rawMarkdownHash;
+      }
       await refreshState(true);
       showToast('已保存 .deck.md 源码');
     } catch (err) {
-      if (err.message && err.message.includes('外部被修改')) {
-        if (confirm('目标文件已被外部修改，是否强制保存覆盖？')) {
-          await apiJson('/api/markdown', {
-            method: 'POST',
-            body: JSON.stringify({
-              rawMarkdown: $('markdown-editor').value,
-              deckRel: state.editorDeckRel || state.activeDeckRel || state.deckRel,
-              workspaceDir: state.editorWorkspaceDir || state.workspaceDir,
-              force: true,
-            }),
-          });
-          state.editorInitialContent = $('markdown-editor').value;
-          await refreshState(true);
-          showToast('已强制覆盖保存');
-          return;
-        }
-      }
       showToast('保存源码失败：' + err.message);
+    } finally {
+      saveSourceButton.disabled = false;
     }
   });
 

@@ -136,6 +136,7 @@ test('reads real Markdown and opens delivery in the workspace instead of overlay
     await page.locator('[data-loop-step="deliver"]').click();
     await expect(page.locator('.stage-wrap > #drawer-export')).toBeVisible();
     await expect(page.getByRole('heading', { name: '成品预览' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '在 X 撰写' })).toHaveAttribute('href', /^https:\/\/x\.com\/intent\/tweet\?text=/);
     await expect(page.locator('#export-fps')).toBeHidden();
     await page.getByText('视频参数', { exact: true }).click();
     await expect(page.locator('#export-fps')).toBeVisible();
@@ -186,6 +187,16 @@ test('imports a local cover photo into an editable portrait deck', async ({ page
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+e' : 'Control+e');
     const editor = page.locator('#markdown-editor');
     await editor.focus();
+    await editor.press('End');
+    const original = await editor.inputValue();
+    await page.keyboard.insertText(' 撤回验证');
+    await expect(editor).toHaveValue(/撤回验证/);
+    await editor.press('Control+z');
+    await expect(editor).toHaveValue(original);
+    await page.locator('#btn-markdown-redo').click();
+    await expect(editor).toHaveValue(/撤回验证/);
+    await page.locator('#btn-markdown-undo').click();
+    await expect(editor).toHaveValue(original);
     await editor.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
     const photo = path.resolve('examples/desk-lighting/assets/lit-page.jpg');
     await page.locator('#cover-image-file').setInputFiles(photo);

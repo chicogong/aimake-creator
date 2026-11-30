@@ -183,7 +183,6 @@ export async function pollSubscription(
 
       // Preserve canonical capture date & timestamps
       for (const item of fetchedItems) {
-        if (!item.publishedAt) item.publishedAt = now;
         (item as any).capturedAt = now;
         (item as any).subscriptionId = subId;
       }

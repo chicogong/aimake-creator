@@ -93,6 +93,18 @@ export const CALM_STUDIO_CSS = `
     --radius-pill: 999px;
   }
 
+  :root[data-theme="paper"] {
+    --stage-bg: #eceae4;
+    --chrome-bg: #f6f5f0;
+    --sidebar-bg: #f5f4ef;
+    --surface: #fffefa;
+    --surface-elev: #fdfcf9;
+    --surface-subtle: #eeede7;
+    --ink: #141413;
+    --ink-secondary: #57554f;
+    --ink-muted: #6f6a61;
+  }
+
   @media (prefers-color-scheme: dark) {
     :root[data-theme="system"] {
       color-scheme: dark;
@@ -2022,6 +2034,21 @@ export const CALM_STUDIO_CSS = `
     box-shadow: var(--shadow-md);
     border-color: var(--accent);
   }
+  #gallery-panel-radar .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  #radar-language {
+    width: auto;
+    height: 29px;
+  }
+  .radar-card-head time {
+    font-size: 11px;
+    color: var(--ink-secondary);
+  }
+
   .radar-card-head {
     display: flex;
     align-items: center;

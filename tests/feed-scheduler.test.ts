@@ -1,3 +1,4 @@
+import { parseFeedXml, rankRecentNews } from '../src/radar/radar-engine.js';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -294,4 +295,17 @@ describe('T-21 / Issue #59: Persistent Feed Scheduler & Catch-Up Poller', () => 
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+});
+
+it('keeps real publication dates and ranks recent Chinese stories first', () => {
+  const now = Date.parse('2026-11-30T09:00:00Z');
+  const stories = parseFeedXml(`
+    <item><title>New phone</title><link>https://www.example.com/en</link><pubDate>2026-11-30T08:00:00Z</pubDate></item>
+    <item><title>中文科技新闻</title><link>https://www.example.com/zh</link><pubDate>2026-11-29T08:00:00Z</pubDate></item>
+    <item><title>无日期</title><link>https://www.example.com/missing</link></item>
+    <item><title>上个月的文章</title><link>https://www.example.com/old</link><pubDate>2026-10-01T08:00:00Z</pubDate></item>
+  `, 'Test feed');
+  expect(stories[2]?.publishedAt).toBe('');
+  expect(rankRecentNews(stories, 'zh-CN', now).map((story) => story.title)).toEqual(['中文科技新闻', 'New phone']);
+  expect(rankRecentNews(stories, 'all', now).map((story) => story.title)).toEqual(['New phone', '中文科技新闻']);
 });
