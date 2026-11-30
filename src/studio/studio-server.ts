@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { renderSourcePreview } from './source-preview.js';
 import type {
   AspectRatio,
   DeckDocument,
@@ -628,6 +629,10 @@ async function buildNormalizedWorkspacePayload(
       name: s.name,
       size: s.size,
       updatedAt: s.updatedAt,
+    })),
+    wikiPages: summary.wikiPages.map((entry) => ({
+      rel: entry.relativePath,
+      name: entry.name,
     })),
     briefs: summary.briefs.map((b) => ({
       rel: b.relativePath,
@@ -2067,6 +2072,21 @@ export async function startStudioServer(
       // =======================================================================
       // KNOWLEDGE WIKI & LWC GOVERNANCE
       // =======================================================================
+      if (req.method === 'GET' && url.pathname === '/api/workspace/source/preview') {
+        const rel = url.searchParams.get('rel') || '';
+        const normalized = path.posix.normalize(rel);
+        if (!/^(sources|wiki)\//.test(normalized) || !/\.(md|txt)$/i.test(normalized)) {
+          throw new HttpError(400, 'Markdown or text in sources/ or wiki/ is required');
+        }
+        const filePath = await resolveContainedExistingFile(workspaceDir, normalized);
+        if ((await fs.stat(filePath)).size > 2 * 1024 * 1024) {
+          throw new HttpError(413, '文件超过 2 MB，无法在这里预览');
+        }
+        const raw = await fs.readFile(filePath, 'utf8');
+        sendJson(res, 200, { ok: true, rel: normalized, html: renderSourcePreview(raw, /\.md$/i.test(normalized)) });
+        return;
+      }
+
       if (req.method === 'GET' && url.pathname === '/api/wiki/overview') {
         await initWikiVault(vaultDir);
         const rawMarkdown = await fs.readFile(absDeckPath, 'utf8');

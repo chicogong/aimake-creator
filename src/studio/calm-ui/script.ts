@@ -117,37 +117,30 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   function closeAllDrawers() {
+    const stage = document.querySelector('.stage-wrap');
+    const hadWorkspaceView = stage && stage.classList.contains('has-workspace-view');
     document.querySelectorAll('.drawer.open').forEach((el) => el.classList.remove('open'));
-    const bd = $('drawer-backdrop');
-    if (bd) bd.classList.remove('open');
-    setActiveLoopStep('stage');
+    if (stage) stage.classList.remove('has-workspace-view');
+    $('drawer-backdrop').classList.remove('open');
+    document.body.classList.remove('has-wide-drawer');
+    if (hadWorkspaceView) setActiveLoopStep('stage');
   }
 
   function openDrawer(drawerId, loopStep) {
-    closeAllPopovers();
-    document.querySelectorAll('.drawer.open').forEach((el) => el.classList.remove('open'));
     const target = $(drawerId);
-    const bd = $('drawer-backdrop');
-    if (target) {
-      target.classList.add('open');
-      if (target.classList.contains('wide')) {
-        document.body.classList.add('has-wide-drawer');
-      } else {
-        document.body.classList.remove('has-wide-drawer');
-      }
+    if (!target) return;
+    closeAllPopovers();
+    closeAllDrawers();
+    target.classList.add('open');
+    if (target.classList.contains('workspace-view')) {
+      document.querySelector('.stage-wrap').classList.add('has-workspace-view');
+      toggleChatPanel(false);
+    } else {
+      document.body.classList.toggle('has-wide-drawer', target.classList.contains('wide'));
+      $('drawer-backdrop').classList.add('open');
     }
-    if (bd) bd.classList.add('open');
     if (loopStep) setActiveLoopStep(loopStep);
     if (drawerId === 'drawer-export') checkCapCutStatus();
-  }
-
-  function closeAllDrawers() {
-    document.querySelectorAll('.drawer.open').forEach((el) => el.classList.remove('open'));
-    const cd = $('context-drawer');
-    if (cd) cd.classList.remove('open');
-    const bd = $('drawer-backdrop');
-    if (bd) bd.classList.remove('open');
-    document.body.classList.remove('has-wide-drawer');
   }
 
   function closeAllModals() {
@@ -368,51 +361,6 @@ export const CALM_STUDIO_SCRIPT = `
       }
     }
 
-    const PRESET_SOURCES_AND_KNOWLEDGE = [
-      {
-        name: '[[token-governance]]',
-        sub: '<=3000 Token 知识路由与防幻觉',
-        type: 'wiki',
-        badge: '知识路由',
-        rel: 'wiki/token-governance.md',
-      },
-      {
-        name: '[[audience-of-one]]',
-        sub: '个人软件觉醒：为一人而作的高密度工具',
-        type: 'wiki',
-        badge: '设计哲学',
-        rel: 'wiki/audience-of-one.md',
-      },
-      {
-        name: '[[vibe-coding-manifesto]]',
-        sub: '软件工程范式转移',
-        type: 'wiki',
-        badge: '范式转移',
-        rel: 'wiki/vibe-coding-manifesto.md',
-      },
-      {
-        name: '[[local-first-moat]]',
-        sub: '私有本地数据护城河',
-        type: 'wiki',
-        badge: '数据主权',
-        rel: 'wiki/local-first-moat.md',
-      },
-      {
-        name: 'karpathy-vibe-coding.x.md',
-        sub: 'X 4.8M+ 爆款推文',
-        type: 'source',
-        badge: '爆款情报',
-        rel: 'sources/karpathy-vibe-coding.x.md',
-      },
-      {
-        name: 'deepseek-r1-distill.md',
-        sub: '端侧开源模型长链思考',
-        type: 'source',
-        badge: '长链思考',
-        rel: 'sources/deepseek-r1-distill.md',
-      },
-    ];
-
     const PRESET_DELIVERABLES = [
       {
         title: '📕 小红书 3:4 超清卡片',
@@ -463,32 +411,19 @@ export const CALM_STUDIO_SCRIPT = `
 
     const sourceListEl = $('source-list');
     if (sourceListEl) {
-      const userSources = sources.map((s) => ({
-        name: s.name.replace(/\.md$/i, ''),
-        sub: s.rel,
-        type: 'source',
-        badge: '素材',
-        rel: s.rel,
-      }));
-      const userNames = new Set(userSources.map((s) => s.name.toLowerCase()));
-      const itemsToRender = [
-        ...PRESET_SOURCES_AND_KNOWLEDGE.filter((p) => {
-          const raw = p.name.replace(/[\[\]]/g, '').toLowerCase();
-          return !userNames.has(raw) && !userNames.has(p.name.toLowerCase());
-        }),
-        ...userSources,
+      const wikiPages = state.workspace && state.workspace.wikiPages || [];
+      const items = [
+        ...sources.map((entry) => ({ ...entry, label: '素材' })),
+        ...wikiPages.map((entry) => ({ ...entry, label: '知识笔记' })),
       ];
-      if (sc) sc.textContent = '(' + itemsToRender.length + ')';
-
-      sourceListEl.innerHTML = itemsToRender
-        .map((s) => (
-          '<button class="nav-item" data-open-wiki="1" data-wiki-entity="' + esc(s.name) + '" data-source-rel="' + esc(s.rel) + '">' +
-          '<span class="nav-item-main">' +
-          '<span class="nav-item-header-row"><span class="nav-item-title">' + esc(s.name) + '</span><span class="nav-item-badge">' + esc(s.badge) + '</span></span>' +
-          '<span class="nav-item-sub">' + esc(s.sub) + '</span>' +
-          '</span></button>'
-        ))
-        .join('');
+      if (sc) sc.textContent = '(' + items.length + ')';
+      sourceListEl.innerHTML = items.map((entry) =>
+        '<button class="nav-item" data-source-rel="' + esc(entry.rel) + '">' +
+        '<span class="nav-item-main"><span class="nav-item-header-row">' +
+        '<span class="nav-item-title">' + esc(entry.name.replace(/\.md$/i, '')) + '</span>' +
+        '<span class="nav-item-badge">' + entry.label + '</span></span>' +
+        '<span class="nav-item-sub">' + esc(entry.rel) + '</span></span></button>'
+      ).join('') || '<div class="nav-empty">暂无资料。用「采集」添加一份资料。</div>';
     }
 
     const exportListEl = $('export-list');
@@ -900,6 +835,7 @@ export const CALM_STUDIO_SCRIPT = `
     state.editorBaseHash = data.rawMarkdownHash;
     state.templates = data.templates || [];
     state.activeManifest = data.activeManifest;
+    if (state.workspaceDir !== (data.workspaceDir || '')) resetSourcePreview();
     state.workspaceDir = data.workspaceDir || '';
     state.activeDeckRel = data.activeDeckRel || '';
     state.editorWorkspaceDir = data.workspaceDir || '';
@@ -946,17 +882,44 @@ export const CALM_STUDIO_SCRIPT = `
     await loadChatConfig();
   }
 
+  let sourcePreviewRequest = 0;
+
+  function resetSourcePreview() {
+    sourcePreviewRequest++;
+    $('source-reader-path').textContent = '';
+    $('source-reader-content').textContent = '从左侧选择 Markdown 或文本资料。';
+    $('wiki-inspection').open = false;
+  }
+
+  async function showSourcePreview(rel) {
+    const request = ++sourcePreviewRequest;
+    const reader = $('source-reader-content');
+    $('source-reader-path').textContent = rel;
+    if (!/\.(md|txt)$/i.test(rel)) {
+      reader.textContent = '这里可以预览 Markdown 和纯文本。';
+      return;
+    }
+    reader.textContent = '正在读取资料…';
+    try {
+      const res = await apiJson('/api/workspace/source/preview?rel=' + encodeURIComponent(rel));
+      if (request === sourcePreviewRequest) reader.innerHTML = res.html;
+    } catch (err) {
+      if (request === sourcePreviewRequest) reader.textContent = '读取资料失败：' + err.message;
+    }
+  }
+
   async function refreshWikiOverview() {
     const box = $('wiki-summary-box');
     if (!box) return;
     try {
       const data = await apiJson('/api/wiki/overview');
-      const citations = data.citations || { totalCitations: 0, verifiedCount: 0 };
+      const counts = data.citations?.counts || {};
+      const verified = counts.verified || 0;
+      const total = verified + (counts.stale || 0) + (counts.unresolved || 0);
       box.innerHTML =
         '<div>知识节点：<strong>' + (data.graph ? data.graph.nodeCount : 0) + '</strong> 条（来源 ' +
         (data.graph ? data.graph.sourceCount : 0) + ' · 知识卡 ' + (data.graph ? data.graph.knowledgeCount : 0) + '）</div>' +
-        '<div>当前作品引用核验：<strong>' + citations.verifiedCount + ' / ' + citations.totalCitations + '</strong> 条已溯源</div>' +
-        '<div style="color:var(--ink-muted);margin-top:4px;">路径：' + esc(data.vaultDir || '') + '</div>';
+        '<div>当前作品引用：<strong>' + verified + ' / ' + total + '</strong> 页已核验</div>';
     } catch (err) {
       box.textContent = '读取知识库失败：' + err.message;
     }
@@ -1082,7 +1045,8 @@ export const CALM_STUDIO_SCRIPT = `
       const panel = $('polish-panel-' + name);
       if (panel) panel.style.display = name === tab ? 'block' : 'none';
     });
-    if (tab === 'wiki') refreshWikiOverview();
+    const titles = { humanize: '文字精修', intake: '添加素材', source: '源码编辑器', wiki: '资料库' };
+    $('polish-drawer-title').textContent = titles[tab];
   }
 
   function previewExportItem(rel, format, title, meta) {
@@ -1457,27 +1421,17 @@ export const CALM_STUDIO_SCRIPT = `
     });
   });
 
-  // Context & Sourcing Drawer
-  const btnToggleDrawer = $('btn-toggle-context-drawer');
-  const btnCloseDrawer = $('btn-close-context-drawer');
-  const contextDrawer = $('context-drawer');
-  if (btnToggleDrawer && contextDrawer) {
-    btnToggleDrawer.addEventListener('click', () => {
-      const willOpen = !contextDrawer.classList.contains('open');
+  function toggleContextView() {
+    if ($('context-drawer').classList.contains('open')) {
       closeAllDrawers();
-      if (willOpen) {
-        contextDrawer.classList.add('open');
-        const bd = $('drawer-backdrop');
-        if (bd) bd.classList.add('open');
-        refreshContextDrawer();
-      }
-    });
+    } else {
+      openDrawer('context-drawer', 'intake');
+      refreshContextDrawer();
+    }
   }
-  if (btnCloseDrawer && contextDrawer) {
-    btnCloseDrawer.addEventListener('click', () => {
-      closeAllDrawers();
-    });
-  }
+
+  $('btn-toggle-context-drawer').addEventListener('click', toggleContextView);
+  $('btn-close-context-drawer').addEventListener('click', closeAllDrawers);
 
   async function refreshContextDrawer() {
     const wikiCount = $('drawer-wiki-count');
@@ -1585,9 +1539,10 @@ export const CALM_STUDIO_SCRIPT = `
     btn.addEventListener('click', () => {
       const step = btn.getAttribute('data-loop-step');
       if (step === 'intake') {
-        openPolishTab('intake');
+        openPolishTab('wiki');
         openDrawer('drawer-polish', 'intake');
       } else if (step === 'author') {
+        closeAllDrawers();
         setActiveLoopStep('author');
         toggleChatPanel(true);
       } else if (step === 'stage') {
@@ -2259,17 +2214,7 @@ export const CALM_STUDIO_SCRIPT = `
     }
     if (mod && e.key.toLowerCase() === 'i') {
       e.preventDefault();
-      const cd = $('context-drawer');
-      const bd = $('drawer-backdrop');
-      if (cd) {
-        const willOpen = !cd.classList.contains('open');
-        closeAllDrawers();
-        if (willOpen) {
-          cd.classList.add('open');
-          if (bd) bd.classList.add('open');
-          refreshContextDrawer();
-        }
-      }
+      toggleContextView();
       return;
     }
     if (mod && (e.key === '\\\\' || e.code === 'Backslash')) {
@@ -2300,6 +2245,7 @@ export const CALM_STUDIO_SCRIPT = `
         target.getAttribute('role') === 'combobox');
 
     if (!isInput) {
+      if (document.querySelector('.stage-wrap.has-workspace-view')) return;
       if (e.key === 'ArrowLeft' || e.key === 'PageUp' || e.key === 'ArrowUp') {
         e.preventDefault();
         focusSlideInFrame(state.activeSlideIndex - 1);
@@ -2394,12 +2340,15 @@ export const CALM_STUDIO_SCRIPT = `
   });
 
   $('source-list').addEventListener('click', (e) => {
-    const item = e.target.closest('[data-open-wiki]');
+    const item = e.target.closest('[data-source-rel]');
     if (!item) return;
-    const wiki = item.getAttribute('data-wiki-entity');
-    if (wiki) showToast('已定位素材与知识：' + wiki);
     openPolishTab('wiki');
     openDrawer('drawer-polish', 'intake');
+    showSourcePreview(item.getAttribute('data-source-rel'));
+  });
+
+  $('wiki-inspection').addEventListener('toggle', (event) => {
+    if (event.currentTarget.open) refreshWikiOverview();
   });
 
   $('export-list').addEventListener('click', (e) => {
@@ -3104,6 +3053,7 @@ export const CALM_STUDIO_SCRIPT = `
       rawUrl.indexOf('step/author') >= 0 ||
       rawUrl.indexOf('pane/ai') >= 0
     ) {
+      closeAllDrawers();
       setActiveLoopStep('author');
       toggleChatPanel(true);
     } else if (

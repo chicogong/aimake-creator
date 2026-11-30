@@ -1637,6 +1637,76 @@ export const CALM_STUDIO_CSS = `
     padding: 16px 20px 28px;
   }
 
+  .stage-wrap.has-workspace-view {
+    background: var(--surface);
+  }
+  .stage-wrap.has-workspace-view > :not(.workspace-view) {
+    display: none;
+  }
+  .stage-wrap > .workspace-view {
+    display: none;
+  }
+  .stage-wrap > .workspace-view.open:not(.wide) {
+    position: relative;
+    inset: auto;
+    flex: 1;
+    display: flex;
+    width: 100%;
+    min-height: 0;
+    max-width: none;
+    border: 0;
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transform: none;
+    box-shadow: none !important;
+    transition: none;
+  }
+  .workspace-view > .drawer-head,
+  .workspace-view > .drawer-body,
+  .workspace-view > .context-drawer-header,
+  .workspace-view > .context-drawer-body {
+    width: 100%;
+    max-width: 1040px;
+    margin-inline: auto;
+  }
+  .workspace-view > .drawer-body {
+    padding: 20px 24px 32px;
+  }
+  .source-reader {
+    max-width: 74ch;
+    margin: 0 auto 24px;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  .source-reader-path {
+    color: var(--ink-secondary);
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+  .source-reader h1, .source-reader h2, .source-reader h3 {
+    line-height: 1.25;
+  }
+  .source-reader pre {
+    overflow: auto;
+    padding: 12px;
+    background: var(--surface-subtle);
+  }
+  .source-reader table {
+    border-collapse: collapse;
+    display: block;
+    overflow: auto;
+  }
+  .source-reader th, .source-reader td {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+  }
+  #wiki-inspection > summary {
+    cursor: pointer;
+  }
+
   .segmented-tabs {
     display: inline-flex;
     padding: 3px;

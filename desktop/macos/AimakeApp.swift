@@ -170,6 +170,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var selfTestWatchdog: DispatchWorkItem?
     private var appearanceMode: String = "system"
 
+    private var isDevelopmentBuild: Bool {
+        Bundle.main.bundleIdentifier == "cc.aimake.desktop.dev"
+    }
+
     private static let defaultWindowTitle = "Aimake Studio · 爱创工坊"
     private static let desktopShellId = "appkit-wkwebview"
     private static let desktopVersion = "2.0.0"
@@ -427,7 +431,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             defer: false
         )
         win.isRestorable = false
-        win.title = Self.defaultWindowTitle
+        win.title = isDevelopmentBuild ? "Aimake Dev" : Self.defaultWindowTitle
         win.appearance = nil
         win.backgroundColor = NSColor.windowBackgroundColor
         win.titlebarAppearsTransparent = true
@@ -499,6 +503,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             setStudioOrigin(from: parsed)
             hasNavigatedToStudio = true
             webView.load(URLRequest(url: parsed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30))
+            return
+        }
+
+        if isDevelopmentBuild && options.workspaceDir == nil {
+            showErrorRecoveryScreen(title: "请选择测试工作区", message: "用 --workspace 指定测试目录，或用 --url 连接本地 Studio。")
             return
         }
 
@@ -785,6 +794,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         var env = ProcessInfo.processInfo.environment
         if let ws = workspaceDir {
             env["AIMAKE_WORKSPACE"] = ws
+            if isDevelopmentBuild {
+                env["AIMAKE_REGISTRY_PATH"] = URL(fileURLWithPath: ws).appendingPathComponent(".aimake/dev-recent-workspaces.json").path
+            }
         }
         proc.environment = env
 
@@ -1188,7 +1200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 ?? (parsedDict["payload"] as? String)
                 ?? ""
             if !nextTitle.isEmpty {
-                window.title = nextTitle
+                window.title = isDevelopmentBuild ? "Aimake Dev · \(nextTitle)" : nextTitle
             }
             replyToWeb(id: requestId, payload: [
                 "ok": true,

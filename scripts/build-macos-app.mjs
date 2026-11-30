@@ -12,16 +12,19 @@ const repoRoot = path.resolve(__dirname, '..');
 function parseCliArgs(argv) {
   let outDir = path.join(repoRoot, 'dist-desktop');
   let asJson = false;
+  let development = false;
   for (let i = 2; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--out' && argv[i + 1]) {
       outDir = path.resolve(argv[i + 1]);
       i += 1;
+    } else if (arg === '--dev') {
+      development = true;
     } else if (arg === '--json') {
       asJson = true;
     }
   }
-  return { outDir, asJson };
+  return { outDir, asJson, development };
 }
 
 // IEEE 802.3 CRC32 for PNG chunk generation
@@ -353,7 +356,7 @@ async function generateAppIconIcns(targetIcnsPath) {
   }
 }
 
-function buildInfoPlistXml(version = '1.0.0') {
+function buildInfoPlistXml(version, appName, bundleId, development) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -361,17 +364,17 @@ function buildInfoPlistXml(version = '1.0.0') {
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleDisplayName</key>
-  <string>Aimake</string>
+  <string>${appName}</string>
   <key>CFBundleExecutable</key>
   <string>Aimake</string>
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
-  <string>cc.aimake.desktop</string>
+  <string>${bundleId}</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
-  <string>Aimake</string>
+  <string>${appName}</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -384,7 +387,7 @@ function buildInfoPlistXml(version = '1.0.0') {
   <true/>
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
-  <key>CFBundleURLTypes</key>
+${development ? '' : `  <key>CFBundleURLTypes</key>
   <array>
     <dict>
       <key>CFBundleTypeRole</key>
@@ -396,7 +399,7 @@ function buildInfoPlistXml(version = '1.0.0') {
         <string>aimake</string>
       </array>
     </dict>
-  </array>
+  </array>`}
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsLocalNetworking</key>
@@ -429,7 +432,7 @@ async function main() {
     throw new Error(`Aimake.app native build requires macOS (current platform: ${process.platform})`);
   }
 
-  const { outDir, asJson } = parseCliArgs(process.argv);
+  const { outDir, asJson, development } = parseCliArgs(process.argv);
   const pkgJsonPath = path.join(repoRoot, 'package.json');
   const pkg = JSON.parse(await fs.readFile(pkgJsonPath, 'utf8'));
   const appVersion = String(pkg.version || '1.0.0');
@@ -437,7 +440,9 @@ async function main() {
   const swiftSourcePath = path.join(repoRoot, 'desktop', 'macos', 'AimakeApp.swift');
   await fs.access(swiftSourcePath);
 
-  const appBundlePath = path.join(outDir, 'Aimake.app');
+  const appName = development ? 'Aimake Dev' : 'Aimake';
+  const bundleId = development ? 'cc.aimake.desktop.dev' : 'cc.aimake.desktop';
+  const appBundlePath = path.join(outDir, appName + '.app');
   const contentsDir = path.join(appBundlePath, 'Contents');
   const macosDir = path.join(contentsDir, 'MacOS');
   const resourcesDir = path.join(contentsDir, 'Resources');
@@ -480,7 +485,7 @@ async function main() {
   await fs.copyFile(path.join(repoRoot, 'package.json'), path.join(resourcesDir, 'package.json'));
 
   // 2. Write & lint Contents/Info.plist
-  await fs.writeFile(infoPlistPath, buildInfoPlistXml(appVersion), 'utf8');
+  await fs.writeFile(infoPlistPath, buildInfoPlistXml(appVersion, appName, bundleId, development), 'utf8');
   execFileSync('/usr/bin/plutil', ['-lint', infoPlistPath], { stdio: 'pipe' });
 
   // 3. Compile Swift 6 AppKit + WebKit shell binary
@@ -502,7 +507,7 @@ async function main() {
 
   const result = {
     ok: true,
-    bundleId: 'cc.aimake.desktop',
+    bundleId,
     version: appVersion,
     appBundlePath: path.relative(repoRoot, appBundlePath) || appBundlePath,
     executablePath: path.relative(repoRoot, executablePath) || executablePath,

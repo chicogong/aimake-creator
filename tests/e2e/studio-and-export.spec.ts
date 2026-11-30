@@ -7,6 +7,7 @@ import { test, expect } from '@playwright/test';
 import { parseDeckMarkdown } from '../../src/renderer/deck-parser.js';
 import { exportDeckBundle } from '../../src/renderer/exporter-media.js';
 import { startStudioServer } from '../../src/studio/studio-server.js';
+import { initWorkspace, registerRecentWorkspace } from '../../src/workspace/workspace-manager.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -75,6 +76,63 @@ test('Aimake 2.0 Calm Studio E2E: renders calm stage, switches template via Visu
   }
 });
 
+test('reads real Markdown and opens delivery in the workspace instead of overlaying the canvas', async ({ page }) => {
+  const workspaceDir = await fs.mkdtemp('/tmp/aimake-reader-e2e-');
+  const deckPath = path.join(workspaceDir, 'reader.deck.md');
+  await fs.copyFile(path.resolve('examples/zh-creator-flywheel.deck.md'), deckPath);
+  await fs.mkdir(path.join(workspaceDir, 'sources'));
+  await fs.writeFile(path.join(workspaceDir, 'sources', 'test.md'), [
+    '---', 'title: Source title', '---', '', '# Reading fixture', '',
+    '- One grounded observation', '', '| Format | Count |', '| --- | --- |', '| PNG | 2 |',
+    '', '<script>document.title = "Unexpected script"</script>',
+  ].join('\n'));
+  await fs.mkdir(path.join(workspaceDir, 'wiki'));
+  await fs.writeFile(path.join(workspaceDir, 'wiki', 'note.md'), '# Knowledge note\n\nA workplace fact.\n');
+
+  const secondWorkspace = path.join(workspaceDir, 'another-workspace');
+  const other = await initWorkspace(secondWorkspace, { name: 'Another workspace' });
+  await fs.writeFile(other.decks[0]!.absolutePath,
+    '---\ntitle: Second workspace\ntemplate: xhs-swiss-grid\n---\n\n# Second workspace\n');
+  const registryPath = path.join(workspaceDir, 'recent.json');
+  await registerRecentWorkspace(secondWorkspace, 'Another workspace', registryPath);
+  const studio = await startStudioServer({ deckPath, workspaceDir, registryPath });
+  try {
+    await page.goto(studio.url);
+    await page.locator('[data-source-rel="sources/test.md"]').click();
+    const reader = page.locator('#source-reader-content');
+    await expect(reader.getByRole('heading', { name: 'Reading fixture' })).toBeVisible();
+    await expect(reader.getByRole('listitem')).toHaveText('One grounded observation');
+    await expect(reader.getByRole('cell', { name: 'PNG' })).toBeVisible();
+    await expect(reader.locator('script')).toHaveCount(0);
+    await expect(reader).not.toContainText('title: Source title');
+    await expect(page.locator('#drawer-backdrop')).not.toHaveClass(/open/);
+    await expect(page.locator('#preview-frame')).toBeHidden();
+    await page.locator('[data-source-rel="wiki/note.md"]').click();
+    await expect(reader.getByRole('heading', { name: 'Knowledge note' })).toBeVisible();
+    await page.locator('#wiki-inspection summary').click();
+    await expect(page.locator('#wiki-summary-box')).toContainText(/\d+ \/ \d+ .*已核验/);
+    await page.locator('[data-loop-step="deliver"]').click();
+    await expect(page.locator('.stage-wrap > #drawer-export')).toBeVisible();
+    await expect(page.locator('#drawer-backdrop')).not.toHaveClass(/open/);
+    await page.locator('[data-loop-step="stage"]').click();
+    await expect(page.locator('#preview-frame')).toBeVisible();
+
+    await page.locator('#btn-workspace-switcher').click();
+    const switchResponse = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === '/api/workspace/switch' && response.request().method() === 'POST'
+    );
+    await page.locator('[data-switch-workspace]').filter({ hasText: 'Another workspace' }).click();
+    const switched = await switchResponse;
+    expect(switched.ok(), await switched.text()).toBe(true);
+    await expect(page.frameLocator('#preview-frame').getByRole('heading', { name: 'Second workspace' })).toBeVisible();
+    await expect(page.locator('[data-source-rel="wiki/note.md"]')).toHaveCount(0);
+    expect(page.context().pages()).toHaveLength(1);
+  } finally {
+    await studio.close();
+    await fs.rm(workspaceDir, { recursive: true, force: true });
+  }
+});
+
 test('imports a local cover photo into an editable portrait deck', async ({ page }) => {
   const workspaceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-cover-e2e-'));
   const deckPath = path.join(workspaceDir, 'cover.deck.md');
@@ -107,6 +165,8 @@ test('imports a local cover photo into an editable portrait deck', async ({ page
     await page.locator('#cover-image-file').setInputFiles(photo);
     await expect(editor).toHaveValue(/!\[lit-page\]\(\.\/assets\/cover-[\da-f]+\.jpg\)/);
     await page.locator('#btn-save-source').click();
+    await expect(page.getByRole('status')).toContainText('已保存 .deck.md 源码');
+    await page.locator('[data-loop-step="stage"]').click();
     await expect(frame.locator('img.cover-photo')).toBeVisible();
     const savedAssets = await fs.readdir(path.join(workspaceDir, 'assets'));
     expect(savedAssets).toHaveLength(1);

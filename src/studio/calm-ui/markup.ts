@@ -127,38 +127,13 @@ export const CALM_STUDIO_MARKUP = `
 
         <div class="nav-group">
           <div class="nav-group-head">
-            <span>素材与知识 <span id="sources-count">(4)</span></span>
+            <span>素材与知识 <span id="sources-count">(0)</span></span>
             <button class="nav-add-btn" id="btn-add-source">
               <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"></path></svg>
               <span>采集</span>
             </button>
           </div>
-          <div class="nav-list" id="source-list">
-            <button class="nav-item" data-open-wiki="1" data-wiki-entity="[Wiki] 超级个体 Token 治理" data-source-rel="wiki/token-governance.md">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">[Wiki] 超级个体 Token 治理</span><span class="nav-item-badge">知识库</span></span>
-                <span class="nav-item-sub">wiki/token-governance.md</span>
-              </span>
-            </button>
-            <button class="nav-item" data-open-wiki="1" data-wiki-entity="Google Antigravity & Gemini 4 架构" data-source-rel="sources/gemini-agy-deepmind.md">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">Google Antigravity & Gemini 4 架构</span><span class="nav-item-badge">素材</span></span>
-                <span class="nav-item-sub">sources/gemini-agy-deepmind.md</span>
-              </span>
-            </button>
-            <button class="nav-item" data-open-wiki="1" data-wiki-entity="2026 黑五 AI 算力与订阅指南" data-source-rel="sources/black-friday-2026-ai-deals.md">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">2026 黑五 AI 算力与订阅指南</span><span class="nav-item-badge">素材</span></span>
-                <span class="nav-item-sub">sources/black-friday-2026-ai-deals.md</span>
-              </span>
-            </button>
-            <button class="nav-item" data-open-wiki="1" data-wiki-entity="Andrej Karpathy Vibe Coding 原理" data-source-rel="sources/karpathy-vibe-coding.x.md">
-              <span class="nav-item-main">
-                <span class="nav-item-header-row"><span class="nav-item-title">Andrej Karpathy Vibe Coding 原理</span><span class="nav-item-badge">素材</span></span>
-                <span class="nav-item-sub">sources/karpathy-vibe-coding.x.md</span>
-              </span>
-            </button>
-          </div>
+          <div class="nav-list" id="source-list"></div>
         </div>
 
         <div class="nav-group">
@@ -225,7 +200,7 @@ export const CALM_STUDIO_MARKUP = `
         <span class="status-sep">·</span>
         <button class="context-moat-pill" id="btn-toggle-context-drawer" title="查看当前作品引用的知识库萃取、素材溯源与上下文壁垒 (⌘I)">
           <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M8 5v3m0 2.5h.01"/></svg>
-          <span id="context-moat-text">资料与上下文壁垒</span>
+          <span id="context-moat-text">作品引用</span>
         </button>
       </div>
 
@@ -238,12 +213,12 @@ export const CALM_STUDIO_MARKUP = `
         <iframe id="preview-frame" title="Aimake 实时视觉舞台"></iframe>
       </div>
 
-      <!-- Right Context & Sourcing Drawer (资料与上下文壁垒抽屉) -->
-      <aside class="context-drawer" id="context-drawer" aria-label="资料与上下文抽屉">
+      <!-- In-window source and citation details -->
+      <aside class="drawer context-drawer workspace-view" id="context-drawer" aria-label="作品引用">
         <div class="context-drawer-header">
           <div class="context-drawer-title">
             <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 3.5h11v9H2.5z"/><path d="M5.5 3.5v9M2.5 7h11"/></svg>
-            <span>资料与上下文壁垒</span>
+            <span>作品引用</span>
           </div>
           <button class="icon-btn" id="btn-close-context-drawer" title="关闭抽屉 (Esc)">
             <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l8 8M12 4l-8 8"/></svg>
@@ -381,6 +356,163 @@ export const CALM_STUDIO_MARKUP = `
           <button class="dock-chip dock-chip-muted" id="btn-open-polish" title="去 AI 味精修、素材入库与源码编辑">微调</button>
         </div>
       </div>
+      <!-- In-window delivery view -->
+      <section class="drawer workspace-view" id="drawer-export" aria-label="交付">
+        <div class="drawer-head">
+          <div>
+            <h3 class="drawer-title">交付</h3>
+            <p class="drawer-sub">选择要导出的格式，生成后可以在这里预览。</p>
+          </div>
+          <button class="icon-btn" data-close-drawer aria-label="关闭">
+            <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
+          </button>
+        </div>
+        <div class="drawer-body">
+          <div class="section-block">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <h4 style="margin:0;">图文与文档交付</h4>
+              <span class="status-pill-tiny" id="export-doctor-badge" style="font-size:11px;">0 依赖就绪</span>
+            </div>
+            <div class="export-grid">
+              <button class="btn btn-primary btn-wide" id="btn-export-wechat">复制公众号富文本 HTML</button>
+              <button class="btn" id="btn-export-png">导出 3x 高清图组</button>
+              <button class="btn" id="btn-export-pdf">导出矢量 PDF</button>
+              <button class="btn btn-wide" id="btn-export-pptx">导出原生可编辑 PPTX</button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <h4>短视频与口播合成</h4>
+            <p>本地确定性帧步进渲染，支持离线合成配音与时间轴字幕。</p>
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+              <label style="flex:1;font-size:11.5px;color:var(--ink-secondary);">
+                帧率 (FPS)
+                <select id="export-fps" class="search-input" style="height:32px;margin-top:4px;">
+                  <option value="24">24 fps（电影感）</option>
+                  <option value="30">30 fps（标准）</option>
+                  <option value="60">60 fps（丝滑）</option>
+                </select>
+              </label>
+              <label style="flex:1;font-size:11.5px;color:var(--ink-secondary);">
+                每页时长（秒）
+                <input id="export-sps" type="number" min="1" max="15" value="2" class="search-input" style="height:32px;margin-top:4px;" />
+              </label>
+            </div>
+            <div class="export-grid">
+              <button class="btn" id="btn-export-mp4">导出静音 MP4</button>
+              <button class="btn btn-primary" id="btn-export-mp4-narrated">导出带配音字幕 MP4</button>
+            </div>
+          </div>
+
+          <div class="capcut-export-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <h4 style="margin:0;display:flex;align-items:center;gap:6px;font-size:13.5px;">
+                <span>剪映 / CapCut 视频草稿工程</span>
+              </h4>
+              <span class="status-pill-tiny" id="capcut-install-badge">检测中...</span>
+            </div>
+            <p style="margin:0 0 12px;font-size:12px;color:var(--ink-secondary);line-height:1.55;">
+              一键生成包含完整 6 轨时间轴、微秒级镜头切片与对齐字幕的本地草稿。打开剪映/CapCut 即可在首屏草稿箱中二次微调。
+            </p>
+            <div class="export-grid">
+              <button class="btn btn-primary btn-wide" id="btn-export-capcut-inject">
+                一键注入剪映 / CapCut 草稿箱
+              </button>
+              <button class="btn btn-wide" id="btn-export-capcut-folder">
+                📁 导出草稿工程目录至 exports/
+              </button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <h4 style="margin:0;">交付成品预览与闭环归档</h4>
+              <button class="btn btn-sm" id="btn-compound-wiki">沉淀到知识库</button>
+            </div>
+            <div id="export-preview-stage" class="media-preview-box">
+              <p style="margin:0;color:var(--ink-muted);">点击左侧「已导出成品」或上方导出按钮，即可在此直接播放视频与预览成图。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- In-window library, intake, and source editing -->
+      <section class="drawer workspace-view" id="drawer-polish" aria-label="素材与作品工具">
+        <div class="drawer-head">
+          <div>
+            <h3 class="drawer-title" id="polish-drawer-title">素材与作品工具</h3>
+            <p class="drawer-sub" id="polish-drawer-sub" hidden></p>
+          </div>
+          <button class="icon-btn" data-close-drawer aria-label="关闭">
+            <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
+          </button>
+        </div>
+        <div class="drawer-body">
+          <div class="chip-row" style="margin-bottom:14px;">
+            <button class="filter-chip" data-polish-tab="wiki">阅读资料</button>
+            <button class="filter-chip" data-polish-tab="intake">添加素材</button>
+            <button class="filter-chip" data-polish-tab="source">源码编辑器 (⌘E)</button>
+            <button class="filter-chip active" data-polish-tab="humanize">文字精修</button>
+          </div>
+
+          <div id="polish-panel-humanize">
+            <div class="section-block">
+              <h4>四语种去 AI 味检查（Humanizer）</h4>
+              <p>自动检测并精修空洞排比、过度连接词与模板化营销腔，让文字像真人一样克制有力。</p>
+              <div style="display:flex;gap:8px;">
+                <button class="btn" id="btn-humanize-audit">先体检评分</button>
+                <button class="btn btn-primary" id="btn-humanize-apply">一键精修并应用</button>
+              </div>
+              <div id="humanize-result" style="margin-top:10px;font-size:12px;color:var(--ink-secondary);line-height:1.55;"></div>
+            </div>
+          </div>
+
+          <div id="polish-panel-intake" style="display:none;">
+            <div class="section-block">
+              <h4>采集工作区素材（支持直接拖入文件）</h4>
+              <p>粘贴文章、笔记、采访实录或把本地 <code>.md / .txt</code> 文件直接拖入窗口，自动保存到 <code>sources/</code> 并沉淀为工作区知识卡片。</p>
+              <label class="field-label" for="intake-title">素材标题</label>
+              <input class="search-input" id="intake-title" placeholder="例如：2026 Q3 用户访谈纪要" />
+              <label class="field-label" for="intake-source-url">来源链接（可选）</label>
+              <input class="search-input" id="intake-source-url" placeholder="https://…" />
+              <label class="field-label" for="intake-content">素材正文</label>
+              <textarea class="textarea-clean" id="intake-content" placeholder="粘贴原始正文、关键数据或想法碎片…"></textarea>
+              <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;">
+                <button class="btn" id="btn-intake-to-deck" title="以当前素材为事实依据一键生成幻灯片草稿">🪄 转化为分镜草稿</button>
+                <button class="btn btn-primary" id="btn-submit-intake">存入素材库并建立索引</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="polish-panel-source" style="display:none;">
+            <textarea class="code-editor" id="markdown-editor" spellcheck="false"></textarea>
+            <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <button class="btn" id="btn-import-cover">插入封面图</button>
+                <input type="file" id="cover-image-file" accept=".jpg,.jpeg,.png" hidden />
+              </div>
+              <button class="btn btn-primary" id="btn-save-source">保存源码</button>
+            </div>
+            <p style="font-size:11.5px;color:var(--ink-muted);">把光标放在封面页的空行，或选中旧图片引用来替换。支持 Bento、暖阳杂志和 LinkedIn 轮播模板的 JPEG 或 PNG。</p>
+          </div>
+
+          <div id="polish-panel-wiki" style="display:none;">
+            <article class="source-reader" aria-label="资料预览">
+              <div class="source-reader-path" id="source-reader-path"></div>
+              <div id="source-reader-content" aria-live="polite">从左侧选择 Markdown 或文本资料。</div>
+            </article>
+            <details class="section-block" id="wiki-inspection">
+              <summary>引用校验</summary>
+              <div id="wiki-summary-box" style="font-size:12px;color:var(--ink-secondary);line-height:1.6;">正在读取工作区知识库…</div>
+              <div style="margin-top:10px;display:flex;gap:8px;">
+                <button class="btn btn-sm" id="btn-wiki-refresh">刷新校验</button>
+                <button class="btn btn-sm" id="btn-wiki-visuals">导出知识导图 (Canvas/Mermaid)</button>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
     </main>
 
     <!-- Right Collapsible AI Chat Co-Pilot Drawer ("1+1" Real AI + CLI) -->
@@ -615,159 +747,6 @@ export const CALM_STUDIO_MARKUP = `
           </div>
         </div>
         <div class="radar-grid" id="gallery-radar-grid"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Drawer 2: Export, Narration & Media Delivery (④ 交付) -->
-  <section class="drawer" id="drawer-export" aria-label="多模态成品交付">
-    <div class="drawer-head">
-      <div>
-        <h3 class="drawer-title">多模态成品交付</h3>
-        <p class="drawer-sub">一份作品，一键输出全渠道原生平台格式并自动归档（PNG · PDF · PPTX · 微信 · 剪映 · HTML）</p>
-      </div>
-      <button class="icon-btn" data-close-drawer aria-label="关闭">
-        <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
-      </button>
-    </div>
-    <div class="drawer-body">
-      <div class="section-block">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <h4 style="margin:0;">图文与文档交付</h4>
-          <span class="status-pill-tiny" id="export-doctor-badge" style="font-size:11px;">0 依赖就绪</span>
-        </div>
-        <div class="export-grid">
-          <button class="btn btn-primary btn-wide" id="btn-export-wechat">复制公众号富文本 HTML</button>
-          <button class="btn" id="btn-export-png">导出 3x 高清图组</button>
-          <button class="btn" id="btn-export-pdf">导出矢量 PDF</button>
-          <button class="btn btn-wide" id="btn-export-pptx">导出原生可编辑 PPTX</button>
-        </div>
-      </div>
-
-      <div class="section-block">
-        <h4>短视频与口播合成</h4>
-        <p>本地确定性帧步进渲染，支持离线合成配音与时间轴字幕。</p>
-        <div style="display:flex;gap:8px;margin-bottom:10px;">
-          <label style="flex:1;font-size:11.5px;color:var(--ink-secondary);">
-            帧率 (FPS)
-            <select id="export-fps" class="search-input" style="height:32px;margin-top:4px;">
-              <option value="24">24 fps（电影感）</option>
-              <option value="30">30 fps（标准）</option>
-              <option value="60">60 fps（丝滑）</option>
-            </select>
-          </label>
-          <label style="flex:1;font-size:11.5px;color:var(--ink-secondary);">
-            每页时长（秒）
-            <input id="export-sps" type="number" min="1" max="15" value="2" class="search-input" style="height:32px;margin-top:4px;" />
-          </label>
-        </div>
-        <div class="export-grid">
-          <button class="btn" id="btn-export-mp4">导出静音 MP4</button>
-          <button class="btn btn-primary" id="btn-export-mp4-narrated">导出带配音字幕 MP4</button>
-        </div>
-      </div>
-
-      <div class="capcut-export-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <h4 style="margin:0;display:flex;align-items:center;gap:6px;font-size:13.5px;">
-            <span>剪映 / CapCut 视频草稿工程</span>
-          </h4>
-          <span class="status-pill-tiny" id="capcut-install-badge">检测中...</span>
-        </div>
-        <p style="margin:0 0 12px;font-size:12px;color:var(--ink-secondary);line-height:1.55;">
-          一键生成包含完整 6 轨时间轴、微秒级镜头切片与对齐字幕的本地草稿。打开剪映/CapCut 即可在首屏草稿箱中二次微调。
-        </p>
-        <div class="export-grid">
-          <button class="btn btn-primary btn-wide" id="btn-export-capcut-inject">
-            一键注入剪映 / CapCut 草稿箱
-          </button>
-          <button class="btn btn-wide" id="btn-export-capcut-folder">
-            📁 导出草稿工程目录至 exports/
-          </button>
-        </div>
-      </div>
-
-      <div class="section-block">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <h4 style="margin:0;">交付成品预览与闭环归档</h4>
-          <button class="btn btn-sm" id="btn-compound-wiki">沉淀到知识库</button>
-        </div>
-        <div id="export-preview-stage" class="media-preview-box">
-          <p style="margin:0;color:var(--ink-muted);">点击左侧「已导出成品」或上方导出按钮，即可在此直接播放视频与预览成图。</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Drawer 3: Contextual Polish, Intake & Power-User Source Editor -->
-  <section class="drawer" id="drawer-polish" aria-label="微调、素材与源码">
-    <div class="drawer-head">
-      <div>
-        <h3 class="drawer-title" id="polish-drawer-title">微调与精修</h3>
-        <p class="drawer-sub" id="polish-drawer-sub">去 AI 味精修、素材入库与 Markdown 源码直改</p>
-      </div>
-      <button class="icon-btn" data-close-drawer aria-label="关闭">
-        <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
-      </button>
-    </div>
-    <div class="drawer-body">
-      <div class="chip-row" style="margin-bottom:14px;">
-        <button class="filter-chip active" data-polish-tab="humanize">去 AI 味精修</button>
-        <button class="filter-chip" data-polish-tab="intake">采集素材</button>
-        <button class="filter-chip" data-polish-tab="source">源码编辑器 (⌘E)</button>
-        <button class="filter-chip" data-polish-tab="wiki">知识库溯源</button>
-      </div>
-
-      <div id="polish-panel-humanize">
-        <div class="section-block">
-          <h4>四语种去 AI 味检查（Humanizer）</h4>
-          <p>自动检测并精修空洞排比、过度连接词与模板化营销腔，让文字像真人一样克制有力。</p>
-          <div style="display:flex;gap:8px;">
-            <button class="btn" id="btn-humanize-audit">先体检评分</button>
-            <button class="btn btn-primary" id="btn-humanize-apply">一键精修并应用</button>
-          </div>
-          <div id="humanize-result" style="margin-top:10px;font-size:12px;color:var(--ink-secondary);line-height:1.55;"></div>
-        </div>
-      </div>
-
-      <div id="polish-panel-intake" style="display:none;">
-        <div class="section-block">
-          <h4>采集工作区素材（支持直接拖入文件）</h4>
-          <p>粘贴文章、笔记、采访实录或把本地 <code>.md / .txt</code> 文件直接拖入窗口，自动保存到 <code>sources/</code> 并沉淀为工作区知识卡片。</p>
-          <label class="field-label" for="intake-title">素材标题</label>
-          <input class="search-input" id="intake-title" placeholder="例如：2026 Q3 用户访谈纪要" />
-          <label class="field-label" for="intake-source-url">来源链接（可选）</label>
-          <input class="search-input" id="intake-source-url" placeholder="https://…" />
-          <label class="field-label" for="intake-content">素材正文</label>
-          <textarea class="textarea-clean" id="intake-content" placeholder="粘贴原始正文、关键数据或想法碎片…"></textarea>
-          <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;">
-            <button class="btn" id="btn-intake-to-deck" title="以当前素材为事实依据一键生成幻灯片草稿">🪄 转化为分镜草稿</button>
-            <button class="btn btn-primary" id="btn-submit-intake">存入素材库并建立索引</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="polish-panel-source" style="display:none;">
-        <textarea class="code-editor" id="markdown-editor" spellcheck="false"></textarea>
-        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
-          <div>
-            <button class="btn" id="btn-import-cover">插入封面图</button>
-            <input type="file" id="cover-image-file" accept=".jpg,.jpeg,.png" hidden />
-          </div>
-          <button class="btn btn-primary" id="btn-save-source">保存源码</button>
-        </div>
-        <p style="font-size:11.5px;color:var(--ink-muted);">把光标放在封面页的空行，或选中旧图片引用来替换。支持 Bento、暖阳杂志和 LinkedIn 轮播模板的 JPEG 或 PNG。</p>
-      </div>
-
-      <div id="polish-panel-wiki" style="display:none;">
-        <div class="section-block">
-          <h4>工作区知识库与引用溯源</h4>
-          <div id="wiki-summary-box" style="font-size:12px;color:var(--ink-secondary);line-height:1.6;">正在读取工作区知识库…</div>
-          <div style="margin-top:10px;display:flex;gap:8px;">
-            <button class="btn btn-sm" id="btn-wiki-refresh">刷新校验</button>
-            <button class="btn btn-sm" id="btn-wiki-visuals">导出知识导图 (Canvas/Mermaid)</button>
-          </div>
-        </div>
       </div>
     </div>
   </section>
