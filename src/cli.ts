@@ -1,9 +1,11 @@
 #!/usr/bin/env node
+import { distillWorkspace } from './wiki/distill.js';
 import { listCreativeMemories, readCreativeMemory } from './wiki/creative-memory.js';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import * as p from '@clack/prompts';
@@ -44,7 +46,7 @@ import {
   sanitizeContentForPR,
 } from './sanitizer/pr-sanitizer.js';
 import { detectLocalHosts, installAimakeSkill } from './installer/host-installer.js';
-import { startStudioServer } from './studio/studio-server.js';
+import { openStudioWorkspace, startStudioServer } from './studio/studio-server.js';
 import {
   processChatMessage,
   rollbackChatSnapshot,
@@ -361,13 +363,15 @@ marketCmd
         styleFamily: opts.style,
         aspect: opts.aspect as never,
       });
-      const human = results.templates
-        .map(
-          (t) =>
-            `• ${t.id}@${t.version} [${t.defaultLocale} · ${t.aspect}] (${t.styleFamily}) — ${t.name.zh} / ${t.name.en}`
-        )
-        .join('\n');
-      printResult(results, opts.json, human || 'No matching marketplace templates.');
+      const human = [
+        ...results.templates.map(
+          (t) => `• ${t.id}@${t.version} [${t.defaultLocale} · ${t.aspect}] (${t.styleFamily}) — ${t.name.zh} / ${t.name.en}`
+        ),
+        ...results.packs.map(
+          (p) => `• ${p.spec} [pack · ${p.templateIds.length} templates] — ${p.name.zh} / ${p.name.en}`
+        ),
+      ].join('\n');
+      printResult(results, opts.json, human || 'No matching marketplace templates or packs.');
     }
   );
 
@@ -403,7 +407,7 @@ marketCmd
 
 marketCmd
   .command('remove <templateId>')
-  .description('Remove an installed template from the workspace')
+  .description('Remove one installed template by ID. For a pack, choose the member templates to remove.')
   .option('--workspace <dir>', 'Workspace root directory', process.cwd())
   .option('--json', 'Emit machine-readable JSON')
   .action(async (templateId: string, opts: { workspace: string; json?: boolean }) => {
@@ -719,13 +723,8 @@ async function handleDeckCreate(
         index: 0,
         id: 'slide-1',
         layout: 'bullets',
-        eyebrow: 'AI CO-PILOT CREATION',
         title: cleanTitle || '新创作作品',
-        subtitle: recipe ? recipe.subtitleZh : '基于 Aimake 对话副驾驶一键生成',
-        bullets: [
-          '核心要点 1：本地优先与零中心化依赖',
-          '核心要点 2：结构化卡片排版与即时预览',
-        ],
+        bullets: [],
         bodyParagraphs: [],
         metrics: [],
       },
@@ -738,7 +737,9 @@ async function handleDeckCreate(
   else if (opts.recipe === 'presentation-outline') recipeIntent = 'presentation_outline';
   else if (opts.recipe === 'bilingual-translate') recipeIntent = 'bilingual_translate';
 
+  const wsDir = opts.workspace ? path.resolve(opts.workspace) : undefined;
   const chatRes = await processChatMessage({
+    workspaceDir: wsDir ?? process.cwd(),
     message: promptText,
     intent: recipeIntent,
     activeSlideIndex: 0,
@@ -747,13 +748,16 @@ async function handleDeckCreate(
     targetLocale: opts.locale,
   });
 
-  const finalDeck = chatRes.updatedDeck || initialDeck;
+  const finalDeck = chatRes.updatedDeck;
+  if (chatRes.needsAiSetup || !finalDeck) {
+    const details = { engineUsed: chatRes.engineUsed, needsAiSetup: Boolean(chatRes.needsAiSetup), suggestedActions: chatRes.suggestedActions };
+    throw new CliError(chatRes.message, chatRes.needsAiSetup ? EXIT_CODES.ENV_OR_AUTH_ERROR : EXIT_CODES.GENERAL_ERROR, details);
+  }
   const slug = (cleanTitle || 'created')
     .toLowerCase()
     .replace(/[^\w\u4e00-\u9fa5]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 32) || 'created';
-  const wsDir = opts.workspace ? path.resolve(opts.workspace) : undefined;
   const defaultOut = wsDir ? path.join(wsDir, 'decks', `${slug}.deck.md`) : './decks/created.deck.md';
   const outAbs = path.resolve(opts.output || defaultOut);
   await fs.mkdir(path.dirname(outAbs), { recursive: true });
@@ -1191,7 +1195,7 @@ program
   .option('-p, --port <port>', 'Port to listen on (127.0.0.1)', '4310')
   .option('--workspace <dir>', 'Workspace root directory')
   .option('--vault <dir>', 'Wiki vault directory')
-  .option('--demo', 'Launch on the built-in showcase deck')
+  .option('--demo', 'Open a writable copy of a featured work in the workspace')
   .option('--no-open', 'Do not attempt to open a browser automatically')
   .option('--json', 'Emit machine-readable JSON')
   .action(
@@ -1199,20 +1203,19 @@ program
       deckPath: string | undefined,
       opts: { port: string; workspace?: string; vault?: string; demo?: boolean; json?: boolean }
     ) => {
-      let resolvedWorkspace = opts.workspace ? path.resolve(opts.workspace) : undefined;
+      const explicitWorkspace = opts.workspace || process.env.AIMAKE_WORKSPACE;
+      let resolvedWorkspace = explicitWorkspace ? path.resolve(explicitWorkspace) : undefined;
       let resolvedDeck = deckPath ? path.resolve(deckPath) : undefined;
-
-      if (!opts.demo && !resolvedDeck && resolvedWorkspace) {
-        const wsInit = await initWorkspace(resolvedWorkspace, {
+      if (!resolvedDeck) {
+        resolvedWorkspace ??= fsSync.existsSync(path.resolve('.aimake', 'workspace.json'))
+          ? process.cwd() : path.join(os.homedir(), 'Documents', 'Aimake');
+        await initWorkspace(resolvedWorkspace, {
           name: path.basename(resolvedWorkspace),
           cliPath: path.join(REPO_ROOT, 'dist', 'cli.js'),
           registerRecent: false,
+          seedStarterDeck: false,
         });
-        resolvedDeck = wsInit.decks[0]?.absolutePath;
-      }
-
-      if (!resolvedDeck) {
-        resolvedDeck = path.join(REPO_ROOT, 'examples', 'zh-creator-flywheel.deck.md');
+        resolvedDeck = await openStudioWorkspace(resolvedWorkspace, { showcase: opts.demo });
       }
 
       const handle = await startStudioServer({
@@ -1558,84 +1561,18 @@ program
 
 program
   .command('distill [sourceOrTopic]')
-  .description('Stage ② [萃取 Distill]: Distill sources into bounded Karpathy wiki cards (<=3000 tokens) & story briefs')
+  .description('Build a source-cited brief and local wiki cards using extractive rules')
   .option('-w, --workspace <dir>', 'Target workspace directory', '.')
   .option('-t, --template <id>', 'Target template for the brief', 'xhs-swiss-grid')
   .option('-l, --locale <loc>', 'Target locale (zh-CN, en, ja, ko)', 'zh-CN')
   .option('-o, --output <briefPath>', 'Custom output brief path')
   .option('--json', 'Emit machine-readable JSON')
   .action(async (sourceOrTopic: string | undefined, opts: {
-    workspace: string;
-    template: string;
-    locale: SupportedLocale;
-    output?: string;
-    json?: boolean;
+    workspace: string; template: string; locale: SupportedLocale; output?: string; json?: boolean;
   }) => {
-    const wsDir = path.resolve(opts.workspace);
-    const briefsDir = path.join(wsDir, 'briefs');
-    const wikiDir = path.join(wsDir, 'wiki');
-    await fs.mkdir(briefsDir, { recursive: true });
-    await fs.mkdir(wikiDir, { recursive: true });
-
-    const sourcesDir = path.join(wsDir, 'sources');
-    let sourceFiles: string[] = [];
-    if (fsSync.existsSync(sourcesDir)) {
-      sourceFiles = (await fs.readdir(sourcesDir)).filter((f) => f.endsWith('.md'));
-    }
-
-    const topic = sourceOrTopic || (sourceFiles.length > 0 ? path.basename(sourceFiles[0], '.md') : '创作主题');
-    const slug = topic
-      .toLowerCase()
-      .replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'distilled-topic';
-
-    const briefPath = opts.output ? path.resolve(opts.output) : path.join(briefsDir, `${slug}.brief.md`);
-    const relBrief = path.relative(wsDir, briefPath);
-
-    const briefContent = `---
-title: "${topic} — 创作大纲"
-targetTemplate: "${opts.template}"
-locale: "${opts.locale}"
-generatedAt: "${new Date().toISOString()}"
-flywheelStage: "distill"
----
-
-# 🎯 核心立意与受众画像 (Core Thesis & Audience)
-- **受众画像**: 追求高效、反套路高质量信息的创作者与专业人士。
-- **核心钩子 (Hook)**: 拒绝假大空的合成模板废话，以经过本地知识库严格溯源的干货事实驱动。
-- **交付格式**: 3-5 页高信息密度视觉卡片（模板推荐: \`${opts.template}\`）。
-
-## 📑 幻灯片大纲结构 (Story Arc)
-1. **封面页 (Cover)**: 标题直击痛点与反共识结论，打上高辨识度分类标签。
-2. **现状与矛盾 (Problem / Landscape)**: 罗列 2-3 个核心客观数据，严格附带溯源坐标。
-3. **关键解法 (Solution / Proof)**: 网格分栏或对比卡，给出落地实操方案。
-4. **行动倡议与金句总结 (Takeaway / Quote)**: 提炼可复用行动准则或权威金句。
-
-## 🔍 溯源事实卡片 (Grounded Citations)
-- 关联素材: ${sourceFiles.length > 0 ? sourceFiles.map((s) => 'sources/' + s).join(', ') : '无本地历史源文件，使用主题直出'}
-- 上下文限额: <= 3000 tokens (严格遵守 Karpathy LLM Wiki 边界预算)
-`;
-
-    await fs.writeFile(briefPath, briefContent, 'utf8');
-
-    const wikiIndex = path.join(wikiDir, 'index.md');
-    if (!fsSync.existsSync(wikiIndex)) {
-      await fs.writeFile(
-        wikiIndex,
-        `# Local Karpathy LLM Wiki Index\n\n- [${topic}](./${slug}.md)\n`,
-        'utf8'
-      );
-    }
-
-    const outputLines = [
-      `🧪 Stage ② [萃取 Distill] Knowledge Distillation Complete:`,
-      `  • Topic: ${topic}`,
-      `  • Brief Generated: ${relBrief}`,
-      `  • Template Target: ${opts.template} (${opts.locale})`,
-      `  • Sources Considered: ${sourceFiles.length} file(s)`,
-      `\n💡 Next recommended step: Run \`aimake create "${topic}"\` or \`aimake studio\` to compose storyboard slides.`,
-    ];
-    printResult({ briefPath: relBrief, topic, template: opts.template }, opts.json, outputLines.join('\n'));
+    const result = await distillWorkspace(sourceOrTopic, opts);
+    printResult(result, opts.json,
+      `本地规则整理了 ${result.sourceCount} 份素材、${result.excerptCount} 条摘录。大纲已保存到 ${result.briefPath}。`);
   });
 
 program

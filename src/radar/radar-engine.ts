@@ -316,9 +316,10 @@ export function parseFeedXml(xml: string, sourceLabel = 'rss'): RadarItem[] {
   return parseRssXml(xml, sourceLabel);
 }
 
-async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
+async function fetchWithTimeout(url: string, timeoutMs: number, signal?: AbortSignal): Promise<Response> {
+  const deadline = AbortSignal.timeout(timeoutMs);
   return fetch(url, {
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
     headers: { 'User-Agent': 'Aimake-Radar/2.0 (+https://aimake.cc)', Connection: 'close' },
   });
 }
@@ -347,12 +348,12 @@ function hackerNewsItem(story: HackerNewsStory): RadarItem | undefined {
   };
 }
 
-async function fetchHackerNewsTop(limit: number, timeoutMs: number): Promise<RadarItem[]> {
-  const res = await fetchWithTimeout('https://hacker-news.firebaseio.com/v0/topstories.json', timeoutMs);
+export async function fetchHackerNewsTop(limit: number, timeoutMs: number, signal?: AbortSignal): Promise<RadarItem[]> {
+  const res = await fetchWithTimeout('https://hacker-news.firebaseio.com/v0/topstories.json', timeoutMs, signal);
   if (!res.ok) return [];
   const ids = ((await res.json()) as number[]).slice(0, limit);
   const items = await Promise.allSettled(ids.map(async id => {
-    const story = await fetchWithTimeout(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, timeoutMs);
+    const story = await fetchWithTimeout(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, timeoutMs, signal);
     return story.ok ? hackerNewsItem(await story.json() as HackerNewsStory) : undefined;
   }));
   return items.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);

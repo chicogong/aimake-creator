@@ -7,53 +7,29 @@ export const CALM_STUDIO_MARKUP = `
         ${lucideIcon('panelLeft', 'ic ic-lg')}
       </button>
 
-      <button class="btn btn-ghost workspace-switcher" id="btn-workspace-switcher" title="切换或新建创作工作区">
-        <span class="workspace-name" id="workspace-name-label">Aimake 创作工作区</span>
+      <div class="workspace-tab-list" id="workspace-tabs-list" role="tablist" aria-label="已打开的工作区"></div>
+      <button class="icon-btn workspace-menu-trigger" id="btn-workspace-switcher" aria-label="打开更多工作区" title="打开或新建工作区" aria-controls="popover-workspace" aria-expanded="false">
         ${lucideIcon('chevronDown', 'ic ic-sm')}
       </button>
     </div>
 
-    <nav class="loop-stepper" aria-label="端到端创作闭环">
-      <button class="btn btn-ghost btn-sm loop-step" data-loop-step="intake" title="拖入或粘贴素材，自动沉淀到工作区知识库">素材</button>
-      <button class="btn btn-ghost btn-sm loop-step" data-loop-step="author" title="编辑作品 Markdown (⌘E)">编辑</button>
-      <button class="btn btn-ghost btn-sm loop-step active" data-loop-step="stage" aria-current="step" title="预览作品，双击预览中的文字可修改">预览</button>
-      <button class="btn btn-ghost btn-sm loop-step" data-loop-step="deliver" title="多模态成品交付与资产归档回流">交付</button>
+    <nav class="loop-stepper" aria-label="作品视图">
+      <button class="btn btn-ghost btn-sm loop-step" data-loop-step="author" title="编辑作品 (⌘E)">编辑</button>
+      <button class="btn btn-ghost btn-sm loop-step active" data-loop-step="stage" aria-current="step" title="预览作品">预览</button>
     </nav>
 
     <div class="topbar-right">
-      <button class="btn btn-ghost" id="btn-open-ai" aria-label="协同创作" title="协同创作与智能改稿 (⌘J / 选择创作工具)">
-        ${lucideIcon('workflow')}
-        <span>协同创作</span>
-        ${lucideIcon('chevronDown', 'ic ic-sm')}
+      <button class="btn btn-ghost" id="btn-open-ai" aria-label="AI 协作" title="选择本地 AI 工具或打开对话 (⌘J)">
+        ${lucideIcon('workflow')}<span>AI 协作</span>
       </button>
-
-      <button class="btn btn-ghost" id="btn-open-radar" aria-label="灵感雷达" title="浏览近期消息和原文">
-        ${lucideIcon('flame')}
-        <span>灵感雷达</span>
-      </button>
-
-      <button class="btn btn-ghost" id="btn-open-gallery" aria-label="风格与同款" title="浏览视觉风格和示例作品">
-        ${lucideIcon('layoutGrid')}
-        <span>风格与同款</span>
-      </button>
-
       <button class="icon-btn" id="btn-open-settings" aria-label="设置" title="设置（⌘,）" aria-controls="studio-settings" aria-expanded="false">
         ${lucideIcon('settings')}
       </button>
-
-      <button class="btn btn-primary" id="btn-open-export" aria-label="导出" title="一键导出高清图、公众号、PDF、PPTX 或口播视频">
-        ${lucideIcon('upload')}
-        <span>导出</span>
+      <button class="btn btn-primary loop-step" data-loop-step="deliver" id="btn-open-export" aria-label="导出" title="导出作品">
+        ${lucideIcon('upload')}<span>导出</span>
       </button>
     </div>
   </header>
-
-  <nav class="workspace-tabs-bar" aria-label="工作区标签">
-    <div class="workspace-tab-list" id="workspace-tabs-list" role="tablist" aria-label="已打开的工作区"></div>
-    <button class="icon-btn workspace-tab-add" id="btn-add-workspace-tab" aria-label="打开更多工作区" title="打开更多工作区" aria-controls="popover-workspace">
-      ${lucideIcon('plus', 'ic ic-sm')}
-    </button>
-  </nav>
 
   <!-- Main Workspace Shell -->
   <div class="shell-body" id="shell-body">
@@ -62,35 +38,31 @@ export const CALM_STUDIO_MARKUP = `
       <div class="sidebar-scroll">
         <div class="sidebar-shortcuts">
           <button class="nav-item" id="btn-sidebar-radar">${lucideIcon('flame', 'ic ic-sm')} 灵感雷达</button>
+          <button class="nav-item" id="btn-open-gallery">${lucideIcon('layers', 'ic ic-sm')} 风格与同款</button>
           <button class="nav-item" id="btn-open-samples">${lucideIcon('layoutGrid', 'ic ic-sm')} 科技样稿</button>
-        </div>
-
-        <!-- Claude-Style Unified Category Filter Pills -->
-        <div class="category-pills" id="category-pills" role="tablist" aria-label="项目分类">
-          <button class="cat-pill active" data-category="all" role="tab" aria-selected="true">全部</button>
-          <button class="cat-pill" data-category="social" role="tab" aria-selected="false">自媒体</button>
-          <button class="cat-pill" data-category="tech" role="tab" aria-selected="false">前沿科技</button>
-          <button class="cat-pill" data-category="work" role="tab" aria-selected="false">工作汇报</button>
-          <button class="cat-pill" data-category="life" role="tab" aria-selected="false">生活复盘</button>
         </div>
 
         <div class="nav-group">
           <div class="nav-group-head">
             <span>作品集 <span id="decks-count"></span></span>
-            <span>
-              <button type="button" class="nav-add-btn" id="btn-import-deck">导入原稿</button>
-              <button class="nav-add-btn" id="btn-new-deck">
-                <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"></path></svg>
-                <span>新建</span>
-              </button>
-            </span>
+            <div class="portfolio-controls">
+              <select id="portfolio-category" aria-label="作品分类">
+                <option value="all">全部</option>
+                <option value="social">自媒体</option>
+                <option value="tech">前沿科技</option>
+                <option value="work">工作汇报</option>
+                <option value="life">生活复盘</option>
+              </select>
+              <button type="button" class="icon-btn" id="btn-import-deck" title="导入原稿" aria-label="导入原稿">${lucideIcon('download', 'ic ic-sm')}</button>
+              <button type="button" class="icon-btn" id="btn-new-deck" title="新建作品" aria-label="新建作品">${lucideIcon('plus', 'ic ic-sm')}</button>
+            </div>
           </div>
           <div class="nav-list" id="deck-list"></div>
         </div>
 
         <div class="nav-group">
           <div class="nav-group-head">
-            <span>素材与知识 <span id="sources-count">(0)</span></span>
+            <button class="nav-group-link loop-step" data-loop-step="intake" title="阅读工作区素材与知识">素材与知识 <span id="sources-count">(0)</span></button>
             <button class="nav-add-btn" id="btn-add-source">
               <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"></path></svg>
               <span>采集</span>
@@ -111,12 +83,8 @@ export const CALM_STUDIO_MARKUP = `
       </div>
 
       <div class="sidebar-footer">
-        <button class="skill-badge-btn" id="btn-open-skills" title="查看并管理当前工作区实体预设的 7 大闭环 Skill（零全局污染）">
-          <span class="skill-badge-left">
-            <span class="live-dot"></span>
-            <span id="preset-skill-summary">7/7 预设 Skill 就绪</span>
-          </span>
-          <svg class="ic ic-sm" style="color:var(--ink-muted)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.5 10 8l-3.5 3.5"></path></svg>
+        <button class="sidebar-skills" id="btn-open-skills" title="查看工作区技能">
+          ${lucideIcon('workflow', 'ic ic-sm')} 工作区技能 <span id="preset-skill-summary"></span>
         </button>
       </div>
     </aside>
@@ -255,6 +223,33 @@ export const CALM_STUDIO_MARKUP = `
         </div>
       </div>
       <!-- In-window delivery view -->
+      <section class="drawer workspace-view radar-drawer" id="drawer-radar" role="region" aria-labelledby="radar-title">
+        <header class="radar-heading">
+          <h2 id="radar-title" tabindex="-1">灵感雷达</h2>
+          <span class="radar-range">近 30 天<span id="radar-total-badge"></span></span>
+          <button class="radar-back" type="button" data-close-drawer>${lucideIcon('chevronLeft', 'ic ic-sm')} 返回作品</button>
+        </header>
+        <div id="gallery-panel-radar" class="radar-panel">
+          <div class="radar-toolbar" aria-label="新闻筛选">
+            <select id="radar-category-chips" aria-label="新闻类型">
+              <option data-radar-cat="all" value="all">全部新闻</option>
+              <option data-radar-cat="real-discussion" value="real-discussion">社区讨论</option>
+              <option data-radar-cat="dev" value="dev">开源项目</option>
+              <option data-radar-cat="x" value="x">X 帖文</option>
+            </select>
+            <select id="radar-language" aria-label="推荐语言">
+              <option value="zh-CN">中文优先</option>
+              <option value="all">全部语言</option>
+            </select>
+            <div class="radar-update">
+              <span id="radar-status" role="status"></span>
+              <button class="radar-refresh" type="button" id="btn-refresh-radar" aria-label="刷新新闻">${lucideIcon('rotateCcw', 'ic ic-sm')} 刷新</button>
+            </div>
+          </div>
+          <div class="radar-feed" id="gallery-radar-grid" role="list" aria-label="近期新闻"></div>
+        </div>
+      </section>
+
       <section class="drawer workspace-view" id="drawer-export" aria-label="交付">
         <div class="drawer-head">
           <div>
@@ -523,6 +518,7 @@ export const CALM_STUDIO_MARKUP = `
               </div>
               <div class="settings-group">
                 <h4>工作区订阅</h4>
+                <p class="settings-description">工坊打开期间，按设定间隔检查当前工作区的订阅。</p>
                 <div id="settings-feed-list" aria-live="polite"></div>
                 <form id="settings-feed-form" class="settings-fields">
                   <label>名称<input id="settings-feed-name" class="search-input" placeholder="例如：科技新闻" /></label>
@@ -603,7 +599,7 @@ export const CALM_STUDIO_MARKUP = `
   </div>
 
   <!-- Popover 1: Workspace Switcher -->
-  <div class="popover" id="popover-workspace" style="left: 48px; width: 326px;">
+  <div class="popover" id="popover-workspace">
     <div class="popover-section-title">当前工作区</div>
     <div style="padding: 2px 8px 8px;">
       <div style="font-size:13px;font-weight:650;" id="pop-ws-name">—</div>
@@ -691,7 +687,6 @@ export const CALM_STUDIO_MARKUP = `
     <div class="drawer-body">
       <div class="segmented-tabs" id="gallery-mode-tabs">
         <button class="seg-tab active" data-gallery-tab="templates">全部模板（<span id="gallery-total-badge">36</span>）</button>
-        <button class="seg-tab" data-gallery-tab="radar">近期新闻（<span id="radar-total-badge">0</span>）</button>
         <button class="seg-tab" data-gallery-tab="samples">科技样稿</button>
         <button class="seg-tab" data-gallery-tab="packs">行业套件（<span id="packs-total-badge">7</span>）</button>
       </div>
@@ -724,25 +719,6 @@ export const CALM_STUDIO_MARKUP = `
         <div class="pack-strip" id="gallery-pack-strip"></div>
       </div>
 
-      <!-- Tab 4: Live Inspiration Radar (实时灵感雷达) -->
-      <div id="gallery-panel-radar" style="display:none;">
-        <div class="filter-bar" style="margin-bottom:14px;">
-          <div class="chip-row" id="radar-category-chips">
-            <button class="filter-chip active" data-radar-cat="all">近期新闻</button>
-            <button class="filter-chip" data-radar-cat="real-discussion">社区讨论</button>
-            <button class="filter-chip" data-radar-cat="dev">新开源项目</button>
-            <button class="filter-chip" data-radar-cat="x">X</button>
-          </div>
-          <select id="radar-language" aria-label="推荐语言" class="search-input">
-            <option value="zh-CN">中文优先</option>
-            <option value="all">全部语言</option>
-          </select>
-          <button class="btn btn-sm" id="btn-refresh-radar">刷新</button>
-          <a class="btn btn-sm" href="https://x.com/" target="_blank" rel="noopener noreferrer">打开 X</a>
-          <span id="radar-status" class="delivery-note" role="status"></span>
-        </div>
-        <div class="radar-grid" id="gallery-radar-grid"></div>
-      </div>
     </div>
   </section>
 
@@ -764,6 +740,8 @@ export const CALM_STUDIO_MARKUP = `
         <p>选择下载的 <code>.deck.md</code> 文件。导入后，在当前工作区继续编辑或请 AI 改稿。</p>
         <input type="file" id="import-deck-file" accept=".md,.markdown" hidden>
         <button type="button" class="btn btn-primary" id="btn-choose-import-deck">选择 Markdown 原稿</button>
+        <input type="file" id="import-deck-folder" webkitdirectory multiple hidden>
+        <button type="button" class="btn" id="btn-import-deck-folder" hidden>选择原稿所在文件夹</button>
         <p id="import-deck-status" role="status"></p>
       </div>
     </div>

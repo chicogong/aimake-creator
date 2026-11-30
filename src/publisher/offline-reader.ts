@@ -1,29 +1,7 @@
 import fs from 'node:fs/promises';
-import { getDeckSlideSourceRanges } from '../renderer/deck-parser.js';
+import { portableManuscript } from '../renderer/portable-manuscript.js';
 import { compileDeckToHtml } from '../renderer/html-compiler.js';
-import { readSlideImage } from '../renderer/cover-image.js';
 import type { DeckDocument } from '../schema/types.js';
-
-/** Preserve comments, code and authored formatting. Only replace each slide's actual image destination. */
-async function portableManuscript(deck: DeckDocument, markdown: string): Promise<string> {
-  const ranges = getDeckSlideSourceRanges(markdown);
-  let result = markdown;
-  for (let i = ranges.length - 1; i >= 0; i--) {
-    const slide = deck.slides[i];
-    if (!slide?.imageUrl?.startsWith('./')) continue;
-    const image = await readSlideImage(deck, slide);
-    if (!image) continue;
-    const { start, end } = ranges[i];
-    // Consume fenced/inline code and HTML comments verbatim, including example Markdown image syntax.
-    const source = markdown.slice(start, end);
-    const markup = /<!--[\s\S]*?-->|^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*\r?$|(`+)[^\n]*?\2|(!\[[^\]\n]*\]\(\s*)([^)\n]+?)(\s*\))/gm;
-    const updated = source.replace(markup, (literal, _fence, _inline, before, target, after) =>
-      target === slide.imageUrl ? before + image + after : literal
-    );
-    result = result.slice(0, start) + updated + result.slice(end);
-  }
-  return result;
-}
 
 export async function writeOfflineReader(
   file: string, deck: DeckDocument, markdown: string, filename: string

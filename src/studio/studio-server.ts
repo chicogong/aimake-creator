@@ -7,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listCreativeMemories, readCreativeMemory } from '../wiki/creative-memory.js';
+import { portableManuscript, relativePhotoPath } from '../renderer/portable-manuscript.js';
+import { embeddedCoverPattern, maxEmbeddedCoverLength } from '../renderer/embedded-cover.js';
 import { renderSourcePreview } from './source-preview.js';
 import { CURATED_TECH_SAMPLES, recentNews, type CuratedTechSample } from '../samples/catalog.js';
 import type {
@@ -56,7 +58,8 @@ import {
 } from '../radar/radar-engine.js';
 import {
   loadSchedulerState,
-  saveSchedulerState,
+  addFeedSubscription,
+  startFeedPolling,
   pollSubscription,
   runCatchUpPoll,
 } from '../radar/feed-scheduler.js';
@@ -624,7 +627,43 @@ function resolveCliPath(): string {
 }
 
 function toRelPosix(rootDir: string, absPath: string): string {
-  return path.relative(rootDir, absPath).split(path.sep).join('/');
+  let relative = path.relative(rootDir, absPath);
+  if (relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+    try {
+      relative = path.relative(fsSync.realpathSync(rootDir), fsSync.realpathSync(absPath));
+    } catch {
+      // A not-yet-created output still has its lexical location.
+    }
+  }
+  return relative.split(path.sep).join('/');
+}
+
+/** Resolve the writable project manuscript for both the loopback CLI and the native app. */
+export async function openStudioWorkspace(root: string, options: { showcase?: boolean } = {}): Promise<string> {
+  const workspace = path.resolve(root);
+  const summary = await readWorkspaceState(workspace);
+  if (!options.showcase) {
+    const lastOpened = await resolveContainedExistingFile(workspace, '.aimake/last-opened-deck.txt')
+      .then((file) => fs.readFile(file, 'utf8')).catch(() => '');
+    const candidates = [lastOpened.trim(), summary.config.activeDeckRel, summary.decks[0]?.relativePath, 'deck.deck.md'];
+    for (const candidate of candidates) {
+      if (!candidate || !/\.md$/i.test(candidate)) continue;
+      const found = await resolveContainedExistingFile(workspace, candidate).catch(() => undefined);
+      if (found) return path.resolve(workspace, candidate);
+    }
+  }
+  const sample = recentNews(CURATED_TECH_SAMPLES)[0] ?? CURATED_TECH_SAMPLES.find(item => item.key === 'safe_ai_edit');
+  if (sample) {
+    const files = await resolveSampleFiles(sample).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT' && !(error instanceof HttpError && error.statusCode === 404)) throw error;
+      return undefined;
+    });
+    if (files) return createSampleWorkingCopy(workspace, sample, files);
+  }
+  const created = await createWorkspaceDeck(workspace, {
+    title: summary.config.name + ' · 首发分镜', template: summary.config.defaultTemplate, locale: summary.config.locale,
+  });
+  return created.deckPath;
 }
 
 async function buildNormalizedWorkspacePayload(
@@ -709,6 +748,7 @@ export async function startStudioServer(
     ? path.resolve(options.workspaceDir)
     : path.dirname(absDeckPath);
   const openedWorkspaces = new Set([workspaceDir]);
+  let feedPolling: ReturnType<typeof startFeedPolling> | undefined;
   const exportsByDeck = new Map<string, { hash: string; artifacts: string[] }>();
   const chatProposals = new Map<string, {
     workspace: string;
@@ -856,6 +896,18 @@ export async function startStudioServer(
     try {
       const aimakeMetaDir = path.join(workspaceDir, '.aimake');
       await fs.mkdir(aimakeMetaDir, { recursive: true });
+      const project = workspaceDir;
+      const active = toRelPosix(project, absDeckPath);
+      if (active && !active.startsWith('../') && !path.isAbsolute(active)) {
+        const dest = await resolveContainedWriteTarget(project, '.aimake/last-opened-deck.txt');
+        const temp = dest + '.' + crypto.randomUUID() + '.tmp';
+        try {
+          await fs.writeFile(temp, active, { flag: 'wx' });
+          await fs.rename(temp, dest);
+        } finally {
+          await fs.rm(temp, { force: true });
+        }
+      }
       const runtimePath = path.join(aimakeMetaDir, 'studio-runtime.json');
       await fs.writeFile(
         runtimePath,
@@ -898,18 +950,7 @@ export async function startStudioServer(
     const prevDir = workspaceDir;
     const resolvedWs = path.resolve(nextWorkspaceDir);
     let nextAbsDeckPath = nextDeckPath ? path.resolve(nextDeckPath) : undefined;
-    if (!nextAbsDeckPath) {
-      const summary = await readWorkspaceState(resolvedWs);
-      nextAbsDeckPath = summary.decks[0]?.absolutePath;
-      if (!nextAbsDeckPath) {
-        const created = await createWorkspaceDeck(resolvedWs, {
-          title: `${summary.config.name} · 首发分镜`,
-          template: summary.config.defaultTemplate,
-          locale: summary.config.locale,
-        });
-        nextAbsDeckPath = created.deckPath;
-      }
-    }
+    nextAbsDeckPath ??= await openStudioWorkspace(resolvedWs);
     if (prevDir !== resolvedWs) await removeRuntimeDiscoveryFile(prevDir);
     workspaceDir = resolvedWs;
     openedWorkspaces.add(resolvedWs);
@@ -919,6 +960,10 @@ export async function startStudioServer(
       try {
         fsSync.mkdirSync(exportBase, { recursive: true });
       } catch (_) {}
+    }
+    if (prevDir !== resolvedWs) {
+      feedPolling?.stop();
+      feedPolling = startFeedPolling(resolvedWs);
     }
     setupWatchers();
     await writeRuntimeDiscoveryFile();
@@ -1197,8 +1242,8 @@ export async function startStudioServer(
         const intervalMinutes = Math.max(5, Number(body.intervalMinutes) || 30);
         const id = body.id ? String(body.id).trim() : `feed-${Date.now().toString(36)}`;
 
-        const state = await loadSchedulerState(workspaceDir);
-        state.subscriptions.push({
+        const feedWorkspace = workspaceDir;
+        await addFeedSubscription(feedWorkspace, {
           id,
           type,
           name: name || (type === 'hackernews' ? 'Hacker News' : 'Custom RSS Feed'),
@@ -1206,9 +1251,7 @@ export async function startStudioServer(
           intervalMinutes,
           itemCount: 0,
         });
-        await saveSchedulerState(workspaceDir, state);
-
-        pollSubscription(workspaceDir, id).catch(() => {});
+        if (feedWorkspace === workspaceDir) feedPolling?.refresh();
         sendJson(res, 200, { ok: true, id, name });
         return;
       }
@@ -1639,6 +1682,7 @@ export async function startStudioServer(
             cliPath: resolveCliPath(),
             registryPath,
             registerRecent: Boolean(registryPath),
+            seedStarterDeck: false,
           });
         } else if (registryPath) {
           await registerRecentWorkspace(resolved, path.basename(resolved), registryPath).catch(
@@ -1674,6 +1718,26 @@ export async function startStudioServer(
           }
           markdown = body.markdown;
           const parsed = parseDeckMarkdown(markdown);
+          const photos = new Set(parsed.slides.flatMap(slide => {
+            const rel = slide.imageUrl && relativePhotoPath(slide.imageUrl);
+            return rel ? [rel] : [];
+          }));
+          if (photos.size) {
+            if (!body.photos || typeof body.photos !== 'object' || Array.isArray(body.photos)) {
+              sendJson(res, 200, { ok: true, neededPhotos: [...photos] });
+              return;
+            }
+            const supplied = body.photos as Record<string, unknown>;
+            const images = new Map<string, string>();
+            for (const rel of photos) {
+              const data = supplied[rel];
+              if (typeof data !== 'string' || data.length > maxEmbeddedCoverLength || !embeddedCoverPattern.test(data)) {
+                throw new HttpError(400, '配图无效或过大，请检查 ' + rel);
+              }
+              images.set(rel, data);
+            }
+            markdown = await portableManuscript(parsed, markdown, async slide => images.get(relativePhotoPath(slide.imageUrl!)!));
+          }
           title = parsed.frontmatter.title || parsed.slides[0]?.title || '导入作品';
         }
         if (!title) throw new HttpError(400, 'title is required');
@@ -2114,7 +2178,7 @@ export async function startStudioServer(
           exportBase = resolveSafeExportBase(workspaceDir);
         }
         const base = exportBase;
-        const folder = path.relative(path.join(sourceWorkspace, 'decks'), path.dirname(sourceDeck));
+        const folder = toRelPosix(path.join(sourceWorkspace, 'decks'), path.dirname(sourceDeck));
         const relativeDir = folder && !folder.startsWith('..') && !path.isAbsolute(folder) ? folder : '';
         const outputDir = path.dirname(await resolveContainedWriteTarget(base, path.join(relativeDir, '.export')));
 
@@ -2216,7 +2280,7 @@ export async function startStudioServer(
           throw new HttpError(413, '文件超过 2 MB，无法在这里预览');
         }
         const raw = await fs.readFile(filePath, 'utf8');
-        sendJson(res, 200, { ok: true, rel: normalized, html: renderSourcePreview(raw, /\.md$/i.test(normalized)) });
+        sendJson(res, 200, { ok: true, rel: normalized, html: renderSourcePreview(raw, /\.md$/i.test(normalized), normalized) });
         return;
       }
 
@@ -2589,13 +2653,13 @@ export async function startStudioServer(
   setupWatchers();
   await writeRuntimeDiscoveryFile();
 
-  // Issue #59: Trigger background catch-up poll without blocking server boot
-  runCatchUpPoll(workspaceDir).catch(() => {});
+  feedPolling = startFeedPolling(workspaceDir);
 
   return {
     url: `http://127.0.0.1:${actualPort}`,
     port: actualPort,
     close: async () => {
+      feedPolling?.stop();
       closeWatchers();
       for (const client of sseClients) {
         try {

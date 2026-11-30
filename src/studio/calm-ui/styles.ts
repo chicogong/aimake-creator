@@ -233,16 +233,15 @@ export const CALM_STUDIO_CSS = `
   svg.ic-sm { width: 12.5px; height: 12.5px; }
   svg.ic-lg { width: 16px; height: 16px; }
 
-  /* =========================================================================
-     48PX SINGLE-ROW TRANSLUCENT TOP BAR (MACOS CALM STUDIO CHROME)
-     ========================================================================= */
+  /* The workspace switcher and view modes share one shelf in every Studio. */
+  :root { --workbar-height: 48px; }
   .topbar {
-    height: 46px;
-    padding: 0 14px;
+    height: var(--workbar-height);
     display: grid;
-    grid-template-columns: minmax(210px, 1fr) auto minmax(280px, 1fr);
+    grid-template-columns: minmax(0, 248px) auto 1fr;
     align-items: center;
-    gap: 12px;
+    gap: 18px;
+    padding-right: 16px;
     background: var(--chrome-bg);
     border-bottom: 1px solid var(--border);
     position: relative;
@@ -250,27 +249,16 @@ export const CALM_STUDIO_CSS = `
     user-select: none;
   }
 
-  .workspace-tabs-bar {
-    height: 36px;
-    padding: 3px 10px;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    border-bottom: 1px solid var(--border);
-    background: var(--sidebar-bg);
-    position: relative;
-    z-index: 52;
-  }
   .workspace-tab-list {
     display: flex;
     min-width: 0;
+    gap: 3px;
     overflow-x: auto;
-    gap: 4px;
     scrollbar-width: thin;
   }
   .workspace-tab-item {
     flex: none;
-    max-width: min(220px, 58vw);
+    max-width: 100%;
     display: inline-flex;
     align-items: center;
   }
@@ -294,8 +282,7 @@ export const CALM_STUDIO_CSS = `
   .workspace-tab-button[aria-selected="true"] {
     font-weight: 650;
     color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 4px;
+    font-size: 13px;
   }
   .workspace-tab-close {
     flex: none;
@@ -309,14 +296,15 @@ export const CALM_STUDIO_CSS = `
     background: var(--surface-hover);
     color: var(--ink);
   }
-  .workspace-tab-add {
-    flex: none;
-    width: 26px;
-    height: 26px;
+  .topbar .workspace-menu-trigger {
+    width: 24px;
+    margin-left: -4px;
   }
   #popover-workspace {
-    top: 86px;
-    max-height: min(440px, calc(100vh - 92px));
+    top: calc(var(--workbar-height) + 4px);
+    left: 10px;
+    width: min(326px, calc(100vw - 20px));
+    max-height: calc(100dvh - var(--workbar-height) - 14px);
     overflow: auto;
   }
   .settings-page[hidden], .settings-page [hidden] {
@@ -500,8 +488,11 @@ export const CALM_STUDIO_CSS = `
   .topbar-left {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 2px;
     min-width: 0;
+    height: 100%;
+    padding: 0 10px;
+    border-right: 1px solid var(--border);
   }
 
   .icon-btn {
@@ -528,30 +519,28 @@ export const CALM_STUDIO_CSS = `
     transform: var(--press-scale);
   }
 
-  .workspace-switcher {
-    max-width: min(270px, 100%);
-    min-width: 0;
-    font-weight: 600;
-  }
-  .workspace-switcher .ic {
-    flex-shrink: 0;
-  }
-  .workspace-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .loop-stepper {
+    height: 100%;
     display: flex;
-    align-items: center;
-    gap: 2px;
+    align-items: stretch;
+    gap: 4px;
   }
-  .loop-step.active {
+  .loop-stepper .loop-step {
+    position: relative;
+    height: 100%;
+    padding-inline: 12px;
+    border-radius: 0;
+  }
+  .loop-stepper .active {
     color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 5px;
-    font-weight: 600;
+    font-weight: 650;
+  }
+  .loop-stepper .active::after {
+    content: "";
+    position: absolute;
+    inset: auto 12px 0;
+    height: 2px;
+    background: currentColor;
   }
 
   .topbar-right {
@@ -642,7 +631,8 @@ export const CALM_STUDIO_CSS = `
      MAIN BODY: COLLAPSIBLE LEFT RAIL + 85%+ IMMERSIVE STAGE
      ========================================================================= */
   .shell-body {
-    height: calc(100vh - 82px);
+    height: calc(100vh - var(--workbar-height));
+    height: calc(100dvh - var(--workbar-height));
     display: flex;
     position: relative;
     overflow: hidden;
@@ -704,42 +694,20 @@ export const CALM_STUDIO_CSS = `
     background: var(--surface-subtle);
   }
 
-  /* Claude-Style Unified Category Filter Pills */
-  .category-pills {
+  .portfolio-controls {
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 0 2px 10px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
+    gap: 2px;
   }
-  .category-pills::-webkit-scrollbar {
-    display: none;
-  }
-  .cat-pill {
-    padding: 4px 9px;
-    border-radius: var(--radius-pill);
+  .portfolio-controls select {
+    max-width: 76px;
+    border: 0;
     background: transparent;
-    border: 1px solid transparent;
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--ink-muted);
+    color: var(--ink-secondary);
+    font: inherit;
     cursor: pointer;
-    white-space: nowrap;
-    transition: all var(--duration-fast) var(--ease-spring);
   }
-  .cat-pill:hover {
-    color: var(--ink);
-    background: var(--surface-hover);
-  }
-  .cat-pill.active {
-    color: var(--ink);
-    background: var(--surface);
-    border-color: var(--border-strong);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-    font-weight: 600;
-  }
+  .portfolio-controls .icon-btn { width: 24px; height: 24px; }
 
   .nav-group {
     margin-bottom: 16px;
@@ -749,6 +717,15 @@ export const CALM_STUDIO_CSS = `
     border-top: 1px solid var(--border-subtle);
     padding-top: 12px;
   }
+  .nav-group-link {
+    border: 0;
+    background: none;
+    color: inherit;
+    padding: 4px 0;
+    font: inherit;
+    cursor: pointer;
+  }
+  .nav-group-link:hover, .nav-group-link:focus-visible { color: var(--ink); }
   .nav-group-head {
     display: flex;
     align-items: center;
@@ -883,38 +860,22 @@ export const CALM_STUDIO_CSS = `
     flex-direction: column;
     gap: 6px;
   }
-  .skill-badge-btn {
-    width: 100%;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    border-radius: var(--radius-sm);
-    padding: 8px 10px;
+  .sidebar-skills {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-    font-size: 11.5px;
+    width: 100%;
+    gap: 8px;
+    padding: 7px 6px;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
     color: var(--ink-secondary);
-    box-shadow: var(--shadow-sm);
-    transition: transform var(--duration-fast) var(--ease-spring),
-                border-color var(--duration-fast) ease,
-                color var(--duration-fast) ease,
-                box-shadow var(--duration-fast) ease;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
   }
-  .skill-badge-btn:hover {
-    border-color: var(--border-strong);
-    color: var(--ink);
-    transform: translateY(-0.5px);
-    box-shadow: var(--shadow-md);
-  }
-  .skill-badge-btn:active {
-    transform: var(--press-scale);
-  }
-  .skill-badge-left {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-  }
+  .sidebar-skills:hover { background: var(--surface-hover); }
+  #preset-skill-summary { margin-left: auto; font-variant-numeric: tabular-nums; }
 
   /* =========================================================================
      IMMERSIVE CALM VISUAL STAGE (85%+ OF VIEWPORT)
@@ -1234,7 +1195,7 @@ export const CALM_STUDIO_CSS = `
     flex-shrink: 0;
     margin: 0 3px;
   }
-  :where(.topbar, .workspace-tabs-bar, .stage-status-bar, .stage-dock, .context-drawer) button:focus-visible {
+  :where(.topbar, .stage-status-bar, .stage-dock, .context-drawer) button:focus-visible {
     outline: 2px solid var(--ink-secondary);
     outline-offset: -2px;
   }
@@ -1408,7 +1369,7 @@ export const CALM_STUDIO_CSS = `
      ========================================================================= */
   .drawer-backdrop {
     position: fixed;
-    inset: 46px 0 0 0;
+    inset: var(--workbar-height) 0 0;
     background: rgba(0, 0, 0, 0.06);
     backdrop-filter: blur(1.5px);
     -webkit-backdrop-filter: blur(1.5px);
@@ -1432,7 +1393,7 @@ export const CALM_STUDIO_CSS = `
 
   .drawer {
     position: fixed;
-    top: 46px;
+    top: var(--workbar-height);
     right: 0;
     bottom: 0;
     width: 448px;
@@ -1934,112 +1895,144 @@ export const CALM_STUDIO_CSS = `
     flex: 1;
   }
 
-  /* Radar Inspiration Grid & Cards */
-  .radar-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-    gap: 14px;
+  .stage-wrap > .radar-drawer.open { overflow: hidden; z-index: 0; }
+  .radar-heading, .radar-panel {
+    width: 100%;
+    max-width: 920px;
+    margin-inline: auto;
   }
-  .radar-card {
-    border-radius: 13px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    padding: 14px 16px;
+  .radar-heading {
     display: flex;
-    flex-direction: column;
-    gap: 10px;
-    transition: transform 0.18s cubic-bezier(0.2, 0.85, 0.25, 1), box-shadow 0.18s ease, border-color 0.15s ease;
+    align-items: baseline;
+    gap: 12px;
+    padding: 24px 28px 14px;
   }
-  .radar-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-md);
-    border-color: var(--accent);
-  }
-  #gallery-panel-radar .filter-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  #radar-language {
-    width: auto;
-    height: 29px;
-  }
-  .radar-card-head time {
-    font-size: 11px;
-    color: var(--ink-secondary);
-  }
-
-  .radar-card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .radar-badge-source {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .radar-badge-hot {
-    font-size: 11px;
-    color: #ea580c;
-    font-weight: 650;
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-  }
-  .radar-title {
-    font-size: 13.5px;
-    font-weight: 650;
-    line-height: 1.45;
+  .radar-heading h2 {
+    margin: 0;
     color: var(--ink);
-    margin: 0;
-  }
-  .radar-summary {
-    font-size: 12px;
-    line-height: 1.55;
-    color: var(--ink-secondary);
-    margin: 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .radar-card-foot {
-    margin-top: auto;
-    padding-top: 10px;
-    border-top: 1px solid var(--border-subtle);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .radar-template-tag {
-    font-size: 11px;
-    color: var(--ink-muted);
-    font-family: var(--font-mono);
-  }
-  .btn-radar-make {
-    padding: 5px 12px;
-    font-size: 12px;
+    font-size: 24px;
+    line-height: 1.3;
     font-weight: 650;
-    border-radius: 7px;
-    background: var(--accent);
-    color: #fff;
-    border: none;
-    cursor: pointer;
-    transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+  .radar-heading h2:focus { outline: none; }
+  .radar-range, #radar-status {
+    font-size: 12px;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .radar-back {
+    margin-left: auto;
+    align-self: center;
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    padding: 5px 0 5px 8px;
+    border: 0;
+    color: var(--ink-secondary);
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
   }
-  .btn-radar-make:hover {
-    opacity: 0.9;
-    transform: scale(1.02);
+  .radar-back:hover { color: var(--ink); text-decoration: underline; }
+  .radar-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .radar-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 26px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .radar-toolbar select, .radar-refresh, .radar-draft {
+    font: inherit;
+    font-size: 12px;
+    line-height: 1.4;
+    cursor: pointer;
+    color: var(--ink-secondary);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .radar-toolbar select {
+    height: 30px;
+    padding-inline: 8px 4px;
+  }
+  .radar-update {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .radar-refresh {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 30px;
+    padding: 3px 8px;
+  }
+  .radar-refresh:disabled, .radar-draft:disabled { opacity: .55; cursor: progress; }
+  .radar-feed { overflow: auto; min-height: 0; overscroll-behavior: contain; }
+  .radar-story {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 20px;
+    align-items: center;
+    margin: 0 26px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .radar-story:last-child { border-bottom: 0; }
+  .radar-byline {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    color: var(--ink-secondary);
+    font-size: 11.5px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  .radar-byline span { font-weight: 600; }
+  .radar-byline time::before { content: '·'; margin-right: 8px; }
+  .radar-story h3 { margin: 4px 0; font-size: 16px; font-weight: 620; line-height: 1.46; overflow-wrap: anywhere; }
+  .radar-story h3 a { color: var(--ink); text-decoration: none; }
+  .radar-story h3 a:hover, .radar-discussion:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .radar-story p {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    margin: 0;
+    color: var(--ink-secondary);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .radar-discussion { color: var(--ink-secondary); text-decoration: underline; text-underline-offset: 2px; }
+  .radar-draft { padding: 6px 3px; white-space: nowrap; background: transparent; border-color: transparent; }
+  .radar-draft::before { content: '+'; margin-right: 4px; }
+  .radar-draft:hover, .radar-refresh:hover { color: var(--ink); border-color: var(--border-strong); background: var(--surface-subtle); }
+  .radar-empty { margin: 22px 26px; font-size: 13px; color: var(--ink-secondary); }
+  .radar-empty a { color: var(--ink); }
+  @media (max-width: 600px) {
+    .radar-heading { gap: 8px; padding: 14px 14px 10px; }
+    .radar-heading h2 { font-size: 19px; }
+    .radar-toolbar { padding: 0 14px 12px; gap: 6px; }
+    .radar-update { gap: 5px; }
+    #radar-status { display: none; }
+    .radar-story { margin-inline: 14px; padding-block: 10px 13px; gap: 2px 8px; }
+    .radar-story-text { display: contents; }
+    .radar-byline, .radar-draft { grid-row: 1; }
+    .radar-draft { grid-column: 2; padding: 6px 0 6px 4px; }
+    .radar-story h3, .radar-story p { grid-column: 1 / -1; }
+    .radar-story h3 { font-size: 15px; margin: 0; }
+    .radar-empty { margin: 18px 14px; }
   }
 
   /* Form / Inspector Cards */
@@ -2763,19 +2756,9 @@ export const CALM_STUDIO_CSS = `
   /* Responsive breakpoints for sub-1024px screens */
   @media (max-width: 960px) {
     .topbar {
-      display: flex;
-      justify-content: space-between;
-      padding: 0 10px;
+      grid-template-columns: minmax(0, 210px) auto 1fr;
+      padding-right: 10px;
       gap: 8px;
-    }
-    .loop-stepper {
-      display: none;
-    }
-    .topbar-right .btn span {
-      display: none;
-    }
-    .topbar-right .btn {
-      padding: 0 8px;
     }
     .sidebar {
       position: absolute;
@@ -2796,9 +2779,20 @@ export const CALM_STUDIO_CSS = `
     }
   }
   @media (max-width: 640px) {
-    .workspace-name {
-      max-width: 130px;
+    .topbar {
+      grid-template-columns: minmax(82px, 1fr) auto auto;
+      padding-right: 5px;
+      gap: 3px;
     }
+    .topbar-left { padding-inline: 3px; }
+    .topbar-right { gap: 1px; }
+    .topbar-right .btn { padding-inline: 7px; }
+    .topbar-right .btn-ghost span { display: none; }
+    .loop-stepper { gap: 0; }
+    .loop-stepper .loop-step { padding-inline: 6px; }
+    .loop-stepper .active::after { left: 5px; right: 5px; }
+    .workspace-tab-button { padding-inline: 3px; }
+    .ai-popover { right: 5px; width: min(428px, calc(100vw - 10px)); }
     .stage-dock {
       max-width: calc(100% - 12px);
       padding: 0 4px;

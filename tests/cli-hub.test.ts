@@ -183,6 +183,13 @@ locale: "zh-CN"
       expect(await fs.readFile(out, 'utf8')).toBe(markdown);
     });
 
+    it('shows a matching pack in plain-text marketplace search even when no template matches', async () => {
+      const result = await runCli(['market', 'search', 'pack-solopreneur-cn']);
+      expect(result.exitCode).toBe(EXIT_CODES.SUCCESS);
+      expect(result.stdout).toContain('pack-solopreneur-cn@1.0.0 [pack');
+      expect(result.stdout).not.toContain('No matching');
+    });
+
     it('emits pristine JSON on "aimake market list --json" and "aimake marketplace list --json"', async () => {
       const res = await runCli(['marketplace', 'list', '--json']);
       expect(res.exitCode).toBe(EXIT_CODES.SUCCESS);
@@ -196,9 +203,9 @@ locale: "zh-CN"
   });
 
   describe('Core Storyboard Creation & Rendering Pipeline with --json', () => {
-    it('creates a new deck via "aimake new [topic] --json"', async () => {
+    it('creates an offline metrics skeleton via "aimake new [topic] --json"', async () => {
       const outPath = path.join(tmpDir, 'created-new.deck.md');
-      const res = await runCli(['new', 'CLI-Hub Architecture', '-b', 'offline', '-t', 'xhs-swiss-grid', '-o', outPath, '--json']);
+      const res = await runCli(['new', '为本轮性能复盘插入指标骨架', '-b', 'offline', '-t', 'xhs-swiss-grid', '-o', outPath, '--json']);
       expect(res.exitCode).toBe(EXIT_CODES.SUCCESS);
 
       const parsed = JSON.parse(res.stdout);
@@ -208,6 +215,7 @@ locale: "zh-CN"
 
       const fileContent = await fs.readFile(outPath, 'utf8');
       expect(fileContent).toContain('xhs-swiss-grid');
+      expect(fileContent).toContain('```metric');
     }, 20000);
 
     it('compiles storyboard to WeChat HTML via "aimake render -f wechat --json"', async () => {

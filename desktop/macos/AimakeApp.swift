@@ -515,13 +515,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let files = FileManager.default
         let support = try files.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let workspace = support.appendingPathComponent("Aimake Dev/Workspace", isDirectory: true)
-        let decks = workspace.appendingPathComponent("decks", isDirectory: true)
-        try files.createDirectory(at: decks, withIntermediateDirectories: true)
-        if options.deckPath == nil,
-           let example = Bundle.main.resourceURL?.appendingPathComponent("examples/zh-creator-flywheel.deck.md"),
-           try files.contentsOfDirectory(atPath: decks.path).allSatisfy({ !$0.hasSuffix(".deck.md") }) {
-            try files.copyItem(at: example, to: decks.appendingPathComponent("studio-tour.deck.md"))
-        }
+        try files.createDirectory(at: workspace, withIntermediateDirectories: true)
         return workspace.path
     }
 
@@ -567,7 +561,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         )
     }
 
-    private func resolveCliAndDeck() -> (cliPath: String, deckPath: String, workspaceDir: String?)? {
+    private func resolveCliAndDeck() -> (cliPath: String, deckPath: String?, workspaceDir: String?)? {
         let fm = FileManager.default
         let cwd = fm.currentDirectoryPath
 
@@ -596,50 +590,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             effectiveWorkspace = userDocs.path
         }
 
-        var candidateDeck = options.deckPath
-        if candidateDeck == nil {
-            // Prioritize opening an active or first existing .deck.md from the workspace
-            if let ws = effectiveWorkspace {
-                let decksDir = URL(fileURLWithPath: ws).appendingPathComponent("decks").path
-                if let items = try? fm.contentsOfDirectory(atPath: decksDir) {
-                    let validDecks = items.filter { $0.hasSuffix(".deck.md") && !$0.hasPrefix(".") }.sorted()
-                    if let picked = validDecks.first(where: { $0.contains("gemini-agy") })
-                        ?? validDecks.first(where: { $0.contains("black-friday") })
-                        ?? validDecks.first(where: { $0.contains("vibe-coding") })
-                        ?? validDecks.first {
-                        candidateDeck = URL(fileURLWithPath: decksDir).appendingPathComponent(picked).path
-                    }
-                }
-            }
-
-            if candidateDeck == nil {
-                let resourceDeck = Bundle.main.resourceURL?.appendingPathComponent("examples/zh-creator-flywheel.deck.md").path
-                let repoGuess = URL(fileURLWithPath: absCli)
-                    .deletingLastPathComponent()
-                    .deletingLastPathComponent()
-                    .path
-                var deckGuesses = [
-                    effectiveWorkspace.map { "\($0)/deck.deck.md" },
-                    resourceDeck,
-                ].compactMap { $0 }
-                if options.cliPath != nil || isDevelopmentBuild {
-                    deckGuesses += [
-                        "\(cwd)/examples/zh-creator-flywheel.deck.md",
-                        "\(repoGuess)/examples/zh-creator-flywheel.deck.md",
-                    ]
-                }
-                candidateDeck = deckGuesses.first { fm.fileExists(atPath: $0) }
-            }
+        let absDeck = options.deckPath.map { raw in
+            raw.hasPrefix("/") ? raw : URL(fileURLWithPath: cwd).appendingPathComponent(raw).standardized.path
         }
-        guard let deck = candidateDeck else { return nil }
-        let absDeck = deck.hasPrefix("/") ? deck : URL(fileURLWithPath: cwd).appendingPathComponent(deck).standardized.path
-
         return (absCli, absDeck, effectiveWorkspace)
     }
 
     private func spawnStudioProcess(
         cliPath: String,
-        deckPath: String,
+        deckPath: String?,
         workspaceDir: String?,
         includeWorkspaceFlag: Bool,
         includeNoOpenFlag: Bool
@@ -657,7 +616,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let port = findEphemeralLoopbackPort()
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: nodeBin)
-        var args = [cliPath, "studio", deckPath, "--port", String(port)]
+        var args = [cliPath, "studio"]
+        if let deckPath { args.append(deckPath) }
+        args.append(contentsOf: ["--port", String(port)])
         if includeWorkspaceFlag, let ws = workspaceDir {
             args.append(contentsOf: ["--workspace", ws])
         }
@@ -974,9 +935,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let js = """
         (function(u) {
           window.__aimakeLastDeepLink = u;
-          if (typeof window.__aimakeHandleDeepLink === "function") {
-            try { window.__aimakeHandleDeepLink(u); } catch (e) {}
-          }
           window.dispatchEvent(new CustomEvent("aimake:deeplink", { detail: { url: u } }));
         })(\(encodedUrl));
         """

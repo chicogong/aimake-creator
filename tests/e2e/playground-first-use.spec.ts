@@ -99,6 +99,64 @@ test('homepage opens a shared technology sample with a photo and a portable Mark
   await expect(frame.getByRole('heading', { name: '在场景里直接改天气' })).toBeVisible();
 });
 
+test('editing one title preserves every other byte of an imported narrated manuscript', async ({ page }) => {
+  const original = await fs.readFile('examples/zh-creator-flywheel.deck.md', 'utf8');
+  const heading = '# 为什么纯本地 LLM Wiki 是超级个体最深的护城河？';
+  const updatedHeading = '# 更短的标题';
+  const manuscript = original.replace(heading, [
+    '<!-- opaque metadata: keep spacing | series: one -->',
+    '![原图](./assets/figure-a.jpg)',
+    '![另一张原图](./assets/figure-b.jpg)',
+    '',
+    heading + '   ',
+  ].join('\n')).replaceAll('\n', '\r\n');
+  await page.goto(baseUrl + '/playground/');
+  await page.locator('#pg-draft-file').setInputFiles({ name: 'story.deck.md', mimeType: 'text/markdown', buffer: Buffer.from(manuscript) });
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.locator('#card-title').fill(updatedHeading.slice(2));
+  await page.reload();
+  await expect(page.locator('#md-input')).toHaveValue(manuscript.replace(heading, updatedHeading).replaceAll('\r\n', '\n'));
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#btn-download-md').click()]);
+  expect(await fs.readFile((await download.path())!, 'utf8')).toBe(manuscript.replace(heading, updatedHeading));
+});
+
+test('card fields patch only the selected source ranges even on identical pages', async ({ page }) => {
+  const raw = [
+    '<!-- scene: source | eyebrow: FACTS  | cite: ./sources/research.md#L8 -->',
+    '# Original  ', '## Intro', '', '* first', '', 'paragraph one', '',
+    '![Protected image](./figure.jpg)', '',
+    '::: speech', '# Spoken title', '- private speech', ':::', '',
+    '<!-- internal instruction from my editor -->', '',
+    'paragraph two', '', '- second', '',
+    '~~~markdown', '# Fenced example', '---', '~~~',
+  ].join('\n');
+  const prefix = '---\ntitle: Sample\ntemplate: xhs-warm-magazine\n---\n\n' + raw + '\n\n----\n\n';
+  const original = prefix + raw + '\n\n';
+  await page.goto(baseUrl + '/playground/');
+  await page.locator('#pg-draft-file').setInputFiles({ name: 'repeated.deck.md', mimeType: 'text/markdown', buffer: Buffer.from(original) });
+  await page.getByRole('button', { name: '预览', exact: true }).click();
+  await page.locator('#pg-next-slide').click();
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  const md = page.locator('#md-input');
+  let expected = raw;
+  await page.locator('#card-title').fill('Current only');
+  expected = expected.replace('# Original', '# Current only');
+  await expect(md).toHaveValue(prefix + expected + '\n\n');
+  await page.locator('#card-subtitle').fill('Specific intro');
+  expected = expected.replace('## Intro', '## Specific intro');
+  await expect(md).toHaveValue(prefix + expected + '\n\n');
+  await page.locator('#card-eyebrow').fill('EVIDENCE');
+  expected = expected.replace('eyebrow: FACTS', 'eyebrow: EVIDENCE');
+  await expect(md).toHaveValue(prefix + expected + '\n\n');
+  await page.locator('#card-bullets').fill('amended\nsecond\nadded');
+  expected = expected.replace('* first', '* amended').replace('- second', '- second\n- added');
+  await expect(md).toHaveValue(prefix + expected + '\n\n');
+  const extra = page.locator('#card-extra');
+  await extra.fill((await extra.inputValue()).replace('paragraph two', 'amended paragraph'));
+  expected = expected.replace('paragraph two', 'amended paragraph');
+  await expect(md).toHaveValue(prefix + expected + '\n\n');
+});
+
 test('photo essay keeps live text and embeds both photos in the offline web and Studio readers', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(baseUrl + '/playground/?sample=genie_4_weather');
@@ -262,7 +320,7 @@ test('hands the same photo draft to local AI and reopens it in Playground', asyn
     })));
     const importer = page.getByRole('dialog', { name: '导入原稿' });
     await expect(importer).toBeVisible();
-    await importer.locator('input[type=file]').setInputFiles({
+    await importer.locator('#import-deck-file').setInputFiles({
       name: 'bonsai.deck.md', mimeType: 'text/markdown', buffer: portable,
     });
     await expect(page.locator('#chat-input')).toBeFocused();

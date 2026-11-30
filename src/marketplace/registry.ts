@@ -22,6 +22,7 @@ import type {
 } from '../schema/types.js';
 import { readSlideImage } from '../renderer/cover-image.js';
 import { humanizeText } from '../wiki/humanizer.js';
+import { assertSafeId } from '../speech/foundation.js';
 
 export const MARKETPLACE_DEFAULT_VERSION = '1.0.0' as const;
 
@@ -867,19 +868,38 @@ export async function removeInstalledTemplate(
   templateId: string,
   targetWorkspaceDir: string
 ): Promise<{ removed: boolean; templateId: string; remaining: number }> {
+  const { id } = parseItemSpec(templateId);
+  const pack = CURATED_TEMPLATE_PACKS.find(item => item.id === id);
+  if (pack) {
+    throw new Error(
+      `${pack.id} is a pack of shared templates. Run "aimake market installed" to see your workspace, ` +
+      `then "aimake market remove <templateId>" for each member you choose: ${pack.templateIds.join(', ')}.`
+    );
+  }
+  assertSafeId(templateId, 'templateId');
   const existing = await readInstalledRegistry(targetWorkspaceDir);
-  const next = existing.filter((r) => r.id !== templateId);
-  const removed = next.length !== existing.length;
+  const registered = existing.find(record => record.id === templateId);
+  if (!registered) return { removed: false, templateId, remaining: existing.length };
 
-  const { installedRootDir } = getInstalledPaths(targetWorkspaceDir);
-  await fs.rm(path.join(installedRootDir, templateId), { recursive: true, force: true });
-  await writeInstalledRegistry(targetWorkspaceDir, next);
-
-  return {
-    removed,
-    templateId,
-    remaining: next.length,
-  };
+  const root = await fs.realpath(targetWorkspaceDir);
+  const { installedRootDir, registryFilePath } = getInstalledPaths(root);
+  const expectedRelativePath = path.posix.join('.aimake', 'installed-templates', templateId);
+  if (registered.relativePath !== expectedRelativePath || await fs.realpath(registryFilePath) !== registryFilePath) {
+    throw new Error('Cannot remove template: unexpected workspace registry path.');
+  }
+  // Only remove a registered child of this workspace's own installation directory.
+  // Node's rm unlinks a symlink at the child itself, without following it.
+  try {
+    if (await fs.realpath(installedRootDir) !== installedRootDir) {
+      throw new Error('Cannot remove template: the workspace installation directory was redirected.');
+    }
+    await fs.rm(path.join(installedRootDir, templateId), { recursive: true, force: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  const next = existing.filter(record => record.id !== templateId);
+  await writeInstalledRegistry(root, next);
+  return { removed: true, templateId, remaining: next.length };
 }
 
 function adaptLayoutForTemplate(

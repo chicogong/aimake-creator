@@ -43,7 +43,7 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
   try {
     await page.goto(studio.url);
     await expect(page.locator('#workspace-name-label')).toContainText('2026 新品发布工作区');
-    await expect(page.locator('#preset-skill-summary')).toContainText('7/7 预设 Skill 就绪');
+    await expect(page.locator('#preset-skill-summary')).toHaveText('7/7');
 
     // 1. Inspect Preset Skills Modal -> verify zero symlinks & all 7 closed-loop skills!
     await page.locator('#btn-open-skills').click();

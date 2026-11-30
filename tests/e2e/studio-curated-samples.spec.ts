@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { startStudioServer } from '../../src/studio/studio-server.js';
+import { openStudioWorkspace, startStudioServer } from '../../src/studio/studio-server.js';
 import { CURATED_TECH_SAMPLES, recentNews } from '../../src/samples/catalog.js';
 
 test('Studio opens the shared technology samples with local sources, artwork, and editable copies', async ({ page }) => {
@@ -65,5 +65,38 @@ test('Studio opens the shared technology samples with local sources, artwork, an
   } finally {
     await studio.close();
     await fs.rm(workspaceDir, { recursive: true, force: true });
+  }
+});
+
+test('imports a manuscript and its two local photos, then reopens the same work from its workspace', async ({ page }) => {
+  const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-project-open-'));
+  const example = path.resolve('examples/news-cygnus-xl');
+  const deckFile = path.join(example, 'xiaohongshu.deck.md');
+  const previous = path.join(workspace, 'decks', 'series', 'previous.deck.md');
+  await fs.mkdir(path.dirname(previous), { recursive: true });
+  await fs.writeFile(previous, '# 之前的作品');
+  const initial = await openStudioWorkspace(workspace);
+  expect(initial).toBe(previous);
+  const studio = await startStudioServer({ workspaceDir: workspace, deckPath: initial });
+  try {
+    await page.goto(studio.url);
+    await page.locator('#btn-import-deck').click();
+    await page.locator('#import-deck-file').setInputFiles(deckFile);
+    await expect(page.locator('#import-deck-status')).toContainText('2 张本地配图');
+    expect(await fs.readdir(path.join(workspace, 'decks'))).toEqual(['series']);
+    await page.locator('#import-deck-folder').setInputFiles(example);
+    await expect(page.locator('#modal-import-deck')).not.toHaveClass(/open/);
+    const state = await page.request.get(studio.url + '/api/state').then(r => r.json());
+    const newDeck = path.join(workspace, state.activeDeckRel);
+    const draft = await fs.readFile(newDeck, 'utf8');
+    for (const file of ['launch.jpg', 'ohalo.jpg']) {
+      const bytes = await fs.readFile(path.join(example, 'assets', file));
+      expect(draft.includes('data:image/jpeg;base64,' + bytes.toString('base64'))).toBe(true);
+    }
+    await page.request.post(studio.url + '/api/workspace/deck/select', { data: { rel: 'decks/series/previous.deck.md' } });
+    expect(await openStudioWorkspace(workspace)).toBe(previous);
+  } finally {
+    await studio.close();
+    await fs.rm(workspace, { recursive: true, force: true });
   }
 });

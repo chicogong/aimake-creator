@@ -5,11 +5,127 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { test, expect } from '@playwright/test';
 import { parseDeckMarkdown } from '../../src/renderer/deck-parser.js';
+import { ingestSource } from '../../src/wiki/wiki-engine.js';
 import { exportDeckBundle } from '../../src/renderer/exporter-media.js';
 import { startStudioServer } from '../../src/studio/studio-server.js';
 import { initWorkspace, registerRecentWorkspace } from '../../src/workspace/workspace-manager.js';
 
 const execFileAsync = promisify(execFile);
+
+test('the radar has its own news list, filters, source links and one-click draft', async ({ page }) => {
+  const workspaceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-radar-view-'));
+  const registryPath = path.join(workspaceDir, 'recent.json');
+  const workspace = await initWorkspace(workspaceDir, { registryPath, registerRecent: false });
+  const studio = await startStudioServer({ workspaceDir, deckPath: workspace.decks[0]!.absolutePath, registryPath });
+  const item = {
+    id: 'cargo', source: 'NASA', sourceKind: 'rss', title: '货舱里的水怎样到达作物根部？',
+    url: 'https://www.nasa.gov/news-release/nasa-science-cargo-launch-aboard-northrop-grumman-crs-25/',
+    publishedAt: new Date().toISOString(), summary: '空间站将验证种植装置在微重力环境下的供水方式。',
+  };
+  try {
+    await page.route('**/api/radar?*', route => {
+      const query = new URL(route.request().url()).searchParams;
+      return route.fulfill({ json: { checkedAt: item.publishedAt, items: query.get('category') === 'x' ? [] : [item] } });
+    });
+    await page.goto(studio.url);
+    await page.locator('#btn-sidebar-radar').click();
+    const radar = page.getByRole('region', { name: '灵感雷达' });
+    await expect(page.locator('#btn-sidebar-radar')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#drawer-backdrop')).not.toHaveClass(/open/);
+    await expect(page.locator('[data-loop-step="stage"]')).not.toHaveClass(/active/);
+    const story = radar.getByRole('listitem');
+    await expect(story.getByRole('link', { name: item.title })).toHaveAttribute('href', item.url);
+    await expect(story).toContainText(item.summary);
+    await expect(radar.getByRole('link', { name: '打开 X' })).toHaveCount(0);
+    await expect(page.locator('#gallery-mode-tabs')).toBeHidden();
+    await radar.getByLabel('新闻类型').selectOption('x');
+    await expect(radar.getByRole('link', { name: '打开 X' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.locator('#btn-open-gallery').click();
+    await expect(page.locator('#gallery-panel-templates')).toBeVisible();
+    await expect(radar).toBeHidden();
+    await expect(page.locator('#btn-sidebar-radar')).not.toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => (window as any).__aimakeHandleDeepLink('aimake://pane/radar'));
+    await expect(radar).toBeVisible();
+    await radar.getByLabel('新闻类型').selectOption('all');
+    await radar.getByLabel('推荐语言').selectOption('all');
+    await expect(story.getByRole('heading', { name: item.title })).toBeVisible();
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      await expect(radar.getByRole('button', { name: '刷新新闻' })).toBeInViewport();
+      expect(await radar.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      await expect(story.getByRole('button', { name: /生成草稿/ })).toBeInViewport();
+    }
+    await radar.getByRole('button', { name: '返回作品' }).click();
+    await expect(page.locator('#preview-frame')).toBeVisible();
+    await page.locator('#btn-toggle-sidebar').click();
+    await page.locator('#btn-sidebar-radar').click();
+    await expect(radar).toBeVisible();
+    await page.locator('#btn-toggle-sidebar').click();
+    await page.locator('#deck-list [data-select-deck]').first().click();
+    await expect(radar).toBeHidden();
+    await expect(page.locator('#preview-frame')).toBeVisible();
+    await page.evaluate(() => (window as any).__aimakeHandleDeepLink('aimake://pane/radar'));
+    await radar.getByRole('button', { name: '刷新新闻' }).click();
+    const draft = page.waitForResponse(res => res.url().endsWith('/api/radar/make'));
+    await story.getByRole('button', { name: /生成草稿/ }).click();
+    const result = await (await draft).json();
+    expect(result.ok).toBe(true);
+    expect(await fs.readFile(path.join(workspaceDir, result.rel), 'utf8')).toContain(item.url);
+    await expect(radar).toBeHidden();
+  } finally {
+    await studio.close();
+    await fs.rm(workspaceDir, { recursive: true, force: true });
+  }
+});
+
+test('portfolio category labels match their filters and both Wiki revisions open their source snapshots', async ({ page }) => {
+  const workspaceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-library-'));
+  const deckDir = path.join(workspaceDir, 'decks');
+  const sourceDir = path.join(workspaceDir, 'sources');
+  await fs.mkdir(deckDir);
+  await fs.mkdir(sourceDir);
+  const original = path.join(deckDir, 'renamed.deck.md');
+  const deck = (title: string) => `---\ntitle: ${title}\ntemplate: xhs-swiss-grid\n---\n# ${title}\n`;
+  await fs.writeFile(original, deck('我的原创手记'));
+  await fs.writeFile(path.join(deckDir, 'another.deck.md'), deck('Field Notes'));
+  await fs.writeFile(path.join(deckDir, 'clip.deck.md'), deck('模型下载之后'));
+  const vaultDir = path.join(workspaceDir, 'wiki');
+  for (const value of [100, 120]) {
+    const sourcePath = path.join(sourceDir, value + '.md');
+    await fs.writeFile(sourcePath, '# 货运实测记录\n\n本期样品数量为 ' + value + ' 件。');
+    await ingestSource(vaultDir, sourcePath);
+  }
+  const studio = await startStudioServer({ workspaceDir, deckPath: original, vaultDir, registryPath: path.join(workspaceDir, 'recent.json') });
+  try {
+    await page.goto(studio.url);
+    const decks = page.locator('#deck-list');
+    await expect(decks.getByRole('button', { name: /我的原创手记/ })).toContainText('[自媒体]');
+    await expect(decks.getByRole('button', { name: /模型下载之后/ })).toContainText('[前沿科技]');
+    await page.getByLabel('作品分类').selectOption('social');
+    await expect(decks.getByText('Field Notes', { exact: true })).toBeVisible();
+    await expect(decks.getByText('我的原创手记', { exact: true })).toBeVisible();
+    await expect(decks.getByText('模型下载之后', { exact: true })).toHaveCount(0);
+    await page.getByLabel('作品分类').selectOption('tech');
+    await expect(decks.getByText('模型下载之后', { exact: true })).toBeVisible();
+
+    const note = page.locator('[data-source-rel="wiki/wiki/货运实测记录.md"]');
+    const reader = page.locator('#source-reader-content');
+    for (const [index, count] of [100, 120].entries()) {
+      await note.click();
+      const links = reader.getByRole('link', { name: '查看原始快照' });
+      await expect(links).toHaveCount(2);
+      await links.nth(index).click();
+      await expect(page.locator('#source-reader-path')).toContainText('wiki/raw/');
+      await expect(reader).toContainText('本期样品数量为 ' + count + ' 件。');
+      await expect(reader.getByRole('link', { name: '查看原始快照' })).toHaveCount(0);
+    }
+  } finally {
+    await studio.close();
+    await fs.rm(workspaceDir, { recursive: true, force: true });
+  }
+});
 
 test('Aimake 2.0 Calm Studio E2E: renders calm stage, switches template via Visual Gallery, syncs inline [data-editable] edits & live SSE hot-reload', async ({
   page,
@@ -27,7 +143,9 @@ test('Aimake 2.0 Calm Studio E2E: renders calm stage, switches template via Visu
   try {
     await page.goto(studio.url);
     await expect(page.locator('#workspace-name-label')).toBeVisible();
-    await expect(page.locator('.loop-stepper .loop-step')).toHaveCount(4);
+    await expect(page.getByRole('navigation', { name: '作品视图' }).getByRole('button')).toHaveText(['编辑', '预览']);
+    await expect(page.locator('.topbar [role="tab"]')).toHaveCount(1);
+    await expect(page.locator('.topbar [data-loop-step="deliver"]')).toHaveCount(1);
 
     // Verify iframe renders slides cleanly on the 85%+ calm stage
     const frame = page.frameLocator('#preview-frame');

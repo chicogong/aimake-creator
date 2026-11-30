@@ -1719,6 +1719,7 @@ export async function buildWebPlaygroundHtml(
     let activeSampleKey = DEFAULT_SAMPLE;
     let draftContext = '';
     let lastDraftText = '';
+    let manuscriptLineEnding = '\\n';
     let recoveryDraft = null;
     let toastTimeout;
 
@@ -1786,17 +1787,23 @@ export async function buildWebPlaygroundHtml(
       }
     }
 
+    function withOriginalLineEndings(markdown) {
+      return manuscriptLineEnding === '\\n' ? markdown : markdown.replaceAll('\\n', manuscriptLineEnding);
+    }
+
     function rememberDraft() {
       const markdown = elInput.value;
       if (markdown === lastDraftText) return;
       lastDraftText = markdown;
-      storeDraft({ markdown, sample: activeSampleKey, page: currentSlideIdx, context: draftContext });
+      storeDraft({ markdown: withOriginalLineEndings(markdown), sample: activeSampleKey, page: currentSlideIdx, context: draftContext });
     }
 
     function setManuscript(markdown, sample, page) {
       activeSampleKey = sample === 'imported' || Object.hasOwn(SAMPLES, sample) ? sample : DEFAULT_SAMPLE;
       currentSlideIdx = Number.isInteger(page) ? Math.max(0, page) : 0;
-      elInput.value = lastDraftText = markdown;
+      manuscriptLineEnding = markdown.match(/\\r\\n|\\r|\\n/)?.[0] || '\\n';
+      elInput.value = markdown;
+      lastDraftText = elInput.value;
       if (!Array.from(elSample.options).some(option => option.value === activeSampleKey)) {
         const title = parseClientMarkdown(markdown).fm.title || '导入作品';
         elSample.add(new Option(title, activeSampleKey));
@@ -1807,7 +1814,7 @@ export async function buildWebPlaygroundHtml(
     }
 
     function offerDraft(draft) {
-      recoveryDraft = draft && draft.markdown !== elInput.value ? draft : null;
+      recoveryDraft = draft && draft.markdown !== withOriginalLineEndings(elInput.value) ? draft : null;
       restoreDraftButton.hidden = !recoveryDraft;
     }
 
@@ -2069,14 +2076,14 @@ export async function buildWebPlaygroundHtml(
         }
       }
 
-      const T3 = String.fromCharCode(96, 96, 96);
       const rawSlides = [];
       let curSlideLines = [];
-      let splitFence = false;
+      let splitFence = '';
       for (const ln of bodyText.split('\\n')) {
         const trim = ln.trim();
-        if (trim.startsWith(T3)) {
-          splitFence = !splitFence;
+        const fence = trim.match(/^([~\\x60]{3,})/);
+        if (fence && (!splitFence || trim === splitFence)) {
+          splitFence = splitFence ? '' : fence[1];
           curSlideLines.push(ln);
           continue;
         }
@@ -2089,7 +2096,11 @@ export async function buildWebPlaygroundHtml(
       }
       if (curSlideLines.join('\\n').trim()) rawSlides.push(curSlideLines.join('\\n').trim());
 
+      let sourceCursor = mdText.length - bodyText.length;
       const slides = rawSlides.map((raw, idx) => {
+        const sourceStart = mdText.indexOf(raw, sourceCursor);
+        sourceCursor = sourceStart + raw.length;
+        const fields = { title: [], subtitle: [], bullets: [], extra: [] };
         let eyebrow = '';
         let layout = 'bullets';
         let cite = '';
@@ -2107,9 +2118,10 @@ export async function buildWebPlaygroundHtml(
         let image = null;
         let imagePlacement = '';
         let table = null;
-        const extraChunks = [];
 
-        const commentMatch = raw.match(/<!--\\s*([\\s\\S]*?)\\s*-->/);
+
+        const commentMatch = [...raw.matchAll(/<!--\\s*([\\s\\S]*?)\\s*-->/g)]
+          .find(match => /(?:^|\\|)\\s*(?:scene|layout|cite|eyebrow|image-placement)\\s*:/i.test(match[1]));
         if (commentMatch) {
           const parts = commentMatch[1].split('|');
           for (const p of parts) {
@@ -2129,22 +2141,31 @@ export async function buildWebPlaygroundHtml(
         const speechMatch = raw.match(/:::\\s*speech\\s*\\n([\\s\\S]*?)\\n:::/);
         if (speechMatch) speech = speechMatch[1].trim();
 
+        // Mask hidden metadata without shifting the source offsets used by the card form.
+        const masked = text => text.replace(/[^\\n]/g, ' ');
         const cleanedRaw = raw
-          .replace(/<!--\\s*[\\s\\S]*?\\s*-->/g, '')
-          .replace(/:::\\s*speech\\s*\\n[\\s\\S]*?\\n:::/g, '');
+          .replace(/<!--\\s*[\\s\\S]*?\\s*-->/g, masked)
+          .replace(/:::\\s*speech\\s*\\n[\\s\\S]*?\\n:::/g, masked);
 
         const plainLines = [];
         const slideLines = cleanedRaw.split('\\n');
-        let inBlock = false;
+        let fenceMarker = '';
+        let blockStart = 0;
         let blockLang = '';
         let blockBuf = [];
+        let offset = 0;
 
         for (const ln of slideLines) {
+          const start = offset;
+          const end = start + ln.length;
+          offset = end + 1;
           const trim = ln.trim();
-          if (trim.startsWith(T3)) {
-            if (!inBlock) {
-              inBlock = true;
-              blockLang = trim.slice(3).trim().toLowerCase().split(/\\s+/)[0] || '';
+          const fence = trim.match(/^([~\\x60]{3,})/);
+          if (fence && (!fenceMarker || trim === fenceMarker)) {
+            if (!fenceMarker) {
+              fenceMarker = fence[1];
+              blockStart = start;
+              blockLang = trim.slice(fenceMarker.length).trim().toLowerCase().split(/\\s+/)[0] || '';
               blockBuf = [];
             } else {
               if (blockLang === 'metric' || blockLang === 'metrics') {
@@ -2171,22 +2192,23 @@ export async function buildWebPlaygroundHtml(
               } else {
                 code = { lang: blockLang || 'bash', code: blockBuf.join('\\n').trim() };
               }
-              extraChunks.push(T3 + blockLang + '\\n' + blockBuf.join('\\n') + '\\n' + T3);
-              inBlock = false;
+              fields.extra.push({ start: blockStart, end });
+              fenceMarker = '';
               blockLang = '';
               blockBuf = [];
             }
             continue;
           }
-          if (inBlock) {
-            blockBuf.push(ln);
+          if (fenceMarker) {
+            blockBuf.push(raw.slice(start, end));
           } else {
-            plainLines.push(ln);
+            plainLines.push({ text: ln, start, end });
           }
         }
 
         for (let lineIndex = 0; lineIndex < plainLines.length; lineIndex++) {
-          const trim = plainLines[lineIndex].trim();
+          const line = plainLines[lineIndex];
+          const trim = line.text.trim();
           if (!trim) continue;
           const illustration = trim.match(/^!\\[([^\\]]*)\\]\\(([^\\s)]+)\\)$/);
           if (illustration) {
@@ -2196,46 +2218,65 @@ export async function buildWebPlaygroundHtml(
             const safeImage = builtIn || embedded;
             if (safeImage) {
               image = { url: safeImage, alt: illustration[1], markdown: trim };
-            } else {
-              extraChunks.push(trim);
             }
             continue;
           }
-          const separator = plainLines[lineIndex + 1]?.trim() || '';
+          const separator = plainLines[lineIndex + 1]?.text.trim() || '';
           if (trim.startsWith('|') && trim.endsWith('|') && /^\\|(?:\\s*:?-{3,}:?\\s*\\|)+$/.test(separator)) {
             const cells = row => row.trim().slice(1, -1).split('|').map(value => value.trim());
             const head = cells(trim);
             const rows = [];
             const start = lineIndex++;
-            while (plainLines[lineIndex + 1]?.trim().startsWith('|') && plainLines[lineIndex + 1].trim().endsWith('|')) {
-              rows.push(cells(plainLines[++lineIndex]));
+            while (plainLines[lineIndex + 1]?.text.trim().startsWith('|') && plainLines[lineIndex + 1].text.trim().endsWith('|')) {
+              rows.push(cells(plainLines[++lineIndex].text));
             }
             table = { head, rows };
-            extraChunks.push(plainLines.slice(start, lineIndex + 1).join('\\n'));
+            fields.extra.push({ start: plainLines[start].start, end: plainLines[lineIndex].end });
             continue;
           }
-          if (trim.startsWith('# ')) {
-            if (!title) title = trim.slice(2).trim();
-          } else if (trim.startsWith('## ')) {
-            if (!subtitle) subtitle = trim.slice(3).trim();
+          const valueRange = value => {
+            const start = line.start + line.text.lastIndexOf(value);
+            return { start, end: start + value.length };
+          };
+          const heading = /^([ \\t]*)(#{1,2})(?:([ \\t]+)(.*?)[ \\t]*|$)$/.exec(line.text);
+          if (heading) {
+            const key = heading[2] === '#' ? 'title' : 'subtitle';
+            if (!fields[key].length) {
+              const value = heading[4] || '';
+              const start = line.start + heading[1].length + heading[2].length + (heading[3] || '').length;
+              fields[key].push({ start, end: start + value.length, bare: !heading[3] });
+              if (key === 'title') title = value;
+              else subtitle = value;
+            }
           } else if (trim.startsWith('> ')) {
             if (!quote) {
               const qRaw = trim.slice(2).trim();
               const parts = qRaw.split(/\\s+[—–-]\\s+/);
               quote = { text: parts[0].trim(), author: parts[1] ? parts[1].trim() : '' };
-              extraChunks.push(trim);
+              fields.extra.push(valueRange(trim));
             }
           } else if (trim.startsWith('- ') || trim.startsWith('* ')) {
-            bullets.push(trim.slice(2).trim());
+            const value = trim.slice(2).trim();
+            bullets.push(value);
+            fields.bullets.push({ ...valueRange(value), marker: line.start + line.text.indexOf(trim) });
           } else {
             bodyParagraphs.push(trim);
-            extraChunks.push(trim);
+            fields.extra.push(valueRange(trim));
           }
         }
 
+        // Keep source order and authored whitespace inside adjacent editable blocks.
+        const extra = [];
+        for (const part of fields.extra.sort((a, b) => a.start - b.start)) {
+          const previous = extra.at(-1);
+          if (previous && !raw.slice(previous.end, part.start).trim()) previous.end = part.end;
+          else extra.push(part);
+        }
+        fields.extra = extra;
         return {
           index: idx,
           raw,
+          commentStart: commentMatch?.index,
           commentRaw: commentMatch ? commentMatch[0] : '',
           eyebrow,
           layout,
@@ -2254,7 +2295,7 @@ export async function buildWebPlaygroundHtml(
           image,
           imagePlacement,
           table,
-          rawExtra: extraChunks.join('\\n\\n').trim()
+          sourceStart, fields
         };
       });
 
@@ -2690,66 +2731,116 @@ export async function buildWebPlaygroundHtml(
       const parsed = parseClientMarkdown(elInput.value);
       const slide = parsed.slides[currentSlideIdx] || parsed.slides[0];
       if (!slide) return;
-      const elE = document.getElementById('card-eyebrow');
-      const elT = document.getElementById('card-title');
-      const elS = document.getElementById('card-subtitle');
-      const elB = document.getElementById('card-bullets');
-      const elX = document.getElementById('card-extra');
-      if (document.activeElement !== elE) elE.value = slide.eyebrow || '';
-      if (document.activeElement !== elT) elT.value = slide.title || '';
-      if (document.activeElement !== elS) elS.value = slide.subtitle || '';
-      if (document.activeElement !== elB) elB.value = (slide.bullets || []).join('\\n');
-      if (document.activeElement !== elX) elX.value = slide.rawExtra || '';
+      if (document.activeElement !== cardEyebrow) cardEyebrow.value = slide.eyebrow || '';
+      if (document.activeElement !== cardTitle) cardTitle.value = slide.title || '';
+      if (document.activeElement !== cardSubtitle) cardSubtitle.value = slide.subtitle || '';
+      if (document.activeElement !== cardBullets) cardBullets.value = (slide.bullets || []).join('\\n');
+      if (document.activeElement !== cardExtra) {
+        cardExtra.value = slide.fields.extra.map(part => slide.raw.slice(part.start, part.end)).join('\\n\\n');
+      }
       coverControls.hidden = parsed.fm.template !== 'xhs-warm-magazine' || currentSlideIdx !== 0;
       coverInsetButton.hidden = slide.imagePlacement !== 'background';
     }
 
-    function applyCardFormToMarkdown() {
-      isApplyingFromCard = true;
-      try {
-        const raw = elInput.value;
-        const fmMatch = raw.match(/^(---\\n[\\s\\S]*?\\n---\\n?)([\\s\\S]*)$/);
-        const fmHeader = fmMatch ? fmMatch[1] : '';
-        const parsed = parseClientMarkdown(raw);
-        const slidesArr = parsed.rawSlides.slice();
-        while (slidesArr.length <= currentSlideIdx) {
-          slidesArr.push('# 第 ' + (slidesArr.length + 1) + ' 页');
-        }
-        const prevSlide = parsed.slides[currentSlideIdx] || {};
-        const eye = document.getElementById('card-eyebrow').value.trim();
-        let commentLine = prevSlide.commentRaw || '';
-        if (commentLine) {
-          const inner = commentLine.replace(/^<!--\\s*|\\s*-->$/g, '');
-          const parts = inner.split('|').map(p => p.trim()).filter(Boolean).filter(p => !/^eyebrow\\s*:/i.test(p));
-          if (eye) parts.push('eyebrow: ' + eye);
-          commentLine = parts.length ? '<!-- ' + parts.join(' | ') + ' -->' : '';
-        } else if (eye) {
-          commentLine = '<!-- scene: card-' + (currentSlideIdx + 1) + ' | layout: default | eyebrow: ' + eye + ' -->';
-        }
-        const lines = [];
-        if (commentLine) lines.push(commentLine.trim());
-        lines.push('# ' + (document.getElementById('card-title').value.trim() || ('第 ' + (currentSlideIdx + 1) + ' 页')));
-        const sub = document.getElementById('card-subtitle').value.trim();
-        if (sub) lines.push('## ' + sub);
-        const bulletLines = document.getElementById('card-bullets').value
-          .split('\\n').map(s => s.trim()).filter(Boolean)
-          .map(s => (s.startsWith('- ') || s.startsWith('* ') ? s : '- ' + s));
-        if (bulletLines.length) lines.push('', ...bulletLines);
-        const ext = document.getElementById('card-extra').value.trim();
-        if (ext) lines.push('', ext);
-        if (prevSlide.image) lines.push('', prevSlide.image.markdown);
+    function patchExtraField(slide, value) {
+      const ranges = slide.fields.extra;
+      const previous = ranges.map(part => slide.raw.slice(part.start, part.end)).join('\\n\\n');
+      if (value === previous) return [];
+      if (!ranges.length) return [{ start: slide.raw.length, end: slide.raw.length, text: '\\n\\n' + value }];
 
-        slidesArr[currentSlideIdx] = lines.join('\\n');
-        elInput.value = (fmHeader ? fmHeader.trimEnd() + '\\n\\n' : '') + slidesArr.join('\\n\\n---\\n\\n') + '\\n';
-        compileNow();
-      } finally {
-        isApplyingFromCard = false;
+      let left = 0;
+      while (left < previous.length && left < value.length && previous[left] === value[left]) left++;
+      let right = previous.length;
+      let nextRight = value.length;
+      while (right > left && nextRight > left && previous[right - 1] === value[nextRight - 1]) {
+        right--;
+        nextRight--;
       }
+      // The form joins editable blocks with blank lines. Keep intervening images, speech and metadata in place.
+      const edits = [];
+      let position = 0;
+      let inserted = false;
+      for (const part of ranges) {
+        const size = part.end - part.start;
+        const start = Math.max(0, Math.min(left - position, size));
+        const end = Math.max(0, Math.min(right - position, size));
+        const insertHere = !inserted && left <= position + size;
+        const text = insertHere ? value.slice(left, nextRight) : '';
+        if (end > start || text) edits.push({ start: part.start + start, end: part.start + end, text });
+        if (insertHere) inserted = true;
+        position += size + 2;
+      }
+      return edits;
     }
 
-    for (const id of ['card-eyebrow', 'card-title', 'card-subtitle', 'card-bullets', 'card-extra']) {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener('input', applyCardFormToMarkdown);
+    function patchBulletField(slide, value) {
+      const parts = slide.fields.bullets;
+      const before = parts.map(part => slide.raw.slice(part.start, part.end));
+      const after = value.split('\\n').map(line => line.trim().replace(/^[-*]\\s+/, '')).filter(Boolean);
+      let first = 0;
+      while (first < before.length && first < after.length && before[first] === after[first]) first++;
+      let oldEnd = before.length;
+      let newEnd = after.length;
+      while (oldEnd > first && newEnd > first && before[oldEnd - 1] === after[newEnd - 1]) {
+        oldEnd--; newEnd--;
+      }
+      const edits = [];
+      const shared = Math.min(oldEnd, newEnd);
+      for (let i = first; i < shared; i++) edits.push({ ...parts[i], text: after[i] });
+      for (let i = shared; i < oldEnd; i++) edits.push({ start: parts[i].marker, end: parts[i].end, text: '' });
+      if (newEnd > shared) {
+        const rows = after.slice(shared, newEnd).map(line => '- ' + line).join('\\n');
+        const next = parts[oldEnd];
+        const at = next ? next.marker : parts.at(-1)?.end ?? slide.raw.length;
+        edits.push({ start: at, end: at, text: next ? rows + '\\n' : '\\n' + rows });
+      }
+      return edits;
+    }
+
+    function patchCardField(slide, field, value) {
+      if (field === 'extra') return patchExtraField(slide, value);
+      if (field === 'bullets') return patchBulletField(slide, value);
+      if (field === 'eyebrow') {
+        const comment = slide.commentRaw;
+        const pair = /(?:<!--|\\|)(\\s*eyebrow\\s*:\\s*)([^|]*?)(?=\\s*(?:\\||-->))/.exec(comment);
+        if (pair) {
+          const start = slide.commentStart + pair.index + pair[0].length - pair[2].length;
+          return [{ start, end: start + pair[2].length, text: value }];
+        }
+        if (!value) return [];
+        if (comment) {
+          const at = slide.commentStart + comment.lastIndexOf('-->');
+          return [{ start: at, end: at, text: '| eyebrow: ' + value + ' ' }];
+        }
+        return [{ start: 0, end: 0, text: '<!-- eyebrow: ' + value + ' -->\\n\\n' }];
+      }
+      const part = slide.fields[field][0];
+      if (part) return [{ ...part, text: part.bare && value ? ' ' + value : value }];
+      if (!value) return [];
+      const after = field === 'subtitle' ? slide.fields.title[0]?.end : undefined;
+      const at = after ?? (slide.commentRaw ? slide.commentStart + slide.commentRaw.length : 0);
+      return [{ start: at, end: at, text: (at ? '\\n' : '') + (field === 'subtitle' ? '## ' : '# ') + value + '\\n' }];
+    }
+
+    function applyCardFormToMarkdown(event) {
+      const manuscript = elInput.value;
+      const slide = parseClientMarkdown(manuscript).slides[currentSlideIdx]
+        || { raw: '', sourceStart: manuscript.length, commentRaw: '', fields: { title: [], subtitle: [], bullets: [], extra: [] } };
+      const field = event.target.id.slice('card-'.length);
+      const edits = patchCardField(slide, field, event.target.value);
+      if (!edits.length) return;
+      let updated = slide.raw;
+      for (const edit of edits.sort((a, b) => b.start - a.start)) {
+        updated = updated.slice(0, edit.start) + edit.text + updated.slice(edit.end);
+      }
+      const separator = !slide.raw && manuscript && !manuscript.endsWith('\\n') ? '\\n\\n' : '';
+      elInput.value = manuscript.slice(0, slide.sourceStart) + separator + updated + manuscript.slice(slide.sourceStart + slide.raw.length);
+      isApplyingFromCard = true;
+      try { compileNow(); } finally { isApplyingFromCard = false; }
+    }
+
+    for (const control of [cardEyebrow, cardTitle, cardSubtitle, cardBullets, cardExtra]) {
+      control.addEventListener('input', applyCardFormToMarkdown);
     }
 
     function updateCoverBackground(data) {
@@ -3230,7 +3321,7 @@ export async function buildWebPlaygroundHtml(
         }
       }
 
-      const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+      const blob = new Blob([withOriginalLineEndings(markdown)], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
