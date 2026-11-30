@@ -19,6 +19,8 @@ export const CALM_STUDIO_SCRIPT = `
   let devServerInstance;
   const defaultChatMessages = $('chat-messages-list').innerHTML;
   const tabs = new Map();
+  const markdownDrafts = new Map();
+  const markdownDraftStatus = $('markdown-draft-status');
   let workspaceEpoch = 0;
   let workspaceTransition = false;
   let pendingWrites = 0;
@@ -46,7 +48,7 @@ export const CALM_STUDIO_SCRIPT = `
     agents: [],
     terminals: [],
     recipes: [],
-    trending: [],
+    samples: [],
     radar: [],
     radarCategory: 'all',
     market: { templates: [], packs: [], installedIds: [] },
@@ -82,16 +84,11 @@ export const CALM_STUDIO_SCRIPT = `
   function showLiveSyncBanner(msg) {
     const banner = $('live-sync-banner');
     const text = $('live-sync-text');
-    const dot = $('live-sync-dot');
-    if (text) text.textContent = msg || 'AI 已实时更新工作区作品';
+    if (text) text.textContent = msg || '作品已同步';
     if (banner) banner.classList.add('show');
-    if (dot) {
-      dot.classList.remove('pulse');
-      void dot.offsetWidth;
-      dot.classList.add('pulse');
-    }
     clearTimeout(syncBannerTimer);
     syncBannerTimer = setTimeout(() => {
+      if (text) text.textContent = '';
       if (banner) banner.classList.remove('show');
     }, 3400);
   }
@@ -110,12 +107,105 @@ export const CALM_STUDIO_SCRIPT = `
         ...opts,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || data.message || '请求失败 (' + res.status + ')');
+      if (!res.ok) {
+        const error = new Error(data.error || data.message || '请求失败 (' + res.status + ')');
+        error.currentHash = data.currentHash;
+        throw error;
+      }
       return data;
     } finally {
       if (writesWorkspace) pendingWrites--;
     }
   }
+
+  function draftStorageKey(workspace, deck) {
+    return 'aimake-markdown-draft:' + JSON.stringify([workspace, deck]);
+  }
+
+  function mirrorMarkdownDraft(record) {
+    try {
+      if (record.value === null) sessionStorage.removeItem(record.key);
+      else sessionStorage.setItem(record.key, JSON.stringify({
+        value: record.value,
+        version: record.version,
+        baseHash: record.baseHash,
+      }));
+    } catch (_) {}
+  }
+
+  function restoreMarkdownDraft(data) {
+    const key = draftStorageKey(state.workspaceDir, state.activeDeckRel);
+    const stored = markdownDrafts.get(key);
+    if (stored) return stored;
+
+    let sessionDraft;
+    try { sessionDraft = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
+    const saved = data.editorDraft;
+    const candidate = sessionDraft || saved;
+    const record = {
+      key,
+      workspaceDir: state.workspaceDir,
+      deckRel: state.activeDeckRel,
+      version: saved?.value === candidate?.value ? saved?.version ?? null : candidate?.version ?? null,
+      value: candidate?.value ?? null,
+      baseHash: candidate?.baseHash || data.rawMarkdownHash,
+      diskValue: saved?.value ?? null,
+    };
+    markdownDrafts.set(key, record);
+    return record;
+  }
+
+  function flushMarkdownDraft(record, keepalive = false) {
+    clearTimeout(record.timer);
+    if (record.pending) return record.pending.then(() => flushMarkdownDraft(record, keepalive));
+    if (record.value === record.diskValue) return Promise.resolve();
+    const value = record.value;
+    const body = JSON.stringify({
+      workspaceDir: record.workspaceDir,
+      deckRel: record.deckRel,
+      version: record.version,
+      baseHash: record.baseHash,
+      value,
+    });
+
+    record.pending = fetch('/api/markdown/draft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      keepalive: keepalive && new Blob([body]).size < 60_000,
+    }).then(async (response) => {
+      const result = await response.json();
+      if (!response.ok) {
+        if (state.editorDraft === record) markdownDraftStatus.textContent = result.message || result.error || '草稿保留在此浏览会话';
+        return;
+      }
+      record.version = result.version;
+      record.diskValue = value;
+      mirrorMarkdownDraft(record);
+      if (state.editorDraft === record && value === record.value) {
+        markdownDraftStatus.textContent = value === null ? '' : '草稿已保存在此工作区';
+      }
+    }).catch(() => {
+      if (state.editorDraft === record) markdownDraftStatus.textContent = '草稿保留在此浏览会话';
+    }).finally(() => { record.pending = null; });
+    return record.pending;
+  }
+
+  function rememberMarkdownEdit() {
+    const record = state.editorDraft;
+    if (!record) return;
+    record.value = markdownEditor.value === state.editorInitialContent ? null : markdownEditor.value;
+    record.baseHash = state.editorBaseHash;
+    mirrorMarkdownDraft(record);
+    markdownDraftStatus.textContent = record.value === null ? '' : '正在保存草稿…';
+    clearTimeout(record.timer);
+    record.timer = setTimeout(() => flushMarkdownDraft(record), 200);
+  }
+
+  markdownEditor.addEventListener('input', rememberMarkdownEdit);
+  window.addEventListener('pagehide', () => {
+    for (const record of markdownDrafts.values()) flushMarkdownDraft(record, true);
+  });
 
   function renderWorkspaceTabs() {
     const list = $('workspace-tabs-list');
@@ -146,6 +236,7 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   function rememberWorkspaceTab() {
+    if (state.editorDraft) flushMarkdownDraft(state.editorDraft);
     const tab = tabs.get(state.workspaceDir);
     if (!tab) return;
     tab.deck = state.activeDeckRel;
@@ -200,11 +291,6 @@ export const CALM_STUDIO_SCRIPT = `
         $('intake-source-url').value = '';
         $('intake-content').value = '';
         $('settings-feed-form').reset();
-        if (resume?.draft && resume.deck === state.activeDeckRel) {
-          markdownEditor.value = resume.draft.value;
-          state.editorInitialContent = resume.draft.baseline;
-          state.editorBaseHash = resume.draft.hash;
-        }
       }
       await refreshWorkspaceAndEcosystem();
       if (resume?.view === 'drawer-export') openDrawer('drawer-export', 'deliver');
@@ -238,7 +324,7 @@ export const CALM_STUDIO_SCRIPT = `
       if (tabs.size <= 1) return;
       const tab = tabs.get(dir);
       const dirty = dir === state.workspaceDir ? markdownEditor.value !== state.editorInitialContent : Boolean(tab?.draft);
-      if (dirty && !confirm('这个工作区有未保存的 Markdown。关闭标签并丢弃这次编辑？')) return;
+      if (dirty && !confirm('这个工作区有未保存的 Markdown。关闭标签后仍可恢复草稿，继续关闭？')) return;
       if (dir === state.workspaceDir) {
         const dirs = [...tabs.keys()];
         const index = dirs.indexOf(dir);
@@ -301,7 +387,8 @@ export const CALM_STUDIO_SCRIPT = `
     document.querySelectorAll('.popover.open').forEach((el) => el.classList.remove('open'));
   }
 
-  function closeAllDrawers() {
+  function closeAllDrawers(restoreFocus = true) {
+    const contextWasOpen = $('context-drawer').classList.contains('open');
     const stage = document.querySelector('.stage-wrap');
     const hadWorkspaceView = stage && stage.classList.contains('has-workspace-view');
     document.querySelectorAll('.drawer.open').forEach((el) => el.classList.remove('open'));
@@ -309,13 +396,18 @@ export const CALM_STUDIO_SCRIPT = `
     $('drawer-backdrop').classList.remove('open');
     document.body.classList.remove('has-wide-drawer');
     if (hadWorkspaceView) setActiveLoopStep('stage');
+    if (contextWasOpen) {
+      const trigger = $('btn-toggle-context-drawer');
+      trigger.setAttribute('aria-expanded', 'false');
+      if (restoreFocus !== false) trigger.focus();
+    }
   }
 
   function openDrawer(drawerId, loopStep) {
     const target = $(drawerId);
     if (!target) return;
     closeAllPopovers();
-    closeAllDrawers();
+    closeAllDrawers(false);
     target.classList.add('open');
     if (target.classList.contains('workspace-view')) {
       document.querySelector('.stage-wrap').classList.add('has-workspace-view');
@@ -325,6 +417,10 @@ export const CALM_STUDIO_SCRIPT = `
       $('drawer-backdrop').classList.add('open');
     }
     if (loopStep) setActiveLoopStep(loopStep);
+    if (drawerId === 'context-drawer') {
+      $('btn-toggle-context-drawer').setAttribute('aria-expanded', 'true');
+      $('btn-close-context-drawer').focus();
+    }
     if (drawerId === 'drawer-export') checkCapCutStatus();
   }
 
@@ -349,23 +445,11 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   function setActiveLoopStep(step) {
-    document.querySelectorAll('.loop-step').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-loop-step') === step);
-    });
-  }
-
-  function updateLoopProgress() {
-    const p = state.workspace && state.workspace.pipeline;
-    if (!p) return;
-    const map = {
-      intake: p.sourceCount > 0 || p.wikiCount > 0,
-      author: p.deckCount > 0 || p.briefCount > 0,
-      stage: p.deckCount > 0,
-      deliver: p.exportCount > 0,
-    };
-    Object.keys(map).forEach((key) => {
-      const btn = document.querySelector('[data-loop-step="' + key + '"]');
-      if (btn) btn.classList.toggle('done', Boolean(map[key]));
+    document.querySelectorAll('.loop-step').forEach((button) => {
+      const active = button.dataset.loopStep === step;
+      button.classList.toggle('active', active);
+      if (active) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
     });
   }
 
@@ -389,7 +473,7 @@ export const CALM_STUDIO_SCRIPT = `
     state.activeSlideIndex = slideIndex;
     renderSlidePills();
 
-    const activePill = document.querySelector('.slide-pill.active');
+    const activePill = document.querySelector('.slide-pill[aria-current="page"]');
     if (activePill && typeof activePill.scrollIntoView === 'function') {
       activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }
@@ -485,8 +569,9 @@ export const CALM_STUDIO_SCRIPT = `
     const html = slides
       .map((s, idx) => {
         const num = String(idx + 1).padStart(2, '0');
-        const active = idx === state.activeSlideIndex ? ' active' : '';
-        return '<button class="slide-pill' + active + '" data-jump-slide="' + idx + '" title="' + esc(s.title || ('第 ' + (idx + 1) + ' 页')) + '">' + num + '</button>';
+        const current = idx === state.activeSlideIndex ? ' aria-current="page"' : '';
+        return '<button class="btn btn-ghost btn-xs slide-pill" data-jump-slide="' + idx + '"' + current +
+          ' title="' + esc(s.title || ('第 ' + (idx + 1) + ' 页')) + '">' + num + '</button>';
       })
       .join('');
     host.innerHTML = html || '<span style="font-size:11px;color:var(--ink-muted);padding:0 6px;">01</span>';
@@ -609,7 +694,6 @@ export const CALM_STUDIO_SCRIPT = `
       if (summaryEl) summaryEl.textContent = ready + '/' + total + ' 预设 Skill 就绪';
     }
 
-    updateLoopProgress();
   }
 
   function renderDockMeta() {
@@ -730,13 +814,13 @@ export const CALM_STUDIO_SCRIPT = `
   }
 
   function switchGalleryTab(tabName) {
-    const galleryTitles = { templates: '风格与模板', trending: '示例作品', packs: '行业套件', radar: '灵感雷达' };
+    const galleryTitles = { templates: '风格与模板', samples: '科技样稿', packs: '行业套件', radar: '灵感雷达' };
     state.galleryTab = tabName;
     $('gallery-title').textContent = galleryTitles[tabName];
     document.querySelectorAll('#gallery-mode-tabs .seg-tab').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-gallery-tab') === tabName);
     });
-    ['templates', 'trending', 'packs', 'radar'].forEach((t) => {
+    ['templates', 'samples', 'packs', 'radar'].forEach((t) => {
       const panel = $('gallery-panel-' + t);
       if (panel) panel.style.display = t === tabName ? 'block' : 'none';
     });
@@ -801,12 +885,10 @@ export const CALM_STUDIO_SCRIPT = `
   function renderGallery() {
     const templatesAll = state.market.templates || state.templates || [];
     const packs = state.market.packs || [];
-    const trending = state.trending || [];
+    const samples = state.samples;
 
     const tb = $('gallery-total-badge');
     if (tb) tb.textContent = String(templatesAll.length);
-    const trb = $('trending-total-badge');
-    if (trb) trb.textContent = String(trending.length);
     const pb = $('packs-total-badge');
     if (pb) pb.textContent = String(packs.length);
 
@@ -850,28 +932,22 @@ export const CALM_STUDIO_SCRIPT = `
         .join('');
     }
 
-    // 2. Timely 2026 Current-News Showcase Works Grid
-    const trendingGrid = $('gallery-trending-grid');
-    if (trendingGrid) {
-      trendingGrid.innerHTML = trending.length
-        ? trending
-            .map((item) => (
-              '<article class="tpl-card">' +
-              '<div class="tpl-thumb-wrap' + (item.aspect === '16:9' ? ' is-wide' : '') + '">' +
-              '<img src="' + esc(item.previewUrl) + '" alt="' + esc(item.title) + '" loading="lazy" />' +
-              '<span class="tpl-hot-tag">' + esc(item.tag || '2026 热点') + '</span>' +
-              '<span class="tpl-aspect-tag">' + esc(item.aspect || '3:4') + '</span>' +
-              '</div>' +
-              '<div class="tpl-card-body">' +
-              '<div class="tpl-card-name">' + esc(item.title) + '</div>' +
-              '<div class="tpl-card-desc">' + esc(item.summary || item.subtitle || '') + '</div>' +
-              '<div class="tpl-card-actions">' +
-              '<button class="btn btn-xs btn-primary" data-import-trending="' + esc(item.id) + '">导入为作品</button>' +
-              '<button class="btn btn-xs" data-remix-trending="' + esc(item.id) + '">做同款风格</button>' +
-              '</div></div></article>'
-            ))
-            .join('')
-        : '<div class="nav-empty">暂无时事范例</div>';
+    const sampleGrid = $('gallery-samples-grid');
+    if (sampleGrid) {
+      sampleGrid.innerHTML = samples.length
+        ? samples.map((sample) => (
+            '<article class="sample-gallery-item">' +
+            '<div class="tpl-thumb-wrap"><img src="' + esc(sample.previewUrl) + '" alt="" loading="lazy" /></div>' +
+            '<div class="tpl-card-body">' +
+            '<h4 class="tpl-card-name">' + esc(sample.title) + '</h4>' +
+            '<span class="context-detail">' + esc(sample.aspect) + ' · ' + esc(sample.pages) + ' 页</span>' +
+            '<p class="tpl-card-desc">' + esc(sample.summary) + '</p>' +
+            '<div class="tpl-card-actions">' +
+            '<button type="button" class="btn btn-xs" data-sample-id="' + esc(sample.id) + '" data-sample-mode="import">打开样稿</button>' +
+            '<button type="button" class="btn btn-ghost btn-xs" data-sample-id="' + esc(sample.id) + '" data-sample-mode="remix">套用风格</button>' +
+            '</div></div></article>'
+          )).join('')
+        : '<div class="nav-empty">暂无科技样稿。</div>';
     }
 
     // 3. Industry Packs Grid
@@ -961,11 +1037,18 @@ export const CALM_STUDIO_SCRIPT = `
     state.activeDeckRel = data.activeDeckRel || '';
     const sameEditorTarget = state.editorWorkspaceDir === state.workspaceDir && state.editorDeckRel === state.activeDeckRel;
     if (!sameEditorTarget || markdownEditor.value === state.editorInitialContent) {
+      if (!sameEditorTarget && state.editorDraft) flushMarkdownDraft(state.editorDraft);
       state.editorWorkspaceDir = state.workspaceDir;
       state.editorDeckRel = state.activeDeckRel;
-      state.editorBaseHash = data.rawMarkdownHash;
-      state.editorInitialContent = data.rawMarkdown || '';
-      if (markdownEditor.value !== state.editorInitialContent) markdownEditor.value = state.editorInitialContent;
+      const draft = restoreMarkdownDraft(data);
+      state.editorDraft = draft;
+      state.editorInitialContent = (data.rawMarkdown || '').replace(/\\r\\n?/g, '\\n');
+      state.editorLineEnding = data.rawMarkdown?.includes('\\r\\n') ? '\\r\\n' : '\\n';
+      state.editorBaseHash = draft.value !== null ? draft.baseHash : data.rawMarkdownHash;
+      const value = draft.value ?? state.editorInitialContent;
+      if (markdownEditor.value !== value) markdownEditor.value = value;
+      markdownDraftStatus.textContent = draft.value === null ? '' :
+        draft.baseHash === data.rawMarkdownHash ? '已恢复 Markdown 草稿' : '已恢复草稿，原稿另有改动，保存前请核对';
     }
     if (data.workspace) state.workspace = data.workspace;
     registerWorkspaceTab();
@@ -976,11 +1059,11 @@ export const CALM_STUDIO_SCRIPT = `
 
   async function refreshWorkspaceAndEcosystem() {
     const epoch = workspaceEpoch;
-    const [wsRes, marketRes, mediaRes, trendingRes] = await Promise.all([
+    const [wsRes, marketRes, mediaRes, sampleRes] = await Promise.all([
       apiJson('/api/workspace').catch(() => null),
       apiJson('/api/market').catch(() => null),
       apiJson('/api/media').catch(() => null),
-      apiJson('/api/trending').catch(() => null),
+      apiJson('/api/samples').catch(() => null),
     ]);
     if (epoch !== workspaceEpoch) return;
     if (wsRes) {
@@ -1002,9 +1085,7 @@ export const CALM_STUDIO_SCRIPT = `
       state.media = mediaRes.items || [];
       state.exportBaseDir = mediaRes.exportBaseDir || '';
     }
-    if (trendingRes) {
-      state.trending = trendingRes.items || [];
-    }
+    if (sampleRes) state.samples = sampleRes.items || [];
     registerWorkspaceTab();
     renderSidebar();
     renderAgentsPopover();
@@ -1084,7 +1165,7 @@ export const CALM_STUDIO_SCRIPT = `
           return;
         }
         if (workspaceTransition) return;
-        if (msg.type === 'deck-changed' || msg.type === 'stage-focus') {
+        if (['deck-changed', 'stage-focus', 'chat_apply', 'chat_rollback'].includes(msg.type)) {
           await refreshState(true);
           await refreshWorkspaceAndEcosystem();
           if (typeof msg.slideIndex === 'number') {
@@ -1144,13 +1225,13 @@ export const CALM_STUDIO_SCRIPT = `
     return [
       { label: '打开灵感雷达', kbd: 'RADAR', run: () => { switchGalleryTab('radar'); openDrawer('drawer-gallery', 'stage'); } },
       { label: '浏览 36 套视觉风格画廊 · 一键做同款', kbd: 'G', run: () => { switchGalleryTab('templates'); openDrawer('drawer-gallery', 'stage'); } },
-      { label: '打开示例作品', kbd: 'HOT', run: () => { switchGalleryTab('trending'); openDrawer('drawer-gallery', 'stage'); } },
+      { label: '打开科技样稿', kbd: '', run: openSampleGallery },
       { label: '协同创作（选择终端或图形工具）', kbd: 'A', run: () => togglePopover('popover-ai') },
       { label: '新建创作作品', kbd: '⌘N', run: () => { openModal('modal-new-deck'); setTimeout(() => $('new-deck-title').focus(), 20); } },
       { label: '多模态导出（公众号 / 高清图 / PDF / PPTX / 口播 MP4）', kbd: 'E', run: () => openDrawer('drawer-export', 'deliver') },
       { label: '一键去 AI 味精修（四语种 Humanizer）', kbd: 'H', run: () => { openPolishTab('humanize'); openDrawer('drawer-polish', 'stage'); } },
       { label: '采集素材到工作区知识库（① 素材入库）', kbd: 'I', run: () => { openPolishTab('intake'); openDrawer('drawer-polish', 'intake'); } },
-      { label: '编辑 Markdown 源码 (.deck.md)', kbd: '⌘E', run: () => { openPolishTab('source'); openDrawer('drawer-polish', 'stage'); } },
+      { label: '编辑 Markdown 源码 (.deck.md)', kbd: '⌘E', run: openSourceEditor },
       { label: '管理工作区实体预设 Skill（零全局污染）', kbd: 'S', run: () => { renderSkillsModal(); openModal('modal-skills'); } },
       { label: '新建端到端创作工作区', kbd: 'W', run: () => openModal('modal-new-workspace') },
       { label: '外观：跟随系统', kbd: '系统', run: () => { applyAppearance('system'); showToast('外观已设为跟随系统'); } },
@@ -1184,6 +1265,12 @@ export const CALM_STUDIO_SCRIPT = `
       renderCmdk('');
       setTimeout(() => input.focus(), 20);
     }
+  }
+
+  function openSourceEditor() {
+    openPolishTab('source');
+    openDrawer('drawer-polish', 'author');
+    markdownEditor.focus();
   }
 
   function openPolishTab(tab) {
@@ -1446,10 +1533,11 @@ export const CALM_STUDIO_SCRIPT = `
       openDrawer('drawer-gallery', 'stage');
     });
   }
-  $('btn-open-trending').addEventListener('click', () => {
-    switchGalleryTab('trending');
+  function openSampleGallery() {
+    switchGalleryTab('samples');
     openDrawer('drawer-gallery', 'stage');
-  });
+  }
+  $('btn-open-samples').addEventListener('click', openSampleGallery);
   $('btn-dock-locale').addEventListener('click', (e) => {
     e.stopPropagation();
     togglePopover('popover-locale');
@@ -1515,49 +1603,34 @@ export const CALM_STUDIO_SCRIPT = `
       const citations = data.citations;
       if (wikiCount) {
         if (!citations || (!citations.counts.verified && !citations.counts.unresolved && !citations.counts.stale)) {
-          wikiCount.textContent = '0 条引用 · 暂无出处锚点';
-          wikiCount.className = 'context-badge';
+          wikiCount.textContent = '暂无引用';
         } else {
           const parts = [];
           if (citations.counts.verified > 0) parts.push(citations.counts.verified + ' 条已核验');
           if (citations.counts.unresolved > 0) parts.push(citations.counts.unresolved + ' 条待核验');
           if (citations.counts.stale > 0) parts.push(citations.counts.stale + ' 条已失效');
           wikiCount.textContent = parts.join(' · ') || '0 条引用';
-          wikiCount.className = 'context-badge' + (citations.counts.unresolved > 0 ? ' warn' : citations.counts.verified > 0 ? ' success' : '');
         }
       }
 
       if (wikiList) {
         if (!citations || !citations.slides || citations.slides.length === 0 || citations.slides.every(s => s.status === 'uncited')) {
           wikiList.innerHTML =
-            '<div class="context-card empty" style="padding:14px;color:var(--ink-muted);font-size:12px;line-height:1.6;text-align:center;">' +
-            '当前作品各页暂未标注 <code>cite:</code> 出处锚点。<br/>推入素材或在 Markdown 底部添加 <code>cite: wiki/...</code> 可建立商业级事实溯源。' +
-            '</div>';
+            '<p class="context-detail">在页的 Markdown 中添加 <code>cite:</code> 即可标注出处。</p>';
         } else {
           wikiList.innerHTML = citations.slides
             .filter(s => s.status !== 'uncited')
             .map(s => {
-              const statusTag =
-                s.status === 'verified'
-                  ? '<span class="status-pill-tiny success" style="color:#16a34a;background:rgba(22,163,74,0.1);padding:1px 6px;border-radius:4px;font-size:10px;">已核验 · 知识库对齐</span>'
-                  : s.status === 'stale'
-                  ? '<span class="status-pill-tiny error" style="color:#dc2626;background:rgba(220,38,38,0.1);padding:1px 6px;border-radius:4px;font-size:10px;">已失效</span>'
-                  : '<span class="status-pill-tiny warn" style="color:#d97706;background:rgba(217,119,6,0.1);padding:1px 6px;border-radius:4px;font-size:10px;">待核验 · 未收录</span>';
-
-              const sourceDetail = s.matchedNodeTitle
-                ? '<div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">对齐知识：' + esc(s.matchedNodeTitle) + '</div>'
-                : s.reason
-                ? '<div style="font-size:11px;color:#d97706;margin-top:2px;">' + esc(s.reason) + '</div>'
-                : '';
-
+              const status = s.status === 'verified' ? '已核验' : s.status === 'stale' ? '已失效' : '待核验';
+              const sourceDetail = s.matchedNodeTitle || s.reason || '';
               return (
-                '<div class="context-card" style="margin-bottom:8px;">' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-                '<span class="context-card-title" style="font-size:12px;font-weight:700;">第 ' + (s.slideIndex + 1) + ' 页 · ' + esc(s.slideTitle || '未命名') + '</span>' +
-                statusTag +
+                '<div class="context-card">' +
+                '<div class="context-card-heading">' +
+                '<span class="context-card-title">第 ' + (s.slideIndex + 1) + ' 页 · ' + esc(s.slideTitle || '未命名') + '</span>' +
+                '<span class="context-detail">' + status + '</span>' +
                 '</div>' +
-                '<span class="context-card-desc" style="font-family:Menlo,monospace;font-size:11px;color:var(--ink);">' + esc(s.cite || '') + '</span>' +
-                sourceDetail +
+                '<span class="context-card-desc">' + esc(s.cite || '') + '</span>' +
+                (sourceDetail ? '<span class="context-detail">' + esc(sourceDetail) + '</span>' : '') +
                 '</div>'
               );
             })
@@ -1568,16 +1641,18 @@ export const CALM_STUDIO_SCRIPT = `
       if (sourcesList && state.radar && state.radar.length > 0) {
         sourcesList.innerHTML = state.radar.slice(0, 4).map(r => {
           return (
-            '<div class="context-card" style="margin-bottom:8px;">' +
-            '<span class="context-card-title" style="font-size:12px;font-weight:700;">' + esc(r.title) + '</span>' +
-            '<span class="context-card-desc" style="font-size:11.5px;color:var(--ink-muted);">' + esc(r.summary || r.desc || '') + '</span>' +
+            '<div class="context-card">' +
+            '<span class="context-card-title">' + esc(r.title) + '</span>' +
+            '<span class="context-card-desc">' + esc(r.summary || r.desc || '') + '</span>' +
             '<span class="context-card-meta"><span>' + esc(r.source || '前沿情报') + '</span><span>·</span><span>' + esc(r.time || '最新') + '</span></span>' +
             '</div>'
           );
         }).join('');
+      } else if (sourcesList) {
+        sourcesList.innerHTML = '<p class="context-detail">暂无近期消息。</p>';
       }
     } catch (_) {
-      if (wikiCount) wikiCount.textContent = '核验未就绪';
+      if (wikiCount) wikiCount.textContent = '暂时无法读取引用';
     }
   }
 
@@ -1615,9 +1690,7 @@ export const CALM_STUDIO_SCRIPT = `
         openPolishTab('wiki');
         openDrawer('drawer-polish', 'intake');
       } else if (step === 'author') {
-        closeAllDrawers();
-        setActiveLoopStep('author');
-        toggleChatPanel(true);
+        openSourceEditor();
       } else if (step === 'stage') {
         closeAllDrawers();
         closeAllPopovers();
@@ -1756,7 +1829,7 @@ export const CALM_STUDIO_SCRIPT = `
     }
     const isCollapsed = panel.classList.contains('collapsed');
     const btnToggle = $('btn-toggle-chat');
-    if (btnToggle) btnToggle.classList.toggle('active', !isCollapsed);
+    if (btnToggle) btnToggle.setAttribute('aria-pressed', String(!isCollapsed));
     if (!isCollapsed) {
       const chatInput = $('chat-input');
       if (chatInput) setTimeout(() => chatInput.focus(), 150);
@@ -2065,7 +2138,10 @@ export const CALM_STUDIO_SCRIPT = `
 
   async function sendChatMessage(message, explicitIntent) {
     const list = $('chat-messages-list');
-    if (!list) return;
+    if (!list || state.isSendingChat || !state.activeDeckRel) return;
+    state.isSendingChat = true;
+    if (btnSendChat) btnSendChat.disabled = true;
+    if (chatInput) chatInput.disabled = true;
 
     toggleChatPanel(true);
     const taskStartTime = Date.now();
@@ -2104,6 +2180,8 @@ export const CALM_STUDIO_SCRIPT = `
           message,
           intent: explicitIntent,
           activeSlideIndex: state.activeSlideIndex,
+          workspaceDir: state.workspaceDir,
+          deckRel: state.activeDeckRel,
           backend,
           history: state.chatHistory.slice(-6),
         }),
@@ -2159,7 +2237,7 @@ export const CALM_STUDIO_SCRIPT = `
           '<div style="margin-top:8px;"><button type="button" class="btn btn-xs btn-primary" data-open-chat-settings="1">配置模型 Key / 选择 CLI</button></div>';
       }
 
-      if (res.changeSummary) {
+      if (res.proposalId) {
         const diffRows = Array.isArray(res.diffLines) && res.diffLines.length > 0
           ? '<div class="chat-diff-lines">' +
             res.diffLines
@@ -2189,7 +2267,8 @@ export const CALM_STUDIO_SCRIPT = `
           '</div>';
 
         aiExtraHtml +=
-          '<div class="chat-diff-card" data-diff-box="1">' +
+          '<div class="chat-diff-card" data-diff-box="1" data-deck-rel="' + esc(res.deckRel) +
+          '" data-workspace-dir="' + esc(res.workspaceDir) + '">' +
           '<div class="chat-diff-head">' +
           '<div class="chat-diff-title-wrap">' +
           '<span class="chat-diff-badge">AI 改稿对比</span>' +
@@ -2206,12 +2285,11 @@ export const CALM_STUDIO_SCRIPT = `
           '</div>' +
           '<div class="chat-diff-foot">' +
           '<div class="chat-diff-actions">' +
-          (res.revisionId
-            ? '<button type="button" class="chat-apply-btn" data-apply-id="' + esc(res.revisionId) + '">一键应用</button>' +
-              '<button type="button" class="chat-revert-btn chat-rollback-btn" data-rollback-id="' + esc(res.revisionId) + '">还原</button>'
-            : '<span class="chat-status-pill applied">已直接生效</span>') +
+          '<button type="button" class="chat-apply-btn" data-apply-id="' + esc(res.proposalId) + '">应用改稿</button>' +
+          '<button type="button" class="chat-revert-btn" data-discard-id="' + esc(res.proposalId) + '">放弃提案</button>' +
+          '<button type="button" class="chat-revert-btn chat-rollback-btn" hidden>还原</button>' +
           '</div>' +
-          '<span class="chat-status-pill applied" data-diff-status="1">已更新当前页</span>' +
+          '<span class="chat-status-pill" data-diff-status="1">待确认</span>' +
           '</div>' +
           '</div>';
       }
@@ -2237,14 +2315,7 @@ export const CALM_STUDIO_SCRIPT = `
       aiDiv.appendChild(extraDiv);
       list.scrollTop = list.scrollHeight;
 
-      if (typeof res.affectedSlideIndex === 'number') {
-        await refreshState(true);
-        setTimeout(() => focusSlideInFrame(res.affectedSlideIndex), 220);
-        showToast(res.changeSummary || 'AI 创作完成');
-      } else if (!res.needsAiSetup) {
-        await refreshState(true);
-        showToast(res.changeSummary || 'AI 创作完成');
-      }
+      if (res.proposalId) showToast('改稿提案已生成');
     } catch (err) {
       clearTimeout(phaseTimer);
       clearTimeout(phaseTimer2);
@@ -2312,26 +2383,44 @@ export const CALM_STUDIO_SCRIPT = `
       return;
     }
 
-    const applyBtn = e.target.closest('[data-apply-id]');
-    if (applyBtn) {
-      const card = applyBtn.closest('[data-diff-box]');
-      const statusPill = card && card.querySelector('[data-diff-status]');
-      const revId = applyBtn.getAttribute('data-apply-id');
+    const proposalBtn = e.target.closest('[data-apply-id], [data-discard-id]');
+    if (proposalBtn) {
+      const card = proposalBtn.closest('[data-diff-box]');
+      const status = card.querySelector('[data-diff-status]');
+      const apply = card.querySelector('[data-apply-id]');
+      const discard = card.querySelector('[data-discard-id]');
+      const isApplying = proposalBtn === apply;
+      if (isApplying && markdownEditor.value !== state.editorInitialContent) {
+        showToast('请先保存当前 Markdown 草稿，再应用提案。');
+        return;
+      }
+
+      apply.disabled = true;
+      discard.disabled = true;
       try {
-        await apiJson('/api/chat/apply', {
+        const result = await apiJson('/api/chat/' + (isApplying ? 'apply' : 'discard'), {
           method: 'POST',
-          body: JSON.stringify({ revisionId: revId }),
+          body: JSON.stringify({ proposalId: proposalBtn.dataset.applyId || proposalBtn.dataset.discardId }),
         });
-        if (statusPill) {
-          statusPill.textContent = '已确认应用';
-          statusPill.className = 'chat-status-pill applied';
+        apply.hidden = true;
+        discard.hidden = true;
+        status.textContent = isApplying ? '已应用' : '已放弃';
+        status.className = 'chat-status-pill ' + (isApplying ? 'applied' : 'reverted');
+        if (isApplying) {
+          const rollback = card.querySelector('.chat-rollback-btn');
+          rollback.hidden = false;
+          rollback.dataset.rollbackId = result.revisionId;
+          await refreshState(true);
+          if (typeof result.affectedSlideIndex === 'number') focusSlideInFrame(result.affectedSlideIndex);
+          showToast('已应用改稿并更新舞台');
+        } else {
+          showToast('已放弃改稿提案');
         }
-        applyBtn.textContent = '已应用';
-        applyBtn.style.opacity = '0.7';
-        await refreshState(true);
-        showToast('已确认应用修改并同步至舞台');
       } catch (err) {
-        showToast('应用修改失败：' + err.message);
+        showToast('改稿操作失败：' + err.message);
+      } finally {
+        apply.disabled = false;
+        discard.disabled = false;
       }
       return;
     }
@@ -2355,20 +2444,16 @@ export const CALM_STUDIO_SCRIPT = `
     if (!rollbackBtn) return;
     const card = rollbackBtn.closest('[data-diff-box]');
     const statusPill = card && card.querySelector('[data-diff-status]');
-    const applyBtnSibling = card && card.querySelector('[data-apply-id]');
     const revId = rollbackBtn.getAttribute('data-rollback-id');
+    rollbackBtn.disabled = true;
     try {
       const res = await apiJson('/api/chat/rollback', {
         method: 'POST',
-        body: JSON.stringify({ revisionId: revId }),
+        body: JSON.stringify({ revisionId: revId, workspaceDir: card.dataset.workspaceDir, deckRel: card.dataset.deckRel }),
       });
       rollbackBtn.disabled = true;
       rollbackBtn.textContent = '已还原';
       rollbackBtn.style.opacity = '0.5';
-      if (applyBtnSibling) {
-        applyBtnSibling.textContent = '重新应用';
-        applyBtnSibling.style.opacity = '1';
-      }
       if (statusPill) {
         statusPill.textContent = '已还原上一版';
         statusPill.className = 'chat-status-pill reverted';
@@ -2376,6 +2461,7 @@ export const CALM_STUDIO_SCRIPT = `
       await refreshState(true);
       showToast(res.message || '已成功还原修改');
     } catch (err) {
+      rollbackBtn.disabled = false;
       showToast('撤销回滚失败：' + err.message);
     }
   });
@@ -2413,8 +2499,7 @@ export const CALM_STUDIO_SCRIPT = `
     }
     if (mod && e.key.toLowerCase() === 'e') {
       e.preventDefault();
-      openPolishTab('source');
-      openDrawer('drawer-polish', 'stage');
+      openSourceEditor();
       return;
     }
     if (mod && e.key.toLowerCase() === 'k') {
@@ -2833,40 +2918,31 @@ export const CALM_STUDIO_SCRIPT = `
     }
   });
 
-  $('gallery-trending-grid').addEventListener('click', async (e) => {
-    const importBtn = e.target.closest('[data-import-trending]');
-    if (importBtn) {
-      const id = importBtn.getAttribute('data-import-trending');
-      try {
-        const res = await apiJson('/api/trending/import', {
-          method: 'POST',
-          body: JSON.stringify({ id, mode: 'import' }),
-        });
-        state.activeSlideIndex = 0;
-        await refreshState(true);
-        await refreshWorkspaceAndEcosystem();
-        closeAllDrawers();
-        showToast('已导入时事热点作品「' + (res.title || id) + '」，点击画布文字即可自由改编');
-      } catch (err) {
-        showToast('导入失败：' + err.message);
-      }
-      return;
-    }
-    const remixBtn = e.target.closest('[data-remix-trending]');
-    if (remixBtn) {
-      const id = remixBtn.getAttribute('data-remix-trending');
-      const humanize = Boolean($('chk-remix-humanize') && $('chk-remix-humanize').checked);
-      try {
-        await apiJson('/api/trending/import', {
-          method: 'POST',
-          body: JSON.stringify({ id, mode: 'remix', humanize }),
-        });
-        await refreshState(true);
-        closeAllDrawers();
-        showToast('已将当前作品一键套用该热点范例的视觉风格');
-      } catch (err) {
-        showToast('套用风格失败：' + err.message);
-      }
+  $('gallery-samples-grid').addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-sample-id]');
+    if (!button) return;
+    const { sampleId, sampleMode } = button.dataset;
+    button.disabled = true;
+    try {
+      const res = await apiJson('/api/samples/import', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: sampleId,
+          mode: sampleMode,
+          workspaceDir: state.workspaceDir,
+          deckRel: state.activeDeckRel,
+        }),
+      });
+      const openedCopy = sampleMode === 'import';
+      if (openedCopy) state.activeSlideIndex = 0;
+      await refreshState(true);
+      if (openedCopy) await refreshWorkspaceAndEcosystem();
+      closeAllDrawers();
+      showToast(openedCopy ? '已将「' + res.title + '」复制到工作区' : '已套用样稿风格');
+    } catch (error) {
+      showToast('无法' + (sampleMode === 'import' ? '打开样稿：' : '套用风格：') + error.message);
+    } finally {
+      button.disabled = false;
     }
   });
 
@@ -3067,7 +3143,10 @@ export const CALM_STUDIO_SCRIPT = `
         editor.focus();
         editor.setSelectionRange(start, end);
         const reference = '\\n![' + alt + '](' + saved.relativePath + ')\\n';
-        if (!document.execCommand('insertText', false, reference)) editor.setRangeText(reference, start, end, 'end');
+        if (!document.execCommand('insertText', false, reference)) {
+          editor.setRangeText(reference, start, end, 'end');
+          rememberMarkdownEdit();
+        }
         showToast('图片已加入源码，保存后查看封面');
       } catch (err) {
         showToast('插入封面图失败：' + err.message);
@@ -3121,29 +3200,43 @@ export const CALM_STUDIO_SCRIPT = `
 
   const saveSourceButton = $('btn-save-source');
   saveSourceButton.addEventListener('click', async () => {
+    if (saveSourceButton.disabled || !state.editorDraft) return;
+    const record = state.editorDraft;
+    const editorText = markdownEditor.value;
     const draft = {
-      rawMarkdown: markdownEditor.value,
+      rawMarkdown: editorText.replace(/\\n/g, state.editorLineEnding || '\\n'),
       deckRel: state.editorDeckRel,
       workspaceDir: state.editorWorkspaceDir,
-      baseHash: state.editorBaseHash || state.rawMarkdownHash,
+      baseHash: state.editorBaseHash,
     };
-    const save = (force = false) => apiJson('/api/markdown', {
+    const save = (conflictHash) => apiJson('/api/markdown', {
       method: 'POST',
-      body: JSON.stringify({ ...draft, force }),
+      body: JSON.stringify({
+        ...draft,
+        draftVersion: record.version,
+        force: Boolean(conflictHash),
+        conflictHash,
+      }),
     });
     saveSourceButton.disabled = true;
     try {
+      await flushMarkdownDraft(record);
       let written;
       try {
         written = await save();
       } catch (err) {
-        if (!err.message?.includes('外部被修改')) throw err;
+        if (!err.currentHash) throw err;
         if (!confirm('目标文件已被外部修改，是否强制保存覆盖？')) return;
-        written = await save(true);
+        written = await save(err.currentHash);
       }
-      if (state.editorDeckRel === draft.deckRel && state.editorWorkspaceDir === draft.workspaceDir) {
-        state.editorInitialContent = draft.rawMarkdown;
+      if (state.editorDraft === record) {
+        if (record.diskValue === editorText) {
+          record.version = null;
+          record.diskValue = null;
+        }
+        state.editorInitialContent = editorText;
         state.editorBaseHash = written.rawMarkdownHash;
+        rememberMarkdownEdit();
       }
       await refreshState(true);
       showToast('已保存 .deck.md 源码');

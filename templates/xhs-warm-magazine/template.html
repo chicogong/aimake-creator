@@ -24,26 +24,11 @@
       --content-scale: 1;
     }
 
-    /* Explicit Dark Theme Support */
+    /* Keep the paper palette consistent across Studio appearance modes. */
     :root[data-theme="dark"],
     body[data-theme="dark"],
     .aimake-slide[data-theme="dark"],
-    [data-theme="dark"] .aimake-slide {
-      --bg: #0F1117;
-      --surface: #1A1E29;
-      --ink: #F1F5F9;
-      --muted: #94A3B8;
-      --accent: #C44D34;
-      --accent-soft: rgba(196, 77, 52, 0.22);
-      --border: #2A3347;
-      --card-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-      --code-bg: #090C12;
-      --code-border: #1F293D;
-      --code-ink: #F1F5F9;
-      --grid-line: rgba(255, 255, 255, 0.08);
-    }
-
-    /* Explicit Light Theme Support */
+    [data-theme="dark"] .aimake-slide,
     :root[data-theme="light"],
     body[data-theme="light"],
     .aimake-slide[data-theme="light"],

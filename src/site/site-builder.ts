@@ -6,6 +6,7 @@ import type { DeckDocument, SupportedLocale, TemplateManifest } from '../schema/
 import { compileDeckToHtml } from '../renderer/html-compiler.js';
 import { listMarketplaceCatalog, type MarketplaceTemplateEntry, type TemplatePack } from '../marketplace/index.js';
 import { buildWebPlaygroundHtml, extractTemplatePaletteFromCss } from './playground-builder.js';
+import { buildFeaturedWorks, featuredWorkUrl, type FeaturedWork } from './featured-works.js';
 import { CURATED_TREND_FIXTURES } from '../radar/radar-engine.js';
 
 export const paletteCache = new Map<string, { bg: string; surface: string; ink: string; accent: string }>();
@@ -52,6 +53,8 @@ const PACKAGE_ROOT = findPackageRoot();
 
 type SiteLang = 'zh' | 'en' | 'ja' | 'ko';
 
+const MACOS_RELEASE_URL = 'https://github.com/chicogong/aimake-creator/releases/latest';
+
 const GSC_VERIFICATION = {
   google: 'uJ83um8k9_iom9DdkHRY_hTQwZE2QDjupfhvXQTyHGE',
   yandex: 'd12a2b1924f54936',
@@ -88,16 +91,19 @@ interface LangCopy {
   navTemplates: string;
   navCli: string;
   navEcosystem: string;
-  heroTag: string;
-  heroTitle: string;
-  heroTitleMain?: string;
-  heroTitleAccent?: string;
+  heroTitleMain: string;
+  heroTitleAccent: string;
   heroSub: string;
   primaryCta: string;
-  secondaryCta: string;
-  quickInstall: string;
+  downloadCta: string;
   cliCopyNotice: string;
-  stageCaption: string;
+  heroSample: {
+    title: string;
+    details: string;
+    action: string;
+    coverAlt: string;
+    checklistAlt: string;
+  };
   flywheelHeading: string;
   flywheelSub: string;
   bentoItems: BentoItem[];
@@ -131,24 +137,27 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
   zh: {
     htmlLang: 'zh-CN',
     deckLocale: 'zh-CN',
-    siteTitle: 'Aimake Studio（爱创工坊）· 超级个体的本地创作外脑 | 从灵感火花到全域多模态出版',
+    siteTitle: 'Aimake Studio 爱创工坊 · 把笔记做成图文、演示和短视频',
     navPlayground: '在线工坊',
     navFlywheel: '创作飞轮',
     navRadar: '灵感雷达',
     navTemplates: '36 套设计模板',
     navCli: '终端 & MCP',
     navEcosystem: '技术架构',
-    heroTag: 'AIMAKE 2.0 · 超级个体创作外脑 · 100% 纯本地优先',
-    heroTitle: '超级个体的全域创作外脑：从灵感火花到全模态高定交付',
-    heroTitleMain: '超级个体的全域创作外脑',
-    heroTitleAccent: '从灵感火花，到全模态高定交付',
+    heroTitleMain: '把笔记做成',
+    heroTitleAccent: '想分享的作品',
     heroSub:
-      '输入想法灵感或文字大纲，80 毫秒直出小红书图文卡片、微信公众号排版、苹果 Keynote 与原生 PPTX。100% 纯本地运行，内置 36 套高定设计系统，让思考自然成型。',
-    primaryCta: '在线体验工坊 (免安装)',
-    secondaryCta: '浏览 36 套设计模板',
-    quickInstall: 'npm i -g aimake-studio',
+      '把链接、笔记和灵感整理成一份稿子，再做成社交图文、演示文稿或短视频。打开工坊就能试做，在桌面版用本地工作区继续编辑。',
+    primaryCta: '打开在线工坊',
+    downloadCta: '下载 macOS 版',
     cliCopyNotice: '已复制终端命令至剪贴板',
-    stageCaption: '高保真实时画板 · 切换标签预览多端交付物',
+    heroSample: {
+      title: '27B 只占 5.9 GB？',
+      details: '4 张 3:4 社交卡片',
+      action: '用这个样例试做',
+      coverAlt: '科技图文封面，钴蓝色叠层玻璃表现模型压缩，标题为「27B 只占 5.9 GB？」',
+      checklistAlt: '评测卡，以发布方 SWE-bench Verified 结果比较三种模型',
+    },
     flywheelHeading: '极简创作飞轮 · 四步完成知识沉淀与全域直出',
     flywheelSub:
       '告别在复杂排版软件与参数间的反复折腾。纯本地闭环，让创作重回思考本身。',
@@ -330,24 +339,27 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
   en: {
     htmlLang: 'en',
     deckLocale: 'en',
-    siteTitle: 'Aimake Studio — The Local-First Creative OS: From Raw Sparks to Omni-Channel Publishing',
+    siteTitle: 'Aimake Studio · Turn notes into social cards, presentations, and short videos',
     navPlayground: 'Web Playground',
     navFlywheel: 'Flywheel',
     navRadar: 'Trend Radar',
     navTemplates: '36 Design Systems',
     navCli: 'CLI & MCP',
     navEcosystem: 'Ecosystem',
-    heroTag: 'AIMAKE 2.0 · LOCAL-FIRST CREATIVE OS · ZERO-CLOUD PRIVACY',
-    heroTitle: 'The Omni-Channel Creative OS: From Raw Sparks to High-End Deliverables',
-    heroTitleMain: 'The Omni-Channel Creative OS',
-    heroTitleAccent: 'From Raw Sparks to High-End Deliverables',
+    heroTitleMain: 'Turn your notes',
+    heroTitleAccent: 'into work worth sharing',
     heroSub:
-      'Transform raw ideas into publication-grade deliverables in 80ms. Compile Retina 3x social cards, WeChat newsletters, Apple Keynotes, and native PPTX—100% locally with 36 parametric design systems.',
-    primaryCta: 'Try Web Studio (Zero Install)',
-    secondaryCta: 'Explore 36 Design Systems',
-    quickInstall: 'npm i -g aimake-studio',
+      'Shape links, notes, and ideas into one draft, then make social cards, presentations, or short videos. Start in your browser and keep editing locally in the Mac app.',
+    primaryCta: 'Open Web Studio',
+    downloadCta: 'Download for macOS',
     cliCopyNotice: 'Command copied to clipboard',
-    stageCaption: 'Live Deterministic Canvas · Real-time multi-channel preview',
+    heroSample: {
+      title: 'Can a 27B model fit in 5.9 GB?',
+      details: 'Four 3:4 social cards',
+      action: 'Try this sample',
+      coverAlt: 'Chinese-language cover with blue layered glass illustrating model compression',
+      checklistAlt: 'Chinese-language benchmark card comparing three models',
+    },
     flywheelHeading: 'End-to-End Creative Flywheel · 4 Steps to Omnichannel Publishing',
     flywheelSub:
       'Eliminate manual formatting and messy layout tools. 100% offline, private, and focused on pure thought.',
@@ -529,24 +541,27 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
   ja: {
     htmlLang: 'ja',
     deckLocale: 'ja',
-    siteTitle: 'Aimake Studio（アイメイク）· クリエイターのためのローカル創作外脳 | アイデアから全メディア同時出版まで',
+    siteTitle: 'Aimake Studio · メモからSNSカード、スライド、短い動画を作成',
     navPlayground: 'Web プレイグラウンド',
     navFlywheel: '制作フライホイール',
     navRadar: 'トレンドレーダー',
     navTemplates: '36 種デザインシステム',
     navCli: 'CLI & MCP',
     navEcosystem: 'エコシステム',
-    heroTag: 'AIMAKE 2.0 · スーパー個人の創作OS · 完全ローカル完結',
-    heroTitle: 'スーパー個人的な創作OS：着想の火花から、高品質マルチモーダル出版へ',
-    heroTitleMain: 'スーパー個人のための創作OS',
-    heroTitleAccent: '着想の火花から、高品質マルチモーダル出版へ',
+    heroTitleMain: 'メモをまとめて、',
+    heroTitleAccent: 'シェアしたくなる作品に',
     heroSub:
-      '素材の高速摂取、Karpathy 式 LLM Wiki による知識蒸留、独自トーンの同期、そして確定性美学レイアウト。単一ワークスペースで完结するローカル出版パイプライン。36 種のプロ品質デザインシステムを内蔵し、高解像度SNSカード、Webリッチテキスト、編集可能PPTX、60fps動画を80msで一括生成。',
-    primaryCta: 'Web版スタジオを体験（インストール不要）',
-    secondaryCta: '36種のデザインシステムを見る',
-    quickInstall: 'npm i -g aimake-studio',
+      'リンクやメモ、アイデアを一つの原稿にまとめ、SNS用カード、スライド、短い動画に。ブラウザですぐに試せて、Macアプリでローカル編集を続けられます。',
+    primaryCta: 'Web Studioを開く',
+    downloadCta: 'macOS版をダウンロード',
     cliCopyNotice: 'コマンドをクリップボードにコピーしました',
-    stageCaption: '確定性レイアウトコンパイラ · タブを切り替えて各メディアの描画を確認',
+    heroSample: {
+      title: '27Bモデルが5.9 GBに収まる？',
+      details: '3:4のSNSカード4枚',
+      action: 'このサンプルで試す',
+      coverAlt: '青い積層ガラスでモデル圧縮を表現した中国語の表紙',
+      checklistAlt: '3モデルのベンチマークを比較する中国語カード',
+    },
     flywheelHeading: '4段階の制作フライホイール：知識蓄積からマルチメディア同時配信まで',
     flywheelSub:
       '素材の自動摂取から Karpathy 式 LLM Wiki での知識蒸留、パラメトリック組版、そして主要プラットフォームへの一括配信まで、すべてローカルで完結。',
@@ -720,24 +735,27 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
   ko: {
     htmlLang: 'ko',
     deckLocale: 'ko',
-    siteTitle: 'Aimake Studio (아이메이크) · 슈퍼 인디비주얼을 위한 로컬 창작 외뇌 | 영감에서 전 채널 출판까지',
+    siteTitle: 'Aimake Studio · 메모를 소셜 카드, 프레젠테이션, 짧은 영상으로',
     navPlayground: '웹 플레이그라운드',
     navFlywheel: '플라이휠',
     navRadar: '트렌드 레이더',
     navTemplates: '36 종 디자인 시스템',
     navCli: 'CLI & MCP',
     navEcosystem: '에코시스템',
-    heroTag: 'AIMAKE 2.0 · 슈퍼 개인 창작 OS · 100% 로컬 완결형',
-    heroTitle: '슈퍼 개인을 위한 로컬 창작 OS: 영감의 불꽃에서 고품격 멀티모달 출판까지',
-    heroTitleMain: '슈퍼 개인을 위한 로컬 창작 OS',
-    heroTitleAccent: '영감의 불꽃에서 고품격 멀티모달 출판까지',
+    heroTitleMain: '메모를 모아',
+    heroTitleAccent: '공유하고 싶은 작품으로',
     heroSub:
-      '무손실 소재 수집, Karpathy LLM 위키 지식 증류, 고유 스타일 동기화, 결정론적 미학 레이아웃. 로컬에서 즉시 구동되는 올인원 1인 출판 파이프라인. 36종의 파라메트릭 디자인 시스템을 탑재하여 80ms 만에 초고해상도 카드뉴스, 웹 리치 텍스트, 편집형 PPTX, 60fps 모션 비디오를 완벽 컴파일.',
-    primaryCta: '웹 스튜디오 체험하기 (설치 불필요)',
-    secondaryCta: '36가지 디자인 시스템 보기',
-    quickInstall: 'npm i -g aimake-studio',
+      '링크, 메모, 아이디어를 한 편의 원고로 모아 소셜 카드, 프레젠테이션, 짧은 영상으로 만들어 보세요. 브라우저에서 시작하고 Mac 앱에서 로컬 편집을 이어갈 수 있습니다.',
+    primaryCta: '웹 스튜디오 열기',
+    downloadCta: 'macOS용 다운로드',
     cliCopyNotice: '명령어가 클립보드에 복사되었습니다',
-    stageCaption: '결정론적 레이아웃 컴파일러 · 탭을 눌러 매체별 렌더링 결과를 확인하세요',
+    heroSample: {
+      title: '27B 모델이 5.9 GB에 들어갈까?',
+      details: '3:4 소셜 카드 4장',
+      action: '이 예제로 시작하기',
+      coverAlt: '파란 적층 유리로 모델 압축을 표현한 중국어 표지',
+      checklistAlt: '세 모델의 벤치마크를 비교하는 중국어 카드',
+    },
     flywheelHeading: '4단계 크리에이티브 플라이휠: 지식 정리부터 멀티 플랫폼 배포까지',
     flywheelSub:
       '원문 수집부터 Karpathy 방식의 LLM 위키 구조화, 5종 네이티브 컴파일, 멀티 플랫폼 동시 발행까지 100% 로컬 프라이버시 환경에서 실행.',
@@ -1189,21 +1207,6 @@ function sharedSiteCss(): string {
       background: rgba(247, 245, 240, 0.88);
       border-bottom-color: var(--border);
     }
-    [data-theme="light"] .hero h1 {
-      background: linear-gradient(180deg, #18181b 30%, #27272a 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    [data-theme="light"] .hero {
-      background-image:
-        radial-gradient(ellipse 70% 45% at 50% -8%, rgba(0, 113, 227, 0.04), transparent 70%),
-        radial-gradient(circle 500px at 85% 15%, rgba(20, 20, 19, 0.03), transparent 60%);
-    }
-    [data-theme="light"] .hero-badge-pill {
-      background: #ecfdf5;
-      border-color: #a7f3d0;
-      color: #047857;
-    }
     [data-theme="light"] .btn-secondary {
       background: #ffffff;
       color: #141413;
@@ -1213,16 +1216,6 @@ function sharedSiteCss(): string {
     [data-theme="light"] .btn-secondary:hover {
       background: #fdfdfc;
       border-color: var(--cobalt);
-    }
-    [data-theme="light"] .quick-cli-pill {
-      background: #ffffff;
-      border-color: var(--border-strong);
-      color: var(--cobalt);
-    }
-    [data-theme="light"] .spec-pill {
-      background: #ffffff;
-      border-color: var(--border);
-      color: var(--muted);
     }
     [data-theme="light"] .bento-card,
     [data-theme="light"] .feature-card,
@@ -1241,34 +1234,6 @@ function sharedSiteCss(): string {
     [data-theme="light"] .bento-art {
       background: #eceae4;
     }
-    [data-theme="light"] .stage-shell {
-      background: #0f1118;
-      border-color: rgba(0, 0, 0, 0.14);
-      box-shadow: 0 20px 48px rgba(15, 23, 42, 0.16);
-    }
-    [data-theme="light"] .stage-bar {
-      background: #141822;
-      border-bottom-color: rgba(255, 255, 255, 0.08);
-    }
-    [data-theme="light"] .stage-foot {
-      background: #141822;
-      border-top-color: rgba(255, 255, 255, 0.08);
-      color: #94a3b8;
-    }
-    [data-theme="light"] .stage-viewport {
-      background: #07080c;
-    }
-    [data-theme="light"] .stage-shell .stage-tab {
-      color: #94a3b8;
-    }
-    [data-theme="light"] .stage-shell .stage-tab:hover {
-      color: #ffffff;
-    }
-    [data-theme="light"] .stage-shell .stage-tab.active {
-      background: rgba(255, 255, 255, 0.16);
-      color: #ffffff;
-      border-color: rgba(255, 255, 255, 0.2);
-    }
     [data-theme="light"] .nav-pill-highlight {
       color: #0071e3 !important;
       background: #eff6ff;
@@ -1284,7 +1249,6 @@ function sharedSiteCss(): string {
       background: #eff6ff;
       border-color: #bfdbfe;
     }
-    [data-theme="light"] .work-card,
     [data-theme="light"] .tpl-card,
     [data-theme="light"] .family-card,
     [data-theme="light"] .info-panel {
@@ -1300,7 +1264,6 @@ function sharedSiteCss(): string {
       border-color: #a7f3d0;
     }
     [data-theme="light"] .stage-foot-badge { color: #047857; }
-    [data-theme="light"] .stage-shell .stage-foot-badge { color: #34d399; }
     [data-theme="light"] .fmt-tag {
       background: #f5f4ef;
       border-color: rgba(20, 20, 19, 0.1);
@@ -1317,79 +1280,6 @@ function sharedSiteCss(): string {
     [data-theme="light"] .aspect-9-16 { background: #eff6ff; color: #0284c7; border-color: #bae6fd; }
     [data-theme="light"] .aspect-1-1 { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
     [data-theme="light"] .aspect-flow { background: #fdf2f8; color: #be185d; border-color: #fbcfe8; }
-    [data-theme="light"] .work-preview-bento {
-      background: radial-gradient(circle at 80% 10%, rgba(0, 113, 227, 0.08), transparent 60%), #f8f7f4;
-      color: #0f172a;
-      border-color: rgba(20, 20, 19, 0.12);
-    }
-    [data-theme="light"] .wp-bento-tile {
-      background: #ffffff;
-      border: 1px solid rgba(20, 20, 19, 0.1);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-    [data-theme="light"] .wp-bento-tile strong {
-      color: #0f172a !important;
-    }
-    [data-theme="light"] .work-preview-linear {
-      background: radial-gradient(circle at 80% 0%, rgba(0, 113, 227, 0.08), transparent 60%), #f8fafc;
-      color: #0f172a;
-      border-color: rgba(20, 20, 19, 0.12);
-    }
-    [data-theme="light"] .work-preview-linear .wp-headline {
-      color: #0f172a;
-    }
-    [data-theme="light"] .work-preview-linear .wp-chip {
-      background: #ffffff;
-      border-color: rgba(20, 20, 19, 0.12);
-      color: #334155;
-    }
-    [data-theme="light"] .work-preview-wechat {
-      background: linear-gradient(135deg, #f8fafc 0%, #edf2f7 100%);
-      color: #0f172a;
-      border-color: rgba(20, 20, 19, 0.12);
-    }
-    [data-theme="light"] .work-preview-wechat .wp-headline {
-      color: #0f172a;
-    }
-    [data-theme="light"] .work-preview-wechat .wp-chip {
-      background: #ffffff;
-      border-color: rgba(20, 20, 19, 0.12);
-      color: #334155;
-    }
-    [data-theme="light"] .work-preview-video {
-      background: linear-gradient(160deg, #f0f7ff 0%, #e0f2fe 100%);
-      color: #0f172a;
-      border-color: rgba(0, 113, 227, 0.2);
-    }
-    [data-theme="light"] .work-preview-video .wp-headline {
-      color: #0f172a;
-    }
-    [data-theme="light"] .work-preview-video .wp-track {
-      color: #64748b;
-    }
-    [data-theme="light"] .work-preview-video .wp-track-bar {
-      background: rgba(0, 113, 227, 0.1);
-    }
-    [data-theme="light"] .work-btn,
-    [data-theme="light"] .work-btn-sub {
-      background: #f5f4ef;
-      color: #141413;
-      border-color: var(--border-strong);
-    }
-    [data-theme="light"] .work-btn-sub:hover {
-      background: #eae8e1;
-      color: #000;
-    }
-    [data-theme="light"] .work-btn-main {
-      background: #18181b;
-      color: #ffffff;
-      border-color: #18181b;
-    }
-    [data-theme="light"] .deliverables-badge {
-      background: #ffffff;
-      border-color: var(--border);
-      color: #334155;
-    }
     [data-theme="light"] .bento-badge {
       background: #eff6ff;
       color: #0284c7;
@@ -1764,32 +1654,22 @@ function sharedSiteCss(): string {
 
     /* Hero */
     .hero {
-      padding: 84px 0 72px;
+      --hero-accent: #aec8ff;
+      padding: clamp(47px, 6vw, 88px) 0 clamp(43px, 5vw, 76px);
       border-bottom: var(--hairline-dark);
-      position: relative;
-      background-color: var(--bg-obsidian-deep);
-      background-image:
-        radial-gradient(ellipse 70% 45% at 50% -8%, rgba(0, 113, 227, 0.08), transparent 70%),
-        radial-gradient(circle 600px at 85% 15%, rgba(16, 185, 129, 0.035), transparent 60%);
+      background: var(--bg);
     }
-    .hero-split { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 44px; align-items: center; }
-    @media (max-width: 1080px) { .logo-sub { display: none; } }
-    @media (max-width: 980px) { .hero-split { grid-template-columns: 1fr; } }
-    .hero-badge-pill {
-      display: inline-flex;
+    [data-theme="light"] .hero { --hero-accent: #284a9f; }
+    .hero-split {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: clamp(32px, 5.5vw, 86px);
       align-items: center;
-      gap: 7px;
-      padding: 4px 12px;
-      border-radius: 999px;
-      background: var(--am-emerald-soft);
-      border: 1px solid rgba(16, 185, 129, 0.28);
-      color: var(--am-emerald);
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: var(--tracking-wide);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      margin-bottom: 18px;
+    }
+    .hero-split > :only-child { grid-column: 1 / -1; }
+    @media (max-width: 1080px) { .logo-sub { display: none; } }
+    @media (max-width: 860px) {
+      .hero-split { grid-template-columns: minmax(0, 1fr); }
     }
     .pulse-dot {
       width: 7px;
@@ -1804,63 +1684,67 @@ function sharedSiteCss(): string {
       50% { opacity: 1; transform: scale(1.05); }
     }
     .hero-headline {
-      margin: 0 0 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .hero-headline-main {
+      margin: 0 0 22px;
       font-family: var(--font-sans);
-      font-feature-settings: var(--font-features-base);
-      font-size: clamp(32px, 4.3vw, 54px);
-      line-height: 1.15;
-      letter-spacing: var(--tracking-tighter);
-      font-weight: 800;
-      color: #ffffff;
-      background: linear-gradient(180deg, #ffffff 40%, rgba(255, 255, 255, 0.82) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      display: block;
+      font-size: clamp(42px, 4.65vw, 66px);
+      line-height: 1.1;
+      letter-spacing: -0.045em;
+      font-weight: 770;
+      color: var(--ink);
+      overflow-wrap: anywhere;
     }
-    .hero-headline-accent {
-      font-family: var(--font-sans);
-      font-feature-settings: var(--font-features-base);
-      font-size: clamp(28px, 3.8vw, 46px);
-      line-height: 1.18;
-      letter-spacing: -0.03em;
-      font-weight: 800;
-      background: linear-gradient(135deg, #0071e3 0%, #38bdf8 55%, #10b981 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      display: block;
-    }
-    [data-theme="light"] .hero-headline-main {
-      color: #18181b;
-      background: linear-gradient(180deg, #18181b 40%, #27272a 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    [data-theme="light"] .hero-headline-accent {
-      background: linear-gradient(135deg, #0071e3 0%, #0284c7 60%, #059669 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
+    .hero-headline span { display: block; text-wrap: balance; }
+    .hero-headline-accent { color: var(--hero-accent); }
     .hero p.lead {
-      font-size: 15.5px;
+      font-size: clamp(15px, 1.28vw, 17px);
       color: var(--muted);
-      margin: 0 0 24px;
-      max-width: 620px;
-      line-height: 1.68;
-      letter-spacing: var(--tracking-tight);
+      margin: 0 0 27px;
+      max-width: 31em;
+      line-height: 1.72;
     }
-    .hero-cta-group {
+    .hero-cta-group { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .hero-cta-group .btn-primary {
+      min-width: 0;
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg) !important;
+    }
+    .hero-cta-group .btn-primary:hover { opacity: 0.86; }
+    .hero-cta-group .btn-secondary { box-shadow: none; }
+    .hero-sample { min-width: 0; margin: 0; }
+    .hero-sample-art {
+      display: grid;
+      grid-template-columns: minmax(0, 1.16fr) minmax(0, 0.84fr);
+      align-items: center;
+      padding: clamp(26px, 3vw, 45px) clamp(25px, 4.4vw, 68px);
+      border-radius: 22px;
+      border: 1px solid rgba(67, 95, 146, 0.16);
+      background: radial-gradient(ellipse at 65% 24%, #ccd9f6, #c2cfe7 62%, #a8b7d4);
+    }
+    .hero-sample-art img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 5px;
+      box-shadow: 0 10px 24px rgba(29, 42, 72, 0.25), 0 1px 4px rgba(29, 42, 72, 0.12);
+    }
+    .hero-sample-cover { z-index: 1; transform: rotate(-5deg); }
+    .hero-sample-checklist { transform: translate(-5%, 5%) rotate(7deg); }
+    .hero-sample figcaption {
       display: flex;
-      flex-direction: column;
-      gap: 12px;
-      margin-bottom: 22px;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 14px 0 0;
+      color: var(--muted);
+      font-size: 13px;
     }
-    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .hero-cli-row { display: flex; align-items: center; }
+    .hero-sample figcaption strong { color: var(--ink); font-size: 14px; }
+    .hero-sample-details { display: inline-flex; gap: 4px 10px; flex-wrap: wrap; align-items: baseline; }
+    .hero-sample-link { color: var(--hero-accent); text-decoration: underline; text-underline-offset: 4px; font-weight: 650; }
+    .hero-sample-link:hover { text-decoration-thickness: 2px; }
+
     .btn-primary {
       display: inline-flex;
       align-items: center;
@@ -1930,159 +1814,6 @@ function sharedSiteCss(): string {
       box-shadow: var(--inset-highlight-strong), 0 6px 20px rgba(0, 0, 0, 0.25);
     }
     .btn-secondary:active { transform: var(--press-scale); }
-    .quick-cli-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      height: 38px;
-      background: rgba(14, 16, 23, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      border-radius: 8px;
-      padding: 0 13px;
-      font-family: var(--mono);
-      font-size: 12px;
-      color: #93c5fd;
-      cursor: pointer;
-      transition: all var(--duration-fast) var(--ease-spring);
-      box-sizing: border-box;
-      white-space: nowrap;
-    }
-    .quick-cli-pill:hover {
-      border-color: var(--am-blue-hairline);
-      color: #fff;
-      background: rgba(21, 24, 33, 0.95);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 14px -2px rgba(0, 113, 227, 0.25);
-    }
-    .cli-prompt-symbol { color: var(--am-emerald); font-weight: 700; }
-    .cli-copy-hint {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 11px;
-      color: var(--muted);
-      padding: 2px 6px;
-      background: rgba(255, 255, 255, 0.06);
-      border-radius: 4px;
-      margin-left: 6px;
-    }
-    .deliverables-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 14px; }
-    .deliverables-label { font-size: 11.5px; font-weight: 600; color: var(--dim); margin-right: 2px; }
-    .deliverables-badge {
-      display: inline-flex;
-      align-items: center;
-      background: var(--surface);
-      border: var(--hairline-dark);
-      box-shadow: var(--inset-highlight);
-      padding: 3px 9px;
-      border-radius: 6px;
-      font-family: var(--mono);
-      font-feature-settings: var(--font-features-numbers);
-      font-size: 11px;
-      color: var(--ink);
-      backdrop-filter: blur(8px);
-    }
-    .badge-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      display: inline-block;
-      margin-right: 6px;
-      flex-shrink: 0;
-    }
-    .spec-strip { display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--mono); font-size: 11px; color: #cbd5e1; }
-    .spec-pill {
-      background: var(--surface);
-      border: var(--hairline-dark);
-      padding: 5px 11px;
-      border-radius: 6px;
-      backdrop-filter: blur(8px);
-    }
-
-    /* Hero Stage */
-    .stage-shell {
-      background: #08090e;
-      border: var(--hairline-dark);
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: var(--shadow-stage);
-    }
-    .stage-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 9px 14px;
-      background: #0f1118;
-      border-bottom: var(--hairline-dark);
-      box-shadow: var(--inset-highlight);
-      flex-wrap: nowrap;
-    }
-    .stage-mac-dots { display: flex; gap: 7px; align-items: center; flex-shrink: 0; }
-    .stage-mac-dot { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 1px 1px rgba(0,0,0,0.35); }
-    .stage-tabs {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      overflow-x: auto;
-      white-space: nowrap;
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
-      padding: 2.5px;
-      background: rgba(0, 0, 0, 0.4);
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.06);
-    }
-    .stage-tabs::-webkit-scrollbar { display: none; }
-    .stage-tab {
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--muted);
-      font-family: var(--sans);
-      font-size: 11.5px;
-      font-weight: 500;
-      padding: 4px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-      transition: all var(--duration-fast) var(--ease-spring);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .stage-tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
-    .stage-tab.active {
-      background: rgba(255, 255, 255, 0.12);
-      color: #fff;
-      border-color: rgba(255, 255, 255, 0.14);
-      font-weight: 600;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), var(--inset-highlight);
-    }
-    .stage-viewport {
-      height: 490px;
-      background: #07080c;
-      position: relative;
-      overflow: hidden;
-    }
-    .stage-viewport iframe { width: 100%; height: 100%; border: none; display: block; }
-    .stage-foot {
-      padding: 9px 14px;
-      font-family: var(--mono);
-      font-feature-settings: var(--font-features-numbers);
-      font-size: 11px;
-      color: var(--muted);
-      border-top: var(--hairline-dark);
-      background: #0f1118;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      white-space: nowrap;
-    }
-    .stage-foot > span:first-child {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      min-width: 0;
-    }
     .stage-foot-badge {
       display: inline-flex;
       align-items: center;
@@ -2090,426 +1821,6 @@ function sharedSiteCss(): string {
       color: var(--am-emerald);
       font-size: 10.5px;
       flex-shrink: 0;
-    }
-
-    /* Hero Stage Slides (High-DPI Vector Masterpieces) */
-    .hero-stage-slide {
-      position: absolute;
-      inset: 0;
-      opacity: 0;
-      pointer-events: none;
-      transform: scale(0.985);
-      transition: opacity 220ms var(--ease-spring), transform 220ms var(--ease-spring);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-sizing: border-box;
-      padding: 24px;
-    }
-    .hero-stage-slide.active {
-      opacity: 1;
-      pointer-events: auto;
-      transform: scale(1);
-    }
-    .stage-remix-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 5px 12px;
-      border-radius: 6px;
-      background: #18181b;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: #ffffff !important;
-      font-size: 11.5px;
-      font-weight: 600;
-      text-decoration: none;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), var(--inset-highlight);
-      transition: all var(--duration-fast) var(--ease-spring);
-      white-space: nowrap;
-    }
-    .stage-remix-btn:hover {
-      background: #27272a;
-      border-color: rgba(255, 255, 255, 0.32);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    }
-    .stage-remix-btn-dark {
-      background: #18181b;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: #ffffff !important;
-    }
-    .stage-remix-btn-dark:hover {
-      background: #27272a;
-      border-color: rgba(255, 255, 255, 0.32);
-    }
-    .hss-foot-action {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-top: 12px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 11.5px;
-      color: #94a3b8;
-    }
-
-    /* Masterpiece 1: Apple Keynote Bento */
-    .hss-bento {
-      background: radial-gradient(circle at 85% 15%, rgba(0, 113, 227, 0.18), transparent 60%),
-                  radial-gradient(circle at 15% 90%, rgba(16, 185, 129, 0.12), transparent 50%),
-                  #080a12;
-      color: #f8fafc;
-      justify-content: space-between;
-    }
-    .hss-bento-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-family: var(--mono);
-      font-size: 11px;
-      color: #94a3b8;
-      letter-spacing: 0.05em;
-    }
-    .hss-bento-title {
-      font-size: clamp(19px, 2.3vw, 24px);
-      font-weight: 700;
-      letter-spacing: -0.025em;
-      margin: 10px 0 14px;
-      color: #ffffff;
-      line-height: 1.3;
-    }
-    .hss-bento-flow {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 9px;
-      font-size: 11.5px;
-      font-family: var(--mono);
-      margin-bottom: 16px;
-      overflow-x: auto;
-    }
-    .hss-bento-node {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(0, 113, 227, 0.15);
-      border: 1px solid rgba(0, 113, 227, 0.35);
-      color: #60a5fa;
-      padding: 5px 10px;
-      border-radius: 6px;
-      white-space: nowrap;
-      font-weight: 500;
-    }
-    .hss-bento-node-icon {
-      width: 14px;
-      height: 14px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .hss-bento-arrow { color: #64748b; font-weight: bold; font-size: 13px; }
-    .hss-bento-metrics {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .hss-bento-tile {
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 16px 18px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      position: relative;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-    .hss-bento-val {
-      font-size: clamp(36px, 4.2vw, 58px);
-      font-weight: 800;
-      font-family: var(--mono);
-      font-feature-settings: var(--font-features-numbers);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.04em;
-      line-height: 1.05;
-      margin-bottom: 6px;
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-    }
-    .hss-bento-label {
-      font-size: 12px;
-      font-weight: 600;
-      color: #e2e8f0;
-      margin-bottom: 2px;
-    }
-    .hss-bento-sub {
-      font-size: 10.5px;
-      font-family: var(--mono);
-      color: #94a3b8;
-    }
-
-    /* Masterpiece 2: Swiss Grid (Cream / Crimson / Black) */
-    .hss-swiss {
-      background: #faf8f2;
-      color: #0f172a;
-      justify-content: space-between;
-      border-top: 5px solid #e11d48;
-      background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
-      background-size: 18px 18px;
-    }
-    .hss-swiss .hss-foot-action {
-      border-top-color: rgba(15, 23, 42, 0.12);
-      color: #475569;
-    }
-    .hss-swiss-grid-wrap {
-      display: grid;
-      grid-template-columns: 88px 1fr;
-      gap: 20px;
-      height: 100%;
-    }
-    .hss-swiss-num-col {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      border-right: 2px solid #0f172a;
-      padding-right: 14px;
-    }
-    .hss-swiss-num {
-      font-size: 72px;
-      font-weight: 900;
-      line-height: 0.85;
-      color: #e11d48;
-      font-family: var(--sans);
-      letter-spacing: -0.06em;
-    }
-    .hss-swiss-vert-tag {
-      writing-mode: vertical-rl;
-      font-family: var(--mono);
-      font-size: 9.5px;
-      letter-spacing: 0.15em;
-      color: #64748b;
-      font-weight: 700;
-      text-transform: uppercase;
-      transform: rotate(180deg);
-    }
-    .hss-swiss-main {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .hss-swiss-title {
-      font-size: clamp(19px, 2.3vw, 24px);
-      font-weight: 800;
-      color: #0f172a;
-      letter-spacing: -0.03em;
-      line-height: 1.25;
-      margin: 0 0 12px;
-    }
-    .hss-swiss-table {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      background: #ffffff;
-      padding: 14px;
-      border-radius: 8px;
-      border: 1.5px solid #0f172a;
-      box-shadow: 3px 3px 0 #0f172a;
-    }
-    .hss-swiss-cell { font-size: 11.5px; line-height: 1.5; color: #334155; }
-    .hss-swiss-cell strong { color: #0f172a; display: block; font-size: 13px; font-weight: 700; }
-
-    /* Masterpiece 3: Linear Geek Dark (IDE + Compiled Split) */
-    .hss-linear {
-      background: #090b11;
-      color: #f1f5f9;
-      justify-content: space-between;
-    }
-    .hss-linear-split {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      flex: 1;
-      margin-bottom: 12px;
-      min-height: 0;
-    }
-    .hss-code-win {
-      background: #0d1017;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 12px 14px;
-      font-family: var(--mono);
-      font-size: 11px;
-      line-height: 1.6;
-      color: #94a3b8;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .hss-code-win-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding-bottom: 8px;
-      margin-bottom: 8px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-      font-size: 10.5px;
-      color: #64748b;
-    }
-    .hss-code-win .kw { color: #f472b6; }
-    .hss-code-win .str { color: #34d399; }
-    .hss-code-win .prop { color: #38bdf8; }
-    .hss-code-win .heading { color: #fbbf24; font-weight: bold; }
-    .hss-preview-win {
-      background: radial-gradient(circle at 75% 25%, rgba(105, 81, 255, 0.25), transparent 70%), #111422;
-      border: 1px solid rgba(105, 81, 255, 0.35);
-      border-radius: 10px;
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    }
-    .hss-preview-card-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 11.5px;
-      padding: 6px 10px;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    /* Masterpiece 4: WeChat In-Depth Editorial (Phone Mockup) */
-    .hss-wechat {
-      background: #090b12;
-      color: #f3f4f6;
-      justify-content: space-between;
-    }
-    .hss-phone-frame {
-      max-width: 440px;
-      width: 100%;
-      margin: 0 auto;
-      background: #11131d;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 18px;
-      padding: 14px 18px;
-      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      margin-bottom: 12px;
-      position: relative;
-    }
-    .hss-phone-island {
-      width: 80px;
-      height: 18px;
-      background: #000000;
-      border-radius: 10px;
-      margin: 0 auto 10px;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      padding: 0 6px;
-    }
-    .hss-phone-island-cam {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #1e1b4b;
-      border: 1px solid #312e81;
-    }
-    .hss-quote-callout {
-      border-left: 3px solid #f59e0b;
-      padding: 8px 12px;
-      background: rgba(245, 158, 11, 0.08);
-      border-radius: 0 6px 6px 0;
-      font-size: 12px;
-      line-height: 1.6;
-      color: #fde68a;
-      font-style: italic;
-      margin: 8px 0;
-    }
-    .hss-wechat-stats {
-      display: flex;
-      gap: 12px;
-      font-family: var(--mono);
-      font-size: 11px;
-      color: #94a3b8;
-      padding-top: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    /* Masterpiece 5: Cinema 9:16 Video + CapCut 4-Track Timeline */
-    .hss-video {
-      background: #080910;
-      color: #f8fafc;
-      justify-content: space-between;
-    }
-    .hss-video-top {
-      display: flex;
-      gap: 18px;
-      align-items: center;
-      flex: 1;
-      margin-bottom: 12px;
-      min-height: 0;
-    }
-    .hss-video-canvas {
-      width: 124px;
-      height: 196px;
-      background: linear-gradient(180deg, #1e1b4b 0%, #0c0e17 100%);
-      border: 1px solid rgba(167, 139, 250, 0.45);
-      border-radius: 12px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 10px;
-      position: relative;
-      overflow: hidden;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
-      flex-shrink: 0;
-    }
-    .hss-video-eq-wrap {
-      display: flex;
-      align-items: flex-end;
-      gap: 3px;
-      height: 24px;
-      justify-content: center;
-      margin: 4px 0;
-    }
-    .hss-eq-bar {
-      width: 3px;
-      border-radius: 1.5px;
-      background: #38bdf8;
-      animation: hss-eq-bounce 1s ease-in-out infinite alternate;
-    }
-    .hss-eq-bar:nth-child(1) { height: 8px; animation-delay: 0.1s; }
-    .hss-eq-bar:nth-child(2) { height: 16px; animation-delay: 0.25s; }
-    .hss-eq-bar:nth-child(3) { height: 22px; animation-delay: 0.4s; }
-    .hss-eq-bar:nth-child(4) { height: 12px; animation-delay: 0.15s; }
-    .hss-eq-bar:nth-child(5) { height: 18px; animation-delay: 0.3s; }
-    .hss-eq-bar:nth-child(6) { height: 24px; animation-delay: 0.5s; }
-    .hss-eq-bar:nth-child(7) { height: 14px; animation-delay: 0.2s; }
-    .hss-eq-bar:nth-child(8) { height: 9px; animation-delay: 0.35s; }
-    @keyframes hss-eq-bounce {
-      0% { transform: scaleY(0.35); }
-      100% { transform: scaleY(1); }
-    }
-    .hss-timeline-box {
-      flex: 1;
-      background: #0d0f18;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
     }
 
     /* Sections */
@@ -2970,381 +2281,30 @@ function sharedSiteCss(): string {
       font-weight: 600;
     }
 
-    /* Multimodal Works Section */
-    .works-section { padding: 76px 0 64px; border-bottom: var(--hairline-dark); }
+    /* Featured works */
     .works-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 20px;
-      margin-top: 26px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(20px, 3vw, 43px);
     }
-    @media (max-width: 1200px) { .works-grid { grid-template-columns: repeat(2, 1fr); } }
-    @media (max-width: 680px) { .works-grid { grid-template-columns: 1fr; } }
-    .work-card {
-      background: var(--bg-obsidian-surface);
-      border: var(--hairline-dark);
-      border-radius: 16px;
-      padding: 18px 20px 20px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 14px;
-      backdrop-filter: blur(20px);
-      box-shadow: var(--shadow-obsidian-card);
-      transition: transform var(--duration-normal) var(--ease-spring),
-                  border-color var(--duration-normal) ease,
-                  box-shadow var(--duration-normal) ease;
-    }
-    .work-card:hover {
-      transform: translateY(-2.5px);
-      border-color: var(--hairline-dark-hover);
-      box-shadow: var(--shadow-obsidian-hover);
-    }
-    .work-preview {
-      height: 184px;
-      border-radius: 12px;
-      padding: 16px 18px;
-      margin-bottom: 14px;
-      position: relative;
-      overflow: hidden;
-      border: var(--hairline-dark);
-      box-shadow: var(--inset-highlight);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transition: transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-fast) var(--ease-spring);
-    }
-    .work-card:hover .work-preview {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(105, 81, 255, 0.4);
-    }
-    .work-preview-swiss {
-      background: #faf8f2;
-      color: #111111;
-      background-image: radial-gradient(rgba(17,17,17,0.12) 1px, transparent 1px);
-      background-size: 16px 16px;
-    }
-    .work-preview-swiss::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 4px;
-      background: #e11d48;
-    }
-    .wp-swiss-specs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4px;
-      background: #ffffff;
-      border: 1px solid #111111;
-      padding: 6px 8px;
-      border-radius: 4px;
-      font-size: 9.5px;
-      line-height: 1.35;
-      color: #334155;
-    }
-    .wp-swiss-specs strong { color: #111111; display: block; font-size: 10.5px; }
-    .work-preview-linear {
-      background: radial-gradient(circle at 80% 0%, rgba(105,81,255,0.32), transparent 60%), #0a0d14;
-      color: #f8fafc;
-    }
-    .wp-linear-flow {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-family: var(--mono);
-      font-size: 9.5px;
-      padding: 4px 6px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 5px;
-    }
-    .wp-linear-node {
-      background: rgba(0, 113, 227, 0.22);
-      border: 1px solid rgba(0, 113, 227, 0.4);
-      color: #60a5fa;
-      padding: 2px 6px;
-      border-radius: 4px;
-    }
-    .work-preview-bento {
-      background: radial-gradient(circle at 80% 10%, rgba(0, 113, 227, 0.16), transparent 60%), #0c0e16;
-      color: #f8fafc;
-    }
-    .wp-bento-mini-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 6px;
-      margin-top: 4px;
-    }
-    .wp-bento-tile {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 6px;
-      padding: 5px 6px;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .work-preview-wechat {
-      background: linear-gradient(135deg, #141720 0%, #0d1017 100%);
-      color: #f1f5f9;
-    }
-    .wp-wechat-quote-bar {
-      border-left: 2px solid #f59e0b;
-      padding: 4px 8px;
-      background: rgba(245, 158, 11, 0.08);
-      font-size: 10.5px;
-      line-height: 1.45;
-      color: #fde68a;
-      font-style: italic;
-      border-radius: 0 4px 4px 0;
-      margin: 4px 0;
-    }
-    .work-preview-video {
-      background: linear-gradient(160deg, #161028 0%, #090b12 100%);
-      color: #f8fafc;
-    }
-    .work-preview-zukai {
-      background: #f0f7fc;
-      color: #0369a1;
-      border: 1px solid rgba(2, 132, 199, 0.2);
-    }
-    .wp-zukai-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4px;
-      margin-top: 4px;
-    }
-    .wp-zukai-cell {
-      background: #ffffff;
-      border: 1px solid rgba(2, 132, 199, 0.18);
-      border-radius: 5px;
-      padding: 4px 6px;
-      font-size: 9.5px;
-      line-height: 1.3;
-    }
-    .work-preview-linkedin {
-      background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
-      color: #0f172a;
-    }
-    .wp-linkedin-steps {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      margin: 4px 0;
-    }
-    .wp-linkedin-step-item {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 9.5px;
-      color: #334155;
-      font-family: var(--mono);
-      background: rgba(29, 78, 216, 0.06);
-      padding: 3px 6px;
-      border-radius: 4px;
-    }
-    .work-preview-riso {
-      background: #f4efe6;
-      color: #1d4ed8;
-      background-image: radial-gradient(rgba(29, 78, 216, 0.15) 1px, transparent 1px);
-      background-size: 12px 12px;
-    }
-    .wp-eyebrow {
-      font-family: var(--mono);
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      opacity: 0.8;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .wp-headline {
-      font-size: 13.5px;
-      font-weight: 800;
-      line-height: 1.25;
-      letter-spacing: var(--tracking-tight);
-    }
-    .wp-chips {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      font-family: var(--mono);
-      font-size: 9.5px;
-    }
-    .wp-chip {
-      padding: 2px 7px;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-    .wp-chip-light {
-      padding: 2px 7px;
-      border-radius: 4px;
-      background: rgba(15, 23, 42, 0.06);
-      border: 1px solid rgba(15, 23, 42, 0.12);
-      color: #1e293b;
-    }
-    .wp-timeline { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
-    .wp-track { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 8.5px; color: #94a3b8; }
-    .wp-track-bar { height: 7px; border-radius: 3px; flex: 1; background: rgba(255, 255, 255, 0.08); overflow: hidden; display: flex; gap: 3px; }
-    .radar-cta-btn { height: 30px; padding: 0 11px; font-size: 11.5px; border-radius: 7px; flex-shrink: 0; white-space: nowrap; }
-    .micro-pill-accent { background: var(--pill-bg); border-color: var(--pill-border); color: var(--pill-ink); font-weight: 600; }
-    .micro-pill-ok { background: var(--am-emerald-soft); border-color: rgba(16, 185, 129, 0.3); color: #6ee7b7; font-weight: 600; }
-    [data-theme="light"] .micro-pill-ok { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
-    .work-card-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .work-aspect-tag {
-      font-family: var(--mono);
-      font-feature-settings: var(--font-features-numbers);
-      font-size: 10.5px;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 999px;
-      border: var(--hairline-dark);
-      color: var(--ink-secondary);
-      backdrop-filter: blur(8px);
-      box-shadow: var(--inset-highlight);
-      white-space: nowrap;
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .work-format-tag {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      padding: 3px 8px;
-      border-radius: 5px;
-      background: rgba(127, 127, 127, 0.08);
-      border: var(--hairline-dark);
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .work-title {
-      font-size: 15.5px;
-      font-weight: 700;
-      line-height: 1.42;
-      margin: 0 0 8px;
-      color: var(--ink);
-      letter-spacing: var(--tracking-tight);
-    }
-    .work-desc {
-      font-size: 13px;
-      color: var(--muted);
-      line-height: 1.58;
-      margin: 0;
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .work-foot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding-top: 13px;
-      border-top: var(--hairline-dark);
-      font-size: 12px;
-      flex-wrap: nowrap;
-    }
-    .work-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      color: var(--dim);
-      font-family: var(--mono);
-      font-feature-settings: var(--font-features-numbers);
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .work-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 8px;
-      background: var(--surface-elevated);
-      border: var(--hairline-dark-strong);
+    @media (max-width: 800px) { .works-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 550px) { .works-grid { grid-template-columns: minmax(0, 1fr); } }
+    .featured-work {
+      display: block;
       color: var(--ink);
       text-decoration: none;
-      white-space: nowrap;
-      flex-shrink: 0;
-      box-shadow: var(--inset-highlight);
-      transition: all var(--duration-fast) var(--ease-spring);
     }
-    .work-btn:hover {
-      background: #18181b;
-      border-color: rgba(255, 255, 255, 0.28);
-      color: #fff;
-      transform: translateY(-1px);
-      box-shadow: var(--inset-highlight-button), 0 4px 12px rgba(0, 0, 0, 0.35);
+    .featured-work img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      display: block;
+      object-fit: contain;
+      margin-bottom: 15px;
     }
-    .work-btn:active { transform: var(--press-scale); }
-    .work-btn-main {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px 13px;
-      border-radius: 8px;
-      background: #18181b;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      color: #ffffff;
-      text-decoration: none;
-      white-space: nowrap;
-      box-shadow: var(--inset-highlight-button), 0 2px 8px rgba(0, 0, 0, 0.35);
-      transition: all var(--duration-fast) var(--ease-spring);
-    }
-    .work-btn-main:hover {
-      background: #27272a;
-      border-color: rgba(255, 255, 255, 0.32);
-      transform: translateY(-1px);
-      box-shadow: var(--inset-highlight-button), 0 4px 14px rgba(0, 0, 0, 0.45);
-    }
-    .work-btn-main:active { transform: var(--press-scale); }
-    .work-btn-sub {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 12px;
-      font-weight: 500;
-      padding: 6px 11px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.05);
-      border: var(--hairline-dark);
-      color: var(--ink-secondary);
-      text-decoration: none;
-      white-space: nowrap;
-      backdrop-filter: blur(8px);
-      box-shadow: var(--inset-highlight);
-      transition: all var(--duration-fast) var(--ease-spring);
-    }
-    .work-btn-sub:hover {
-      background: rgba(255, 255, 255, 0.09);
-      border-color: var(--hairline-dark-hover);
-      color: var(--ink);
-      transform: translateY(-1px);
-    }
-    .work-btn-sub:active { transform: var(--press-scale); }
+    .featured-work h3 { margin: 4px 0 7px; font-size: clamp(17px, 2vw, 21px); text-wrap: balance; }
+    .featured-work:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
+    .featured-work-meta { color: var(--muted); font-size: 13px; }
+    .featured-work p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
 
     /* Modern 4-Column Software Footer */
     footer {
@@ -3586,24 +2546,11 @@ function sharedSiteCss(): string {
 
     /* Responsive Overhaul */
     @media (max-width: 860px) {
-      .nav-links { display: none; }
+      .nav-links, .nav-actions .nav-cta-btn { display: none; }
       .mobile-nav-strip { display: block; }
       .logo-sub { display: none; }
-      .hero { padding: 48px 0 36px; }
-      .hero h1 { font-size: clamp(26px, 6.2vw, 38px); line-height: 1.22; }
-      .stage-mac-dots { display: none; }
-      .stage-tabs {
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-        flex-wrap: nowrap;
-      }
-      .stage-tabs::-webkit-scrollbar { display: none; }
-      .stage-tab { flex-shrink: 0; }
-      .stage-viewport { height: 400px; }
-      .stage-foot { flex-direction: column; align-items: flex-start; gap: 8px; }
-      .cta-row { flex-direction: column; align-items: stretch; }
-      .cta-row > * { width: 100%; justify-content: center; text-align: center; }
+      .hero-headline { font-size: clamp(36px, 7.2vw, 58px); }
+      .hero-sample { width: 100%; max-width: 600px; }
       .radar-api-banner { flex-direction: column; align-items: stretch; gap: 14px; }
     }
     .grid > *, .radar-grid > *, .pillars-grid > *, .family-grid > *, .works-grid > *, .bento-grid > * {
@@ -3624,7 +2571,6 @@ function sharedSiteCss(): string {
       .family-grid { grid-template-columns: minmax(0, 1fr); }
       .works-grid { grid-template-columns: minmax(0, 1fr); }
       .bento-grid { grid-template-columns: minmax(0, 1fr); }
-      .stage-viewport { height: 350px; }
     }
 
     /* Toast */
@@ -3679,10 +2625,10 @@ function toggleAimakeTheme() {
 </script>`;
 }
 
-export function renderBrandTokenSvg(size: number = 28): string {
+export function renderBrandTokenSvg(size = 28, withTile = true): string {
   const radius = Math.round(size * 0.23);
   return `<svg class="brand-token" width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Aimake Studio Logo" style="vertical-align:middle;display:inline-block;flex-shrink:0;">
-    <rect width="28" height="28" rx="${radius}" fill="#18181b" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+    ${withTile ? `<rect width="28" height="28" rx="${radius}" fill="#18181b" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>` : ''}
     <path d="M7 7.5L14.5 5.5C16.3 5 16 6.8 15.6 8.5L12.8 21.5C12.5 22.8 11.5 22.8 10.3 22.8H7C5.8 22.8 5.8 21.5 5.8 20.3V8.8C5.8 7.8 6.1 7.5 7 7.5Z" fill="#0071e3"/>
     <rect x="16.5" y="6.5" width="8" height="8" rx="2" fill="#10b981"/>
     <path d="M15.8 16H18.7C19.7 16 19.5 17.2 19.2 18.4L18.4 22.5C18.2 23.3 17.1 23.3 16 23.3H14.7C13.8 23.3 14 22.4 14.3 21.4L15.2 17.2C15.4 16 15.8 16 15.8 16Z" fill="#38bdf8"/>
@@ -3721,7 +2667,7 @@ function renderTopNav(lang: SiteLang, activeSuffix = ''): string {
         <a href="/${lang}/#templates">${esc(copy.navTemplates)}</a>
         <a href="/${lang}/#cli">${esc(copy.navCli)}</a>
         <a href="/${lang}/#ecosystem">${esc(copy.navEcosystem)}</a>
-        <a href="https://github.com/chicogong/aimake-creator/releases/tag/v2.0.0" target="_blank" rel="noopener">macOS</a>
+        <a href="${MACOS_RELEASE_URL}" target="_blank" rel="noopener">macOS</a>
       </div>
       <div class="nav-actions">
         <a href="/playground/" class="nav-cta-btn">
@@ -3765,7 +2711,7 @@ function renderTopNav(lang: SiteLang, activeSuffix = ''): string {
     <div class="mobile-nav-strip">
       <div class="container mobile-nav-scroll">
         <a href="/playground/" class="mobile-nav-pill-highlight">${esc(copy.navPlayground)}</a>
-        <a href="https://github.com/chicogong/aimake-creator/releases/tag/v2.0.0" target="_blank" rel="noopener">macOS</a>
+        <a href="${MACOS_RELEASE_URL}" target="_blank" rel="noopener">macOS</a>
         <a href="/${lang}/#radar">${esc(copy.navRadar)}</a>
         <a href="/${lang}/#flywheel">${esc(copy.navFlywheel)}</a>
         <a href="/${lang}/#templates">${esc(copy.navTemplates)}</a>
@@ -3799,18 +2745,12 @@ function renderLandingHtml(
   lang: SiteLang,
   templates: MarketplaceTemplateEntry[],
   packs: TemplatePack[],
-  canonicalUrl: string
+  canonicalUrl: string,
+  featuredWorks: FeaturedWork[]
 ): string {
   const copy = UI_COPY[lang];
   const langs: SiteLang[] = ['zh', 'en', 'ja', 'ko'];
-
-  const stagePresets: Array<{ label: string; tplId: string; stageKey: string }> = [
-    { label: '16:9 苹果发布会 · Bento', tplId: 'apple-bento-launch', stageKey: 'bento' },
-    { label: '3:4 小红书 · 瑞士网格', tplId: 'xhs-swiss-grid', stageKey: 'swiss' },
-    { label: '16:9 极客黑 · 架构演示', tplId: 'ppt-linear-dark', stageKey: 'linear' },
-    { label: '微信深度长文 · 流式', tplId: 'wechat-clean-editorial', stageKey: 'wechat' },
-    { label: '9:16 短视频 · 剪映工程', tplId: 'video-cinema-talk', stageKey: 'video' },
-  ];
+  const heroWork = featuredWorks.find((work) => work.key === 'bonsai_27b' && work.secondaryCoverUrl);
 
   const packsHtml = packs
     .map((p) => {
@@ -4048,283 +2988,20 @@ function renderLandingHtml(
       </div>`
     : '';
 
-  const multimodalWorks = [
-    {
-      id: 'work-next-craft',
-      sampleKey: 'next_craft',
-      aspect: '16:9',
-      format: '原生 OOXML .pptx',
-      platform: '苹果发布会',
-      template: 'apple-bento-launch',
-      title: '《Next Craft: 2026 工业美学与极简触觉交互》',
-      summary:
-        'Apple Keynote 级黑曜石 Bento 布局。从材质触感到系统级减法，58px 经典 Tabular 数字排布，直出微软原生可编辑 .pptx 演示稿。',
-      badge: '1920×1080 · 发布会 Bento',
-      tplId: 'apple-bento-launch',
-      previewHtml: `
-        <div class="work-preview work-preview-bento">
-          <div class="wp-eyebrow"><span style="color:#a5b4fc;">NEXT CRAFT · 16:9</span><span style="color:#38bdf8;">KEYNOTE BENTO</span></div>
-          <div class="wp-headline">Next Craft: 2026 工业美学与触觉交互</div>
-          <div class="wp-bento-mini-grid">
-            <div class="wp-bento-tile">
-              <span style="color:#94a3b8;font-size:9px;">极窄机身</span>
-              <strong style="font-size:13px;color:#34d399;">0.8 mm</strong>
-            </div>
-            <div class="wp-bento-tile">
-              <span style="color:#94a3b8;font-size:9px;">触觉回馈</span>
-              <strong style="font-size:13px;color:#38bdf8;">120 Hz</strong>
-            </div>
-            <div class="wp-bento-tile">
-              <span style="color:#94a3b8;font-size:9px;">留白比例</span>
-              <strong style="font-size:12px;color:#f59e0b;">1:1.618</strong>
-            </div>
-          </div>
-          <div class="wp-chips">
-            <span class="wp-chip">航空铝一体成型</span>
-            <span class="wp-chip" style="color:#38bdf8;">原生 .pptx 双击直编</span>
-          </div>
-        </div>`,
-    },
-    {
-      id: 'work-bauhaus-swiss',
-      sampleKey: 'bauhaus',
-      aspect: '3:4',
-      format: '3x Retina PNG',
-      platform: '小红书图文',
-      template: 'xhs-swiss-grid',
-      title: '《无印之物：包豪斯百年回响与触感设计哲学》',
-      summary:
-        '瑞士国际主义网格排版系统。1958 经典版式结构、温润纸质肌理与严谨数学留白，3x Retina 超清小红书图文卡片。',
-      badge: '3:4 · 瑞士国际网格',
-      tplId: 'xhs-swiss-grid',
-      previewHtml: `
-        <div class="work-preview work-preview-swiss">
-          <div class="wp-eyebrow"><span>SWISS GRID · 3:4</span><span style="color:#e11d48;font-weight:700;">01 / 04</span></div>
-          <div class="wp-headline">无印之物：包豪斯触感设计哲学</div>
-          <div class="wp-swiss-specs">
-            <div><strong>经典网格</strong>1958 严谨版面数学</div>
-            <div><strong>纯质纸张</strong>120g 书写触觉肌理</div>
-            <div><strong>裸脊锁线</strong>180° 完全平摊阅读</div>
-            <div><strong>少，但更好</strong>剔除多余浮夸修饰</div>
-          </div>
-          <div class="wp-chips">
-            <span class="wp-chip-light" style="color:#0f172a;font-weight:700;">CH-8001</span>
-            <span class="wp-chip-light" style="color:#e11d48;border-color:rgba(225,29,72,0.3);">3x Retina PNG 直出</span>
-          </div>
-        </div>`,
-    },
-    {
-      id: 'work-digital-declutter',
-      sampleKey: 'digital_declutter',
-      aspect: '流式长文',
-      format: '100% 内联 HTML',
-      platform: '微信公众号',
-      template: 'wechat-editorial-article',
-      title: '《数字断联指南：在过度互联的时代重获深度专注》',
-      summary:
-        '微信公众号内联富文本排版。关闭无休止的信息轰炸，100% 纯内联样式直出，直接粘贴微信公众号后台零错位。',
-      badge: '流式长文 · 优雅专栏',
-      tplId: 'wechat-editorial-article',
-      previewHtml: `
-        <div class="work-preview work-preview-wechat">
-          <div class="wp-eyebrow"><span style="color:#fbbf24;">ESSAY &amp; CULTURE</span><span>阅读 6 分钟</span></div>
-          <div class="wp-headline">数字断联指南：重获深度专注</div>
-          <div class="wp-wechat-quote-bar">
-            “你拥有你的注意力，正如你拥有真实的生命。在纸页与晨光间重新安放内心的秩序。”
-          </div>
-          <div class="wp-chips">
-            <span class="wp-chip" style="color:#fbbf24;">❤️ 深度共鸣</span>
-            <span class="wp-chip">100% 纯内联样式</span>
-          </div>
-        </div>`,
-    },
-    {
-      id: 'work-solopreneur',
-      sampleKey: 'solopreneur',
-      aspect: '4:5',
-      format: 'Retina PNG / PDF',
-      platform: '领英专栏',
-      template: 'linkedin-exec-carousel',
-      title: '《单人独角兽：极简主义者的商业增长飞轮》',
-      summary:
-        '领英 4:5 高管横滑卡片。从产品打磨到现金流闭环，沉淀清晰的里程碑骨架，适合专业创作者与独立创业者。',
-      badge: '4:5 · 商业画布',
-      tplId: 'linkedin-exec-carousel',
-      previewHtml: `
-        <div class="work-preview work-preview-linkedin">
-          <div class="wp-eyebrow" style="color:#1d4ed8;"><span>EXECUTIVE CAROUSEL · 4:5</span><span>GROWTH FLYWHEEL</span></div>
-          <div class="wp-headline" style="color:#0f172a;">单人独角兽：极简商业增长飞轮</div>
-          <div class="wp-linkedin-steps">
-            <div class="wp-linkedin-step-item"><span style="color:#1d4ed8;font-weight:700;">01</span> <span>专注极简产品力与第一性原理</span></div>
-            <div class="wp-linkedin-step-item"><span style="color:#1d4ed8;font-weight:700;">02</span> <span>私域高质量知识资产复利累加</span></div>
-            <div class="wp-linkedin-step-item"><span style="color:#1d4ed8;font-weight:700;">03</span> <span>自动化端到端交付与持续现金流</span></div>
-          </div>
-          <div class="wp-chips">
-            <span class="wp-chip-light" style="color:#1d4ed8;">精益商业架构</span>
-            <span class="wp-chip-light">Vector PDF Ready</span>
-          </div>
-        </div>`,
-    },
-    {
-      id: 'work-mental-models',
-      sampleKey: 'mental_models',
-      aspect: '1:1',
-      format: '矢量 SVG / 3x PNG',
-      platform: '日本図解',
-      template: 'x-zukai-quad',
-      title: '《高维思考：5 个终身受用的物理学决策模型》',
-      summary:
-        '日系 1:1 结构化図解模型。第一性原理、熵增与负熵、复利效应，以清晰几何网格呈现深度思维框架。',
-      badge: '1:1 · 日本図解',
-      tplId: 'x-zukai-quad',
-      previewHtml: `
-        <div class="work-preview work-preview-zukai">
-          <div class="wp-eyebrow" style="color:#0284c7;"><span>ZUKAI QUAD · 1:1</span><span>MENTAL MODELS</span></div>
-          <div class="wp-headline" style="color:#0369a1;">高维思考 · 物理学决策模型</div>
-          <div class="wp-zukai-grid">
-            <div class="wp-zukai-cell"><span style="color:#0369a1;font-weight:700;">原点</span><br/><span style="font-size:9px;color:#475569;">第一性原理</span></div>
-            <div class="wp-zukai-cell"><span style="color:#0369a1;font-weight:700;">演化</span><br/><span style="font-size:9px;color:#475569;">负熵与秩序</span></div>
-            <div class="wp-zukai-cell"><span style="color:#0369a1;font-weight:700;">复利</span><br/><span style="font-size:9px;color:#475569;">时间指数律</span></div>
-            <div class="wp-zukai-cell" style="background:#e0f2fe;"><span style="color:#0284c7;font-weight:700;">韧性</span><br/><span style="font-size:9px;color:#0369a1;">反脆弱架构</span></div>
-          </div>
-          <div class="wp-chips">
-            <span class="wp-chip-light" style="color:#0284c7;">结构化思维图解</span>
-            <span class="wp-chip-light">1:1 矢量 SVG</span>
-          </div>
-        </div>`,
-    },
-    {
-      id: 'work-light-shadow',
-      sampleKey: 'podcast',
-      aspect: '9:16',
-      format: '60fps MP4 / 剪映',
-      platform: '短视频纪录',
-      template: 'video-cinema-talk',
-      title: '《光影之间：一部关于城市空间与生活美学的微纪录》',
-      summary:
-        '9:16 电影级短视频排版。微秒级音画同步、多轨剪映草稿工程，让口播与视觉故事拥有纪录片级呼吸感。',
-      badge: '9:16 · 电影级视频',
-      tplId: 'video-cinema-talk',
-      previewHtml: `
-        <div class="work-preview work-preview-video">
-          <div class="wp-eyebrow"><span style="color:#38bdf8;">CINEMA 9:16 · 60FPS</span><span style="color:#34d399;">TIMELINE V2</span></div>
-          <div class="wp-headline">光影之间：城市空间美学微纪录</div>
-          <div class="wp-timeline">
-            <div class="wp-track"><span style="width:16px;">V1</span><div class="wp-track-bar"><span style="width:45%;background:#0071e3;"></span><span style="width:52%;background:#38bdf8;"></span></div></div>
-            <div class="wp-track"><span style="width:16px;">T1</span><div class="wp-track-bar"><span style="width:30%;background:#f59e0b;"></span><span style="width:35%;background:#fbbf24;"></span><span style="width:30%;background:#f59e0b;"></span></div></div>
-            <div class="wp-track"><span style="width:16px;">A1</span><div class="wp-track-bar"><span style="width:94%;background:#10b981;"></span></div></div>
-          </div>
-          <div class="wp-chips">
-            <span class="wp-chip" style="color:#34d399;">剪映原生草稿工程</span>
-            <span class="wp-chip">毫秒级音画对齐</span>
-          </div>
-        </div>`,
-    },
-    {
-      id: 'work-minimal-systems',
-      sampleKey: 'agent',
-      aspect: '16:9',
-      format: '原生 OOXML .pptx',
-      platform: '商业演示',
-      template: 'ppt-linear-dark',
-      title: '《计算的未来：从复杂框架到极简本地架构的回归》',
-      summary:
-        'Linear 风格极客黑排版。几何结构化代码块与流程图，亚毫秒端侧直出可编辑矢量图表。',
-      badge: '16:9 · 极客暗黑',
-      tplId: 'ppt-linear-dark',
-      previewHtml: `
-        <div class="work-preview work-preview-linear">
-          <div class="wp-eyebrow"><span style="color:#38bdf8;">LINEAR DARK · 16:9</span><span style="color:#6ee7b7;">SYSTEMS ARCH</span></div>
-          <div class="wp-headline">极简系统架构 · 本地回归</div>
-          <div class="wp-linear-flow">
-            <span class="wp-linear-node">状态解耦</span>
-            <span style="color:#64748b;">➔</span>
-            <span class="wp-linear-node" style="background:rgba(0,113,227,0.25);border-color:rgba(0,113,227,0.4);color:#60a5fa;">轻量状态机</span>
-            <span style="color:#64748b;">➔</span>
-            <span class="wp-linear-node" style="background:rgba(16,185,129,0.25);border-color:rgba(16,185,129,0.4);color:#6ee7b7;">确定性编译</span>
-          </div>
-          <div class="wp-chips">
-            <span class="wp-chip" style="border-color:rgba(0,113,227,0.4);color:#38bdf8;">双击可编辑文本框</span>
-            <span class="wp-chip" style="color:#6ee7b7;">微软 OOXML 原生</span>
-          </div>
-        </div>`,
-    },
-    {
-      id: 'work-in-praise-of-paper',
-      sampleKey: 'embodied',
-      aspect: '3:4',
-      format: '3x Retina PNG',
-      platform: '苹果备忘录手记',
-      template: 'xhs-apple-notes',
-      title: '《重返纸书：为什么物理世界依然值得被装帧》',
-      summary:
-        '苹果备忘录与随笔手记质感。真诚生活态度、物理书写触感，给浮躁数字时代的一封安静情书。',
-      badge: '3:4 · 备忘录手记',
-      tplId: 'xhs-apple-notes',
-      previewHtml: `
-        <div class="work-preview work-preview-riso" style="background:#fffbeb;border-color:rgba(217,119,6,0.2);">
-          <div class="wp-eyebrow" style="color:#d97706;"><span>APPLE NOTES · 3:4</span><span>READING ESSAY</span></div>
-          <div class="wp-headline" style="color:#78350f;font-size:14.5px;letter-spacing:-0.03em;">重返纸书：物理世界的装帧之美<br/><span style="color:#b45309;font-size:11px;font-weight:500;">给浮躁数字时代的一封安静情书</span></div>
-          <div style="font-family:var(--font);font-size:11px;color:#92400e;display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px dashed rgba(217,119,6,0.3);border-bottom:1px dashed rgba(217,119,6,0.3);">
-            <span>• 墨香与纸纤维的温润，是算法无法替代的触觉</span>
-            <span>• 一本装订精良的书，是时间流速的物理锚点</span>
-          </div>
-          <div class="wp-chips">
-            <span class="wp-chip-light" style="border-color:rgba(217,119,6,0.3);color:#b45309;">温润手记质感</span>
-            <span class="wp-chip-light" style="color:#78350f;">3x Retina PNG</span>
-          </div>
-        </div>`,
-    },
-  ];
-
-  const worksCardsHtml = multimodalWorks
-    .map((w) => {
-      const playgroundLink = `/playground/?sample=${encodeURIComponent(w.sampleKey)}&template=${encodeURIComponent(w.tplId)}&title=${encodeURIComponent(w.title)}`;
-      const aspectClass =
-        w.aspect === '16:9'
-          ? 'aspect-16-9'
-          : w.aspect === '3:4'
-          ? 'aspect-3-4'
-          : w.aspect === '4:5'
-          ? 'aspect-4-5'
-          : w.aspect === '9:16'
-          ? 'aspect-9-16'
-          : w.aspect === '1:1'
-          ? 'aspect-1-1'
-          : 'aspect-flow';
-      return `
-      <div class="work-card" data-work-id="${esc(w.id)}">
-        <div>
-          <a href="${playgroundLink}" style="display:block;text-decoration:none;" aria-label="在工坊打开 ${esc(w.title)}">${w.previewHtml}</a>
-          <div class="work-card-head">
-            <span class="work-aspect-tag ${aspectClass}">
-              <span>${esc(w.aspect)}</span>
-              <span>·</span>
-              <span>${esc(w.platform)}</span>
-            </span>
-            <span class="work-format-tag">${esc(w.format)}</span>
-          </div>
-          <h3 class="work-title">${esc(w.title)}</h3>
-          <p class="work-desc">${esc(w.summary)}</p>
-        </div>
-        <div class="work-foot">
-          <div class="work-badge">
-            <span class="pulse-dot" style="flex-shrink:0;"></span>
-            <span>${esc(w.badge)}</span>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-            <a href="${playgroundLink}&mode=play" class="work-btn-sub" title="在工坊即时试玩">试玩</a>
-            <a href="${playgroundLink}" class="work-btn-main" title="基于本款模态快速生成">
-              <span>做同款</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </a>
-          </div>
-        </div>
-      </div>`;
-    })
-    .join('\n');
-
   const firstScenario = copy.terminalScenarios[0];
+  const worksLabels = {
+    zh: { heading: '精选作品', cards: '社交图文', presentation: '演示文稿' },
+    en: { heading: 'Featured work', cards: 'Social cards', presentation: 'Presentation' },
+    ja: { heading: '作品例', cards: 'SNSカード', presentation: 'プレゼンテーション' },
+    ko: { heading: '추천 작품', cards: '소셜 카드', presentation: '프레젠테이션' },
+  }[lang];
+  const featuredWorksHtml = featuredWorks.map((work) => `
+    <a class="featured-work" href="${esc(featuredWorkUrl(work))}">
+      <img src="${esc(work.coverUrl)}" alt="" loading="lazy" decoding="async">
+      <div class="featured-work-meta">${esc(worksLabels[work.format])} · ${esc(work.aspect)}</div>
+      <h3>${esc(work.title)}</h3>
+      <p>${esc(work.description[lang])}</p>
+    </a>`).join('\n');
 
   return `<!DOCTYPE html>
 <html lang="${copy.htmlLang}">
@@ -4353,336 +3030,42 @@ function renderLandingHtml(
     <div class="container hero-split">
       <div>
         <h1 class="hero-headline">
-          <span class="hero-headline-main">${esc(copy.heroTitleMain || copy.heroTitle)}</span>
-          <span class="hero-headline-accent">${esc(copy.heroTitleAccent || '')}</span>
+          <span>${esc(copy.heroTitleMain)}</span>
+          <span class="hero-headline-accent">${esc(copy.heroTitleAccent)}</span>
         </h1>
         <p class="lead">${esc(copy.heroSub)}</p>
         <div class="hero-cta-group">
-          <div class="cta-row">
-            <a class="btn-primary" href="/playground/">
-              <span>${esc(copy.primaryCta)}</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </a>
-            <a class="btn-secondary" href="https://github.com/chicogong/aimake-creator/releases/download/v2.0.0/Aimake-v2.0.0-macOS.dmg" title="下载 macOS 桌面端安装包 (.dmg)">
-              <svg width="14" height="14" viewBox="0 0 170 170" fill="currentColor"><path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.69-3.04-7.67-7.81-11.96-14.34-6.3-9.78-11.05-20.98-14.25-33.61-3.21-12.63-4.82-24.31-4.82-35.04 0-14.46 3.69-26.47 11.08-36.03 7.39-9.57 16.63-14.46 27.72-14.68 4.58 0 9.88 1.25 15.91 3.75 6.02 2.5 10.22 3.79 12.6 3.86 1.85 0 6.13-1.32 12.84-3.97 6.71-2.65 12.04-3.83 15.99-3.53 12.3.82 22.04 5.37 29.23 13.66-10.76 6.53-16.03 15.54-15.82 27.05.22 9.03 3.63 16.63 10.23 22.82 6.6 6.19 14.48 9.68 23.63 10.49-2.5 7.4-5.39 14.8-8.67 22.2zM119.22 31.84c0-7.39 2.66-14.34 7.98-20.85 5.32-6.52 11.92-10.51 19.8-11.99.33 1.1.5 2.1.5 3 0 7.28-2.77 14.3-8.31 21.05-5.54 6.75-12.29 10.7-20.25 11.85-.22-.98-.32-1.98-.32-3.06z"/></svg>
-              <span>macOS (.dmg)</span>
-            </a>
-            <a class="btn-secondary" href="#templates">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-              <span>${esc(copy.secondaryCta)}</span>
-            </a>
-          </div>
-          <div class="hero-cli-row">
-            <div class="quick-cli-pill" id="hero-quick-cli" title="Click to copy install command" data-copy="${esc(copy.quickInstall)}">
-              <span class="cli-prompt-symbol">$</span>
-              <span class="cli-cmd-text">${esc(copy.quickInstall)}</span>
-              <span class="cli-copy-hint">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                <span>复制</span>
-              </span>
-            </div>
-          </div>
-        </div>
-        <div class="deliverables-strip">
-          <span class="deliverables-label">原生直出交付物：</span>
-          <span class="deliverables-badge"><span class="badge-dot" style="background:#0071e3;"></span>3x Retina 卡片</span>
-          <span class="deliverables-badge"><span class="badge-dot" style="background:#10b981;"></span>微信公众号排版</span>
-          <span class="deliverables-badge"><span class="badge-dot" style="background:#38bdf8;"></span>原生 PPTX 幻灯片</span>
-          <span class="deliverables-badge"><span class="badge-dot" style="background:#f59e0b;"></span>矢量印刷 PDF</span>
-          <span class="deliverables-badge"><span class="badge-dot" style="background:#f43f5e;"></span>60fps 动效短视频</span>
+          <a class="btn-primary" href="/playground/">
+            ${esc(copy.primaryCta)} <span aria-hidden="true">→</span>
+          </a>
+          <a class="btn-secondary" href="${MACOS_RELEASE_URL}">${esc(copy.downloadCta)}</a>
         </div>
       </div>
-
-      <div class="stage-shell" aria-label="Interactive compiler stage">
-        <div class="stage-bar">
-          <div class="stage-mac-dots">
-            <span class="stage-mac-dot t-dot-red"></span>
-            <span class="stage-mac-dot t-dot-yellow"></span>
-            <span class="stage-mac-dot t-dot-green"></span>
-          </div>
-          <div class="stage-tabs" role="tablist">
-            ${stagePresets
-              .map(
-                (preset, idx) =>
-                  `<button type="button" class="stage-tab ${idx === 0 ? 'active' : ''}" data-stage="${preset.stageKey}" data-src="/${lang}/templates/${preset.tplId}/preview.html">${esc(preset.label)}</button>`
-              )
-              .join('')}
-          </div>
+      ${heroWork ? `
+      <figure class="hero-sample">
+        <div class="hero-sample-art">
+          <img class="hero-sample-cover" src="${esc(heroWork.coverUrl)}" width="768" height="1024" fetchpriority="high" alt="${esc(copy.heroSample.coverAlt)}">
+          <img class="hero-sample-checklist" src="${esc(heroWork.secondaryCoverUrl || '')}" width="690" height="920" alt="${esc(copy.heroSample.checklistAlt)}">
         </div>
-        <div class="stage-viewport">
-          <!-- Slide 1: Apple Keynote Bento -->
-          <div class="hero-stage-slide hss-bento active" data-slide="bento">
-            <div>
-              <div class="hss-bento-head">
-                <span style="display:inline-flex;align-items:center;gap:6px;"><span class="pulse-dot"></span>NEXT CRAFT · 16:9 KEYNOTE BENTO</span>
-                <span style="color:#38bdf8;">INDUSTRIAL DESIGN · 1920×1080 · SLIDE 01 / 03</span>
-              </div>
-              <div class="hss-bento-title">Next Craft: 2026 工业美学与极简触觉交互</div>
-              <div class="hss-bento-flow">
-                <span class="hss-bento-node">
-                  <span class="hss-bento-node-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-6l-2 3h-4l-2-3H2"/></svg></span>
-                  自然触感材质
-                </span>
-                <span class="hss-bento-arrow">→</span>
-                <span class="hss-bento-node" style="background:rgba(0,113,227,0.18);border-color:rgba(0,113,227,0.4);color:#60a5fa;">
-                  <span class="hss-bento-node-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
-                  系统级减法设计
-                </span>
-                <span class="hss-bento-arrow">→</span>
-                <span class="hss-bento-node" style="background:rgba(16,185,129,0.18);border-color:rgba(16,185,129,0.4);color:#34d399;">
-                  <span class="hss-bento-node-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></span>
-                  确定性美学直出
-                </span>
-              </div>
-              <div class="hss-bento-metrics">
-                <div class="hss-bento-tile">
-                  <div class="hss-bento-val" style="color:#10b981;">
-                    <span>0.8 <span style="font-size:14px;color:#94a3b8;margin-left:4px;">mm</span></span>
-                    <svg width="28" height="16" viewBox="0 0 28 16" fill="none"><path d="M1 14L8 10L16 12L27 2" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  </div>
-                  <div class="hss-bento-label">极窄机身轮廓</div>
-                  <div class="hss-bento-sub">航空铝整块精密 CNC 切削</div>
-                </div>
-                <div class="hss-bento-tile">
-                  <div class="hss-bento-val" style="color:#38bdf8;">
-                    <span>120 <span style="font-size:14px;color:#94a3b8;margin-left:4px;">Hz</span></span>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                  </div>
-                  <div class="hss-bento-label">微米触觉回馈</div>
-                  <div class="hss-bento-sub">超低延迟线性触感引擎</div>
-                </div>
-                <div class="hss-bento-tile">
-                  <div class="hss-bento-val" style="color:#f59e0b;">
-                    <span>1:1.618</span>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
-                  </div>
-                  <div class="hss-bento-label">黄金比例留白</div>
-                  <div class="hss-bento-sub">永恒和谐的视觉呼吸感</div>
-                </div>
-              </div>
-            </div>
-            <div class="hss-foot-action">
-              <span style="display:inline-flex;align-items:center;gap:8px;">
-                <kbd style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);border-radius:4px;padding:1px 5px;font-family:var(--mono);font-size:10px;color:#cbd5e1;">Apple Keynote / OOXML .pptx</kbd>
-                确定性排版内核 · 双击原生可编辑文本框与矢量形状
-              </span>
-              <a href="/playground/?sample=next_craft&template=apple-bento-launch&title=Next%20Craft%3A%202026%20%E5%B7%A5%E4%B8%9A%E7%BE%8E%E5%AD%A6%E4%B8%8E%E6%9E%81%E7%AE%80%E8%A7%A6%E8%A7%89%E4%BA%A4%E4%BA%92" class="stage-remix-btn">做同款演示 ↗</a>
-            </div>
-          </div>
-
-          <!-- Slide 2: Swiss Grid (Cream / Crimson / Black) -->
-          <div class="hero-stage-slide hss-swiss" data-slide="swiss">
-            <div>
-              <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:#64748b;margin-bottom:8px;">
-                <span style="font-weight:700;">NEUE GRAFIK · ZÜRICH ISSUE 26</span>
-                <span style="color:#e11d48;font-weight:700;">SWISS GRID · 3:4 · EDITION 01 / 04</span>
-              </div>
-              <div class="hss-swiss-grid-wrap">
-                <div class="hss-swiss-num-col">
-                  <div class="hss-swiss-num">01</div>
-                  <div class="hss-swiss-vert-tag">EST. 1958 · DIE NEUE GRAPHIK</div>
-                </div>
-                <div class="hss-swiss-main">
-                  <div class="hss-swiss-title">无印之物：包豪斯百年回响<br/>与触感设计哲学</div>
-                  <div class="hss-swiss-table">
-                    <div class="hss-swiss-cell"><strong>经典 1958 瑞士网格</strong>严密无孤字断行数学比例</div>
-                    <div class="hss-swiss-cell"><strong>120g 纯质书写纸</strong>物理世界特有的温润触觉肌理</div>
-                    <div class="hss-swiss-cell"><strong>永续锁线裸脊</strong>180° 完全平摊的优雅阅读体验</div>
-                    <div class="hss-swiss-cell"><strong>少，但更好</strong>剔除一切多余装饰与浮夸修辞</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="hss-foot-action">
-              <span style="display:inline-flex;align-items:center;gap:8px;">
-                <span style="font-family:var(--mono);background:#0f172a;color:#fff;padding:1px 6px;border-radius:3px;font-size:10px;">CH-8001</span>
-                瑞士国际主义网格 · 严谨排版无孤字断行 · 3x Retina PNG
-              </span>
-              <a href="/playground/?sample=bauhaus&template=xhs-swiss-grid&aspect=3:4&title=%E6%97%A0%E5%8D%B0%E4%B9%8B%E7%89%A9%EF%BC%9A%E5%8C%85%E8%B1%AA%E6%96%AF%E7%99%BE%E5%B9%B4%E5%9B%9E%E5%93%8D%E4%B8%8E%E8%A7%A6%E6%84%9F%E8%AE%BE%E8%AE%A1%E5%93%B2%E5%AD%A6" class="stage-remix-btn stage-remix-btn-dark">做同款图文 ↗</a>
-            </div>
-          </div>
-
-          <!-- Slide 3: Linear Geek Dark -->
-          <div class="hero-stage-slide hss-linear" data-slide="linear">
-            <div style="display:flex;flex-direction:column;flex:1;min-height:0;">
-              <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:#94a3b8;margin-bottom:10px;">
-                <span>SYSTEMS ARCHITECTURE · 16:9 GEOMETRIC DARK</span>
-                <span style="color:#38bdf8;">60FPS · 0 DEPENDENCY</span>
-              </div>
-              <div class="hss-linear-split">
-                <div class="hss-code-win">
-                  <div class="hss-code-win-bar">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                    <span>decks/minimal-systems.deck.md</span>
-                  </div>
-                  <div><span class="kw">---</span></div>
-                  <div><span class="prop">title</span>: <span class="str">"极简系统架构演进"</span></div>
-                  <div><span class="prop">template</span>: <span class="str">"ppt-linear-dark"</span></div>
-                  <div><span class="prop">aspect</span>: <span class="str">"16:9"</span></div>
-                  <div><span class="kw">---</span></div>
-                  <div style="margin-top:4px;"><span class="heading"># 极简系统架构演进</span></div>
-                  <div>- 局部状态解耦与确定性状态机</div>
-                  <div>- 零外部依赖轻量端侧编译</div>
-                  <div>- 微软原生 OOXML .pptx 双击直改</div>
-                </div>
-                <div class="hss-preview-win">
-                  <div>
-                    <div style="font-size:10.5px;font-family:var(--mono);color:#38bdf8;margin-bottom:4px;">OUTPUT DELIVERABLE</div>
-                    <div style="font-size:14px;font-weight:700;color:#f8fafc;letter-spacing:-0.02em;">极简系统架构设计</div>
-                  </div>
-                  <div style="display:flex;flex-direction:column;gap:6px;margin:8px 0;">
-                    <div class="hss-preview-card-item" style="color:#60a5fa;background:rgba(0,113,227,0.18);border-color:rgba(0,113,227,0.35);">
-                      <span>✓</span><span>局部状态解耦与确定性状态机</span>
-                    </div>
-                    <div class="hss-preview-card-item" style="color:#6ee7b7;background:rgba(16,185,129,0.18);border-color:rgba(16,185,129,0.35);">
-                      <span>✓</span><span>零外部依赖轻量端侧编译</span>
-                    </div>
-                    <div class="hss-preview-card-item" style="color:#7dd3fc;background:rgba(56,189,248,0.18);border-color:rgba(56,189,248,0.35);">
-                      <span>✓</span><span>微软 OOXML .pptx 原生双击编辑</span>
-                    </div>
-                  </div>
-                  <div style="font-size:10.5px;font-family:var(--mono);color:#94a3b8;display:flex;align-items:center;gap:6px;">
-                    <span class="pulse-dot" style="background:#10b981;"></span>
-                    <span>100% 纯本地运行 · 确定性矢量直出</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="hss-foot-action">
-              <span>Linear 极客黑 · 几何网格与原生矢量 · 微软 OOXML .pptx</span>
-              <a href="/playground/?sample=agent&template=ppt-linear-dark&title=%E8%AE%A1%E7%AE%97%E7%9A%84%E6%9C%AA%E6%9D%A5%EF%BC%9A%E4%BB%8E%E5%A4%8D%E6%9D%82%E6%A1%86%E6%9E%B6%E5%88%B0%E6%9E%81%E7%AE%80%E6%9C%AC%E5%9C%B0%E6%9E%B6%E6%9E%84%E7%9A%84%E5%9B%9E%E5%BD%92" class="stage-remix-btn">做同款幻灯片 ↗</a>
-            </div>
-          </div>
-
-          <!-- Slide 4: WeChat In-Depth Editorial -->
-          <div class="hero-stage-slide hss-wechat" data-slide="wechat">
-            <div class="hss-phone-frame">
-              <div>
-                <div class="hss-phone-island">
-                  <div class="hss-phone-island-cam"></div>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#94a3b8;font-family:var(--mono);margin-bottom:6px;">
-                  <span>CULTURE &amp; ESSAY</span>
-                  <span style="color:#34d399;">深度长文 · 阅读 6 分钟</span>
-                </div>
-                <div style="font-size:15px;font-weight:700;color:#f8fafc;margin:6px 0 8px;line-height:1.35;">数字断联指南：在过度互联时代重获深度专注</div>
-                <div class="hss-quote-callout">
-                  “你拥有你的注意力，正如你拥有真实的生命。关闭无休止的信息轰炸，在纸页与晨光间重新安放内心的秩序。”
-                </div>
-                <div style="font-size:11px;color:#94a3b8;line-height:1.5;margin-bottom:8px;">
-                  优雅衬线字体排版，段落间距经毫米级呼吸感微调，彻底告别第三方繁琐排版工具。
-                </div>
-              </div>
-              <div>
-                <div class="hss-wechat-stats">
-                  <span>❤️ 12.8k 赞</span>
-                  <span>🌟 9,420 收藏</span>
-                  <span>💬 1,640 讨论</span>
-                  <span>在看 2,890</span>
-                </div>
-                <div style="display:flex;gap:6px;font-family:var(--mono);font-size:10px;color:#cbd5e1;margin-top:8px;">
-                  <span style="background:rgba(255,255,255,0.06);padding:2px 6px;border-radius:4px;">100% 纯内联样式</span>
-                  <span style="background:rgba(16,185,129,0.15);color:#6ee7b7;padding:2px 6px;border-radius:4px;">一键粘贴公众号无损</span>
-                </div>
-              </div>
-            </div>
-            <div class="hss-foot-action">
-              <span>微信公众号纯内联富文本 · 样式零丢失 · 告别第三方排版工具</span>
-              <a href="/playground/?sample=digital_declutter&template=wechat-editorial-article&title=%E6%95%B0%E5%AD%97%E6%96%AD%E8%81%94%E6%8C%87%E5%8D%97%EF%BC%9A%E5%9C%A8%E8%BF%87%E5%BA%A6%E4%BA%92%E8%81%94%E7%9A%84%E6%97%B6%E4%BB%A3%E9%87%8D%E8%8E%B7%E6%B7%B1%E5%BA%A6%E4%B8%93%E6%B3%A8" class="stage-remix-btn">做同款长文 ↗</a>
-            </div>
-          </div>
-
-          <!-- Slide 5: Cinema 9:16 Video + CapCut 4-Track Timeline -->
-          <div class="hero-stage-slide hss-video" data-slide="video">
-            <div style="display:flex;flex-direction:column;flex:1;min-height:0;">
-              <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:#94a3b8;margin-bottom:8px;">
-                <span>CINEMA 9:16 · 60FPS</span>
-                <span style="color:#34d399;">TIMELINE · -14 LUFS</span>
-              </div>
-              <div class="hss-video-top">
-                <div class="hss-video-canvas">
-                  <div style="font-size:9.5px;font-family:var(--mono);color:#38bdf8;">9:16 CINEMA</div>
-                  <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
-                    <div style="width:34px;height:34px;border-radius:50%;background:rgba(0,113,227,0.25);border:1px solid rgba(56,189,248,0.5);display:flex;align-items:center;justify-content:center;">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="#38bdf8"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                    </div>
-                    <div class="hss-video-eq-wrap">
-                      <span class="hss-eq-bar"></span><span class="hss-eq-bar"></span><span class="hss-eq-bar"></span><span class="hss-eq-bar"></span>
-                      <span class="hss-eq-bar"></span><span class="hss-eq-bar"></span><span class="hss-eq-bar"></span><span class="hss-eq-bar"></span>
-                    </div>
-                    <div style="font-size:9.5px;text-align:center;font-weight:600;color:#fff;">光影之间：城市空间美学</div>
-                  </div>
-                  <div style="font-size:8.5px;background:rgba(0,0,0,0.6);padding:2px 4px;border-radius:3px;color:#34d399;text-align:center;">微秒级音画同步</div>
-                </div>
-                <div class="hss-timeline-box">
-                  <div>
-                    <div style="font-size:11px;font-family:var(--mono);color:#94a3b8;margin-bottom:6px;display:flex;justify-content:space-between;">
-                      <span>CapCut 4-Track Timeline</span>
-                      <span style="color:#38bdf8;">00:01:24.08 / 60.00 fps</span>
-                    </div>
-                    <div style="display:flex;flex-direction:column;gap:5px;">
-                      <div style="display:flex;align-items:center;gap:8px;font-size:10px;font-family:var(--mono);">
-                        <span style="width:20px;color:#38bdf8;">V1</span>
-                        <div style="flex:1;height:14px;background:#0c2a4d;border-radius:3px;display:flex;overflow:hidden;gap:2px;">
-                          <span style="width:25%;background:#0071e3;"></span><span style="width:25%;background:#38bdf8;"></span><span style="width:25%;background:#0071e3;"></span><span style="width:25%;background:#38bdf8;"></span>
-                        </div>
-                      </div>
-                      <div style="display:flex;align-items:center;gap:8px;font-size:10px;font-family:var(--mono);">
-                        <span style="width:20px;color:#fbbf24;">T1</span>
-                        <div style="flex:1;height:14px;background:#451a03;border-radius:3px;display:flex;overflow:hidden;gap:2px;">
-                          <span style="width:30%;background:#f59e0b;"></span><span style="width:35%;background:#fbbf24;"></span><span style="width:30%;background:#f59e0b;"></span>
-                        </div>
-                      </div>
-                      <div style="display:flex;align-items:center;gap:8px;font-size:10px;font-family:var(--mono);">
-                        <span style="width:20px;color:#34d399;">A1</span>
-                        <div style="flex:1;height:14px;background:#064e3b;border-radius:3px;display:flex;overflow:hidden;position:relative;">
-                          <span style="width:96%;background:#10b981;"></span>
-                        </div>
-                      </div>
-                      <div style="display:flex;align-items:center;gap:8px;font-size:10px;font-family:var(--mono);">
-                        <span style="width:20px;color:#38bdf8;">BGM</span>
-                        <div style="flex:1;height:14px;background:#082f49;border-radius:3px;display:flex;overflow:hidden;">
-                          <span style="width:100%;background:#0284c7;"></span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div style="font-size:10.5px;color:#94a3b8;font-family:var(--mono);margin-top:6px;">
-                    <span>剪映原生草稿 · 4轨无损导出</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="hss-foot-action">
-              <span>电影级 9:16 短视频 · 剪映原生草稿工程 · 毫秒级音画对齐</span>
-              <a href="/playground/?sample=podcast&template=video-cinema-talk&title=%E5%85%89%E5%BD%B1%E4%B9%8B%E9%97%B4%EF%BC%9A%E4%B8%80%E9%83%A8%E5%85%B3%E4%BA%8E%E5%9F%8E%E5%B8%82%E7%A9%BA%E9%97%B4%E4%B8%8E%E7%94%9F%E6%B4%BB%E7%BE%8E%E5%AD%A6%E7%9A%84%E5%BE%AE%E7%BA%AA%E5%BD%95" class="stage-remix-btn">做同款视频 ↗</a>
-            </div>
-          </div>
-
-          <!-- Hidden legacy iframe for fallback and automated testing compatibility -->
-          <iframe id="hero-stage-frame" src="/${lang}/templates/${stagePresets[0].tplId}/preview.html" title="Aimake live template preview" loading="eager" style="display:none;" allowtransparency="true"></iframe>
-        </div>
-        <div class="stage-foot">
-          <span id="stage-foot-caption" style="display:inline-flex;align-items:center;gap:6px;"><span class="pulse-dot"></span>${esc(copy.stageCaption)}</span>
-          <span class="stage-foot-badge">0 外部依赖 · 100% 本地编译</span>
-        </div>
-      </div>
+        <figcaption>
+          <span class="hero-sample-details"><strong>${esc(copy.heroSample.title)}</strong> ${esc(copy.heroSample.details)}</span>
+          <a class="hero-sample-link" href="${esc(featuredWorkUrl(heroWork))}">${esc(copy.heroSample.action)} <span aria-hidden="true">↗</span></a>
+        </figcaption>
+      </figure>` : ''}
     </div>
   </header>
 
-  <!-- MULTIMODAL REAL-WORLD WORKS SHOWCASE -->
-  <section id="works" class="section-block works-section">
+  ${featuredWorks.length ? `
+  <section id="works" class="section-block">
     <div class="container">
       <div class="section-head">
-        <div class="eyebrow">2026 MULTIMODAL REAL-WORLD SHOWCASE</div>
-        <h2>从前沿风向到全域出版 · 2026 代表作品全模态实战展廊</h2>
-        <p>告别跨平台低效重复搬运：同一份 Markdown 原稿，精准直出 8 种主流媒介的高定级商业交付物。</p>
+        <h2>${esc(worksLabels.heading)}</h2>
       </div>
       <div class="works-grid">
-        ${worksCardsHtml}
+        ${featuredWorksHtml}
       </div>
     </div>
-  </section>
+  </section>` : ''}
 
   <!-- SYMMETRICAL 2x2 FLYWHEEL + PRIVACY VAULT -->
   <section id="flywheel" class="section-block">
@@ -4897,7 +3280,7 @@ function renderLandingHtml(
           <h4>产品与工坊</h4>
           <ul>
             <li><a href="/playground/">在线工坊 (Web Studio)</a></li>
-            <li><a href="https://github.com/chicogong/aimake-creator/releases/download/v2.0.0/Aimake-v2.0.0-macOS.dmg">macOS 客户端 (.dmg)</a></li>
+            <li><a href="${MACOS_RELEASE_URL}">macOS 客户端</a></li>
             <li><a href="/${lang}/#radar">创作灵感雷达 API</a></li>
             <li><a href="/${lang}/#templates">36 套设计模板</a></li>
             <li><a href="/${lang}/#works">全模态时事爆款实战</a></li>
@@ -4986,45 +3369,11 @@ function renderLandingHtml(
         document.body.removeChild(input);
       }
 
-      // Hero quick CLI copy & Industry Pack command boxes
-      var heroQuickCli = document.getElementById('hero-quick-cli');
-      if (heroQuickCli) {
-        heroQuickCli.addEventListener('click', function () {
-          var cmd = heroQuickCli.getAttribute('data-copy') || 'npm i -g aimake-studio';
-          copyToClipboard(cmd, '${esc(copy.cliCopyNotice)}: ' + cmd);
-        });
-      }
+      // Copy industry pack commands
       document.querySelectorAll('.pack-cmd-box[data-copy]').forEach(function (box) {
         box.addEventListener('click', function () {
           var cmd = box.getAttribute('data-copy') || '';
           if (cmd) copyToClipboard(cmd, '${esc(copy.cliCopyNotice)}: ' + cmd);
-        });
-      });
-
-      // Hero stage tab switcher (crossfades native masterpiece slides & updates iframe)
-      var stageTabs = document.querySelectorAll('.stage-tabs .stage-tab');
-      var stageSlides = document.querySelectorAll('.hero-stage-slide');
-      var frame = document.getElementById('hero-stage-frame');
-      stageTabs.forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          stageTabs.forEach(function (b) { b.classList.remove('active'); });
-          btn.classList.add('active');
-
-          var targetStage = btn.getAttribute('data-stage') || '';
-          if (targetStage) {
-            stageSlides.forEach(function (slide) {
-              if (slide.getAttribute('data-slide') === targetStage) {
-                slide.classList.add('active');
-              } else {
-                slide.classList.remove('active');
-              }
-            });
-          }
-
-          var nextSrc = btn.getAttribute('data-src');
-          if (nextSrc && frame) {
-            frame.setAttribute('src', nextSrc);
-          }
         });
       });
 
@@ -5226,6 +3575,8 @@ export async function buildStaticSite(outDir: string): Promise<{
     await fs.writeFile(path.join(outDir, 'brand', 'icon-192.png'), minimalPng);
   }
 
+  const featuredWorks = await buildFeaturedWorks(PACKAGE_ROOT, outDir);
+
   const urls: string[] = [
     'https://aimake.cc/',
     'https://aimake.cc/playground/',
@@ -5234,7 +3585,10 @@ export async function buildStaticSite(outDir: string): Promise<{
   let pagesWritten = 0;
 
   // Generate interactive Web Studio & Playground
-  const playgroundHtml = await buildWebPlaygroundHtml(templates, PACKAGE_ROOT);
+  const playgroundHtml = await buildWebPlaygroundHtml(templates, PACKAGE_ROOT, {
+    brandMark: renderBrandTokenSvg(23, false),
+    featuredWorks,
+  });
   const playgroundDir = path.join(outDir, 'playground');
   await fs.mkdir(playgroundDir, { recursive: true });
   await fs.writeFile(path.join(playgroundDir, 'index.html'), playgroundHtml, 'utf8');
@@ -5263,13 +3617,13 @@ export async function buildStaticSite(outDir: string): Promise<{
     const langDir = path.join(outDir, lang);
     await fs.mkdir(path.join(langDir, 'templates'), { recursive: true });
 
-    const indexHtml = renderLandingHtml(lang, templates, packs, `https://aimake.cc/${lang}/`);
+    const indexHtml = renderLandingHtml(lang, templates, packs, `https://aimake.cc/${lang}/`, featuredWorks);
     await fs.writeFile(path.join(langDir, 'index.html'), indexHtml, 'utf8');
     urls.push(`https://aimake.cc/${lang}/`);
     pagesWritten++;
 
     if (lang === 'zh') {
-      const rootHtml = renderLandingHtml('zh', templates, packs, 'https://aimake.cc/');
+      const rootHtml = renderLandingHtml('zh', templates, packs, 'https://aimake.cc/', featuredWorks);
       await fs.writeFile(path.join(outDir, 'index.html'), rootHtml, 'utf8');
       pagesWritten++;
     }

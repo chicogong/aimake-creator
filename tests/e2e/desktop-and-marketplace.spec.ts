@@ -140,12 +140,12 @@ test('Aimake 2.0 Calm Workspace E2E: Materialized Preset Skills (0 Symlinks), Vi
     await page.locator('#btn-add-slide').click();
     await expect(page.locator('#slide-pills .slide-pill')).toHaveCount(initialPills + 1);
 
-    // 6. 2026 Trending Showcase Works -> verify 6 timely works & 1-click import!
-    await page.locator('#btn-open-trending').click();
+    // 6. Open one of the shared technology examples as a new workspace copy.
+    await page.locator('#btn-open-samples').click();
     await expect(page.locator('#drawer-gallery')).toHaveClass(/open/);
-    await expect(page.locator('#gallery-trending-grid .tpl-card')).toHaveCount(6);
-    await page.locator('[data-import-trending="2026-ai-agents-shift"]').click();
-    await expect(page.locator('#toast')).toContainText('已导入时事热点作品');
+    await expect(page.locator('#gallery-samples-grid article')).toHaveCount(3);
+    await page.locator('[data-sample-id="safe_ai_edit"][data-sample-mode="import"]').click();
+    await expect(page.locator('#toast')).toContainText('已将「AI 改稿，确认后再写入」复制到工作区');
 
     // 7. Command Palette (⌘K) appearance switching (Light / Dark / System)
     await page.locator('#btn-open-cmdk').click();
@@ -178,6 +178,11 @@ test('Native macOS Aimake.app binary E2E: codesign verification, system-synced a
   const cliPath = path.join(appDir, 'Contents', 'Resources', 'dist', 'cli.js');
   const deckPath = path.join(tmpDir, 'native.deck.md');
   const reportPath = path.join(tmpDir, 'native-report.json');
+  const launchEnv = {
+    ...process.env,
+    NODE_BINARY: process.execPath,
+    AIMAKE_REGISTRY_PATH: path.join(tmpDir, 'recent.json'),
+  };
 
   try {
     // Copy outside the checkout so resolution cannot fall back to its node_modules.
@@ -196,7 +201,7 @@ test('Native macOS Aimake.app binary E2E: codesign verification, system-synced a
         '--self-test-json',
         reportPath,
       ],
-      { timeout: 30_000 }
+      { timeout: 30_000, env: launchEnv }
     );
 
     const report = JSON.parse(await fs.readFile(reportPath, 'utf8'));
@@ -206,6 +211,7 @@ test('Native macOS Aimake.app binary E2E: codesign verification, system-synced a
     expect(report.menuCount).toBeGreaterThanOrEqual(4);
     expect(report.nativeBridgeVerified).toBe(true);
     expect(report.deepLinkTested).toBe(true);
+    expect(report.canvasReady).toBe(true);
     expect(report.settingsVisible).toBe(true);
     expect(report.snapshotBytes).toBeGreaterThan(10_000);
 
@@ -217,6 +223,24 @@ test('Native macOS Aimake.app binary E2E: codesign verification, system-synced a
     );
     const firstImage = await fs.readFile(path.join(exportDir, 'slide-01.png'));
     expect(firstImage.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+
+    // A copied release with a missing CLI must fail even beside a working checkout.
+    const failureReportPath = path.join(tmpDir, 'native-failure.json');
+    const checkFailedLaunch = async (reason: string) => {
+      await expect(execFileAsync(
+        appBin,
+        ['--deck', deckPath, '--workspace', tmpDir, '--self-test-json', failureReportPath],
+        { timeout: 18_000, env: launchEnv }
+      )).rejects.toMatchObject({ code: 1 });
+
+      const failureReport = JSON.parse(await fs.readFile(failureReportPath, 'utf8'));
+      expect(failureReport).toMatchObject({ ok: false, error: expect.stringMatching(reason) });
+      expect(failureReport.error).not.toContain(tmpDir);
+    };
+    await fs.rm(cliPath);
+    await checkFailedLaunch('^bundle-incomplete:');
+    await fs.writeFile(cliPath, "import 'aimake-installer-missing-test-package';", 'utf8');
+    await checkFailedLaunch('^runtime-incomplete:');
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }

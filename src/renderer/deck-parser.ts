@@ -28,47 +28,50 @@ const DEFAULT_FRONTMATTER: DeckFrontmatter = {
   tags: [],
 };
 
-/**
- * Splits markdown into slide chunks by `---` outside fenced code blocks.
- */
-function splitSlidesOutsideFences(body: string): string[] {
-  const lines = body.replace(/\r\n/g, '\n').split('\n');
-  const chunks: string[] = [];
-  let current: string[] = [];
-  let inFence = false;
+function slideRanges(body: string): { start: number; end: number }[] {
+  const ranges: { start: number; end: number }[] = [];
+  let start = 0;
   let fenceMarker = '';
 
-  for (const line of lines) {
-    const trimmed = line.trim();
-    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/);
-    if (fenceMatch) {
-      if (!inFence) {
-        inFence = true;
-        fenceMarker = fenceMatch[1][0];
-      } else if (trimmed.startsWith(fenceMarker.repeat(3))) {
-        inFence = false;
-        fenceMarker = '';
-      }
-      current.push(line);
-      continue;
+  const append = (end: number) => {
+    const section = body.slice(start, end);
+    if (section.trim()) {
+      ranges.push({
+        start: start + section.length - section.trimStart().length,
+        end: start + section.trimEnd().length,
+      });
     }
+  };
 
-    if (!inFence && /^---+\s*$/.test(trimmed)) {
-      if (current.join('\n').trim().length > 0) {
-        chunks.push(current.join('\n').trim());
-      }
-      current = [];
-      continue;
+  for (const match of body.matchAll(/[^\n]*\n|[^\n]+$/g)) {
+    const line = match[0].trim();
+    const fence = line.match(/^(`{3,}|~{3,})/);
+    if (fence) {
+      if (!fenceMarker) fenceMarker = fence[1][0];
+      else if (line.startsWith(fenceMarker.repeat(3))) fenceMarker = '';
+    } else if (!fenceMarker && /^---+$/.test(line)) {
+      append(match.index);
+      start = match.index + match[0].length;
     }
-
-    current.push(line);
   }
 
-  if (current.join('\n').trim().length > 0) {
-    chunks.push(current.join('\n').trim());
-  }
+  append(body.length);
+  return ranges;
+}
 
-  return chunks;
+function readDeckMatter(markdown: string) {
+  return matter(markdown, {
+    engines: {
+      yaml: (source: string) => (YAML.parse(source.replace(/\r\n?/g, '\n')) as Record<string, unknown>) || {},
+    },
+  });
+}
+
+/** Source offsets for slide edits that must preserve the surrounding Markdown verbatim. */
+export function getDeckSlideSourceRanges(markdown: string): { start: number; end: number }[] {
+  const { content } = readDeckMatter(markdown);
+  const offset = markdown.length - content.length;
+  return slideRanges(content).map(({ start, end }) => ({ start: start + offset, end: end + offset }));
 }
 
 function parseSceneComment(chunk: string): {
@@ -491,11 +494,7 @@ function parseSingleSlide(rawChunk: string, index: number, total: number): DeckS
 }
 
 export function parseDeckMarkdown(markdown: string, sourcePath?: string): DeckDocument {
-  const parsed = matter(markdown, {
-    engines: {
-      yaml: (s: string) => (YAML.parse(s) as Record<string, unknown>) || {},
-    },
-  });
+  const parsed = readDeckMatter(markdown);
   const data = parsed.data as Record<string, unknown>;
 
   const frontmatter: DeckFrontmatter = {
@@ -513,7 +512,9 @@ export function parseDeckMarkdown(markdown: string, sourcePath?: string): DeckDo
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
   };
 
-  const rawChunks = splitSlidesOutsideFences(parsed.content);
+  const rawChunks = slideRanges(parsed.content).map(({ start, end }) =>
+    parsed.content.slice(start, end).replace(/\r\n/g, '\n')
+  );
   const slides = rawChunks.map((chunk, idx) => parseSingleSlide(chunk, idx, rawChunks.length));
 
   if (slides.length === 0) {

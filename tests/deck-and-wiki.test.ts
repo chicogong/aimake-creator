@@ -442,6 +442,23 @@ describe('Universal Host Symlink Installer, MCP Server & Static Site Builder', (
       expect(rootHtml).not.toContain('Apache-2.0');
       expect(rootHtml).not.toContain('Open-Source');
       expect(rootHtml).not.toContain('爱创星球');
+      expect(rootHtml).toContain('把笔记做成');
+      expect(rootHtml).toContain('用这个样例试做');
+      expect(rootHtml).toContain('sample=bonsai_27b&amp;template=xhs-warm-magazine&amp;aspect=3%3A4');
+      expect(rootHtml).toContain('https://github.com/chicogong/aimake-creator/releases/latest');
+      expect(rootHtml).not.toContain('hero-stage-frame');
+      expect(rootHtml).not.toContain('台灯位置自查');
+      for (const asset of [
+        'brand/showcase/bonsai-27b.webp',
+        'brand/showcase/bonsai-benchmarks.webp',
+        'brand/showcase/safe-ai-edit.webp',
+        'brand/showcase/raster-export.webp',
+        'samples/news-bonsai-27b/compression.jpg',
+      ]) {
+        expect((await fs.stat(path.join(tmpSite, asset))).size).toBeGreaterThan(0);
+      }
+      const enHtml = await fs.readFile(path.join(tmpSite, 'en', 'index.html'), 'utf8');
+      expect(enHtml).toContain('Try this sample');
 
       const playgroundHtml = await fs.readFile(path.join(tmpSite, 'playground', 'index.html'), 'utf8');
       expect(playgroundHtml).toContain('Aimake 爱创工坊');

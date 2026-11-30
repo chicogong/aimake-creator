@@ -1,53 +1,38 @@
 import { lucideIcon } from './icons.js';
 
 export const CALM_STUDIO_MARKUP = `
-  <!-- 46px Single-Row Translucent Atelier Top Bar -->
   <header class="topbar">
     <div class="topbar-left">
       <button class="icon-btn" id="btn-toggle-sidebar" title="收起/展开工作区栏 (⌘\\)" aria-label="切换工作区栏">
         ${lucideIcon('panelLeft', 'ic ic-lg')}
       </button>
 
-      <button class="workspace-pill" id="btn-workspace-switcher" title="切换或新建创作工作区">
-        <span class="brand-mark-badge" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 512 512" fill="none">
-            <path fill="#6951FF" d="M117 121 L258 79 Q293 69 286 103 L231 370 Q226 394 205 394 H117 Q93 394 93 370 V148 Q93 130 117 121 Z"></path>
-            <rect fill="#FFCB49" x="304" y="98" width="156" height="156" rx="28"></rect>
-            <path fill="#B7AAFF" d="M292 273 H346 Q364 273 360 296 L345 379 Q342 395 321 395 H276 Q258 395 263 377 L281 295 Q285 273 292 273 Z"></path>
-            <path fill="#FF6B74" d="M460 282 V368 Q460 395 432 395 H361 Q358 395 359 384 C367 316 399 286 448 282 Z"></path>
-          </svg>
-        </span>
+      <button class="btn btn-ghost workspace-switcher" id="btn-workspace-switcher" title="切换或新建创作工作区">
         <span class="workspace-name" id="workspace-name-label">Aimake 创作工作区</span>
         ${lucideIcon('chevronDown', 'ic ic-sm')}
       </button>
     </div>
 
-    <!-- Center: Clean End-to-End Closed-Loop Progress Anchor -->
     <nav class="loop-stepper" aria-label="端到端创作闭环">
-      <button class="loop-step" data-loop-step="intake" title="拖入或粘贴素材，自动沉淀到工作区知识库">素材</button>
-      <span class="loop-sep">·</span>
-      <button class="loop-step" data-loop-step="author" title="协同创作与大纲推演">创作</button>
-      <span class="loop-sep">·</span>
-      <button class="loop-step active" data-loop-step="stage" title="实时视觉舞台与所见即所得微调">舞台</button>
-      <span class="loop-sep">·</span>
-      <button class="loop-step" data-loop-step="deliver" title="多模态成品交付与资产归档回流">交付</button>
+      <button class="btn btn-ghost btn-sm loop-step" data-loop-step="intake" title="拖入或粘贴素材，自动沉淀到工作区知识库">素材</button>
+      <button class="btn btn-ghost btn-sm loop-step" data-loop-step="author" title="编辑作品 Markdown (⌘E)">编辑</button>
+      <button class="btn btn-ghost btn-sm loop-step active" data-loop-step="stage" aria-current="step" title="预览作品，双击预览中的文字可修改">预览</button>
+      <button class="btn btn-ghost btn-sm loop-step" data-loop-step="deliver" title="多模态成品交付与资产归档回流">交付</button>
     </nav>
 
-    <!-- Right: 3 Tactile Primary Actions with Crisp Lucide Icons -->
     <div class="topbar-right">
-      <button class="btn btn-ai-trigger" id="btn-open-ai" title="协同创作与智能改稿 (⌘J / 选择创作工具)">
-        <span class="live-dot" id="live-sync-dot" style="display:none"></span>
+      <button class="btn btn-ghost" id="btn-open-ai" aria-label="协同创作" title="协同创作与智能改稿 (⌘J / 选择创作工具)">
         ${lucideIcon('workflow')}
         <span>协同创作</span>
         ${lucideIcon('chevronDown', 'ic ic-sm')}
       </button>
 
-      <button class="btn btn-radar-trigger" id="btn-open-radar" title="浏览近期消息和原文">
+      <button class="btn btn-ghost" id="btn-open-radar" aria-label="灵感雷达" title="浏览近期消息和原文">
         ${lucideIcon('flame')}
         <span>灵感雷达</span>
       </button>
 
-      <button class="btn" id="btn-open-gallery" title="浏览视觉风格和示例作品">
+      <button class="btn btn-ghost" id="btn-open-gallery" aria-label="风格与同款" title="浏览视觉风格和示例作品">
         ${lucideIcon('layoutGrid')}
         <span>风格与同款</span>
       </button>
@@ -56,7 +41,7 @@ export const CALM_STUDIO_MARKUP = `
         ${lucideIcon('settings')}
       </button>
 
-      <button class="btn btn-primary" id="btn-open-export" title="一键导出高清图、公众号、PDF、PPTX 或口播视频">
+      <button class="btn btn-primary" id="btn-open-export" aria-label="导出" title="一键导出高清图、公众号、PDF、PPTX 或口播视频">
         ${lucideIcon('upload')}
         <span>导出</span>
       </button>
@@ -77,7 +62,7 @@ export const CALM_STUDIO_MARKUP = `
       <div class="sidebar-scroll">
         <div class="sidebar-shortcuts">
           <button class="nav-item" id="btn-sidebar-radar">${lucideIcon('flame', 'ic ic-sm')} 灵感雷达</button>
-          <button class="nav-item" id="btn-open-trending">${lucideIcon('layoutGrid', 'ic ic-sm')} 示例作品</button>
+          <button class="nav-item" id="btn-open-samples">${lucideIcon('layoutGrid', 'ic ic-sm')} 科技样稿</button>
         </div>
 
         <!-- Claude-Style Unified Category Filter Pills -->
@@ -135,24 +120,17 @@ export const CALM_STUDIO_MARKUP = `
 
     <!-- Center 85%+ Calm Visual Stage -->
     <main class="stage-wrap">
-      <!-- Floating Glassmorphism Canvas Status Bar -->
       <div class="stage-status-bar" id="stage-status-bar" aria-label="画板状态">
-        <span class="status-indicator-dot pulse"></span>
         <span class="status-label" id="status-deck-name">作品加载中</span>
-        <span class="status-sep">·</span>
-        <span id="status-aspect-val">16:9</span>
-        <span class="status-sep">·</span>
-        <span id="status-slide-text">第 1 / 4 页</span>
-        <span class="status-sep">·</span>
-        <button class="context-moat-pill" id="btn-toggle-context-drawer" title="查看当前作品引用的知识库萃取、素材溯源与上下文壁垒 (⌘I)">
-          <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M8 5v3m0 2.5h.01"/></svg>
+        <span class="status-detail" id="status-aspect-val"></span>
+        <span class="status-detail" id="status-slide-text"></span>
+        <button class="btn btn-ghost btn-xs" id="btn-toggle-context-drawer" title="查看作品引用 (⌘I)" aria-controls="context-drawer" aria-expanded="false">
+          ${lucideIcon('quote', 'ic ic-sm')}
           <span id="context-moat-text">作品引用</span>
         </button>
-      </div>
-
-      <div class="live-sync-pill" id="live-sync-banner">
-        <span class="live-dot pulse"></span>
-        <span id="live-sync-text">已实时同步更新工作区作品</span>
+        <span class="stage-sync-message" id="live-sync-banner" aria-live="polite">
+          <span id="live-sync-text"></span>
+        </span>
       </div>
 
       <div class="stage-viewport">
@@ -163,59 +141,33 @@ export const CALM_STUDIO_MARKUP = `
       <aside class="drawer context-drawer workspace-view" id="context-drawer" aria-label="作品引用">
         <div class="context-drawer-header">
           <div class="context-drawer-title">
-            <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 3.5h11v9H2.5z"/><path d="M5.5 3.5v9M2.5 7h11"/></svg>
             <span>作品引用</span>
           </div>
-          <button class="icon-btn" id="btn-close-context-drawer" title="关闭抽屉 (Esc)">
-            <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          <button class="icon-btn" id="btn-close-context-drawer" title="关闭作品引用 (Esc)" aria-label="关闭作品引用">
+            ${lucideIcon('x', 'ic ic-sm')}
           </button>
         </div>
         <div class="context-drawer-body">
-          <!-- Section 1: Knowledge Extraction (Wiki) -->
           <div class="context-section">
             <div class="context-section-head">
-              <span class="context-section-title">知识库萃取 · Wiki</span>
-              <span class="context-badge" id="drawer-wiki-count">沉淀中</span>
+              <span class="context-section-title">引用核验</span>
+              <span class="context-detail" id="drawer-wiki-count"></span>
             </div>
-            <div class="context-card-list" id="drawer-wiki-list">
-              <div class="context-card">
-                <span class="context-card-title">[[token-governance]]</span>
-                <span class="context-card-desc"><=3000 Token 上下文路由与防幻觉实体地图</span>
-                <span class="context-card-meta"><span>知识复利</span><span>·</span><span>私有留存</span></span>
-              </div>
-              <div class="context-card">
-                <span class="context-card-title">[[audience-of-one]]</span>
-                <span class="context-card-desc">个人软件觉醒：为一人而做的本地高密度工具</span>
-                <span class="context-card-meta"><span>Karpathy 原则</span><span>·</span><span>已核验</span></span>
-              </div>
-            </div>
+            <div class="context-card-list" id="drawer-wiki-list"></div>
           </div>
 
-          <!-- Section 2: Grounded News & Sources -->
           <div class="context-section">
             <div class="context-section-head">
-              <span class="context-section-title">一线情报与时事 · Radar</span>
-              <button class="context-action-btn" id="drawer-btn-refresh-radar">更新雷达</button>
+              <span class="context-section-title">近期消息</span>
+              <button class="btn btn-ghost btn-xs" id="drawer-btn-refresh-radar">更新雷达</button>
             </div>
-            <div class="context-card-list" id="drawer-sources-list">
-              <div class="context-card">
-                <span class="context-card-title">@karpathy: Vibe Coding 软件范式转移</span>
-                <span class="context-card-desc">X 4.8M+ 浏览爆款，敲击代码行数归零，跟随机感对话</span>
-                <span class="context-card-meta"><span>4.8M views</span><span>·</span><span>已沉淀到素材库</span></span>
-              </div>
-              <div class="context-card">
-                <span class="context-card-title">Google Antigravity & Gemini 4: 全新 Agent 协同范式</span>
-                <span class="context-card-desc">深度解构端侧智能与自主协同架构，AI Native 时代研发标准</span>
-                <span class="context-card-meta"><span>2026 前沿</span><span>·</span><span>已关联当前作品</span></span>
-              </div>
-            </div>
+            <div class="context-card-list" id="drawer-sources-list"></div>
           </div>
 
           <!-- Section 3: Multimodal Artifacts -->
           <div class="context-section">
             <div class="context-section-head">
-              <span class="context-section-title">全域多模态同款交付</span>
-              <span class="context-badge">5 大介质</span>
+              <span class="context-section-title">交付格式</span>
             </div>
             <div class="context-artifacts-grid" id="drawer-artifacts-list">
               <div class="artifact-tile"><span class="artifact-icon">📱</span><span class="artifact-name">小红书 3:4 卡片</span></div>
@@ -228,27 +180,26 @@ export const CALM_STUDIO_MARKUP = `
         </div>
       </aside>
 
-      <!-- Floating Bottom Filmstrip & Tactile Dock (Linear / Apple Keynote Restrained 5 Core Control Groups) -->
       <div class="stage-dock" role="toolbar" aria-label="舞台快捷栏">
         <!-- 群组 1: 页码导航与快捷页面操作 -->
         <div class="slide-nav-group" role="group" aria-label="幻灯片导航与页面管理">
-          <button class="dock-icon-btn" id="btn-prev-slide" title="上一页 (← / PageUp)" aria-label="上一页">
+          <button class="icon-btn" id="btn-prev-slide" title="上一页 (← / PageUp)" aria-label="上一页">
             ${lucideIcon('chevronLeft', 'ic ic-sm')}
           </button>
           <div class="slide-pills-wrap">
             <div class="slide-pills" id="slide-pills"></div>
           </div>
-          <button class="dock-icon-btn" id="btn-next-slide" title="下一页 (→ / Space / PageDown)" aria-label="下一页">
+          <button class="icon-btn" id="btn-next-slide" title="下一页 (→ / Space / PageDown)" aria-label="下一页">
             ${lucideIcon('chevronRight', 'ic ic-sm')}
           </button>
           <div class="slide-quick-actions" role="group" aria-label="页面增删复制">
-            <button class="dock-icon-btn" id="btn-add-slide" title="在当前页后新增一页 (+)" aria-label="新增页">
+            <button class="icon-btn" id="btn-add-slide" title="在当前页后新增一页 (+)" aria-label="新增页">
               ${lucideIcon('plus', 'ic ic-sm')}
             </button>
-            <button class="dock-icon-btn" id="btn-dup-slide" title="复制当前页" aria-label="复制页">
+            <button class="icon-btn" id="btn-dup-slide" title="复制当前页" aria-label="复制页">
               ${lucideIcon('copy', 'ic ic-sm')}
             </button>
-            <button class="dock-icon-btn dock-icon-btn-danger" id="btn-del-slide" title="删除当前页" aria-label="删除页">
+            <button class="icon-btn dock-icon-btn-danger" id="btn-del-slide" title="删除当前页" aria-label="删除页">
               ${lucideIcon('trash', 'ic ic-sm')}
             </button>
           </div>
@@ -256,15 +207,14 @@ export const CALM_STUDIO_MARKUP = `
 
         <div class="dock-divider" aria-hidden="true"></div>
 
-        <!-- 群组 2: 画幅比例小胶囊 -->
-        <button class="dock-chip" id="btn-dock-aspect" title="切换画幅比例（16:9, 9:16, 3:4, 1:1, 4:5）">
+        <button class="btn btn-ghost btn-xs" id="btn-dock-aspect" title="切换画幅比例（16:9, 9:16, 3:4, 1:1, 4:5）">
           <svg class="ic ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="2"/></svg>
           <span id="active-aspect-label">16:9</span>
           ${lucideIcon('chevronDown', 'ic ic-sm')}
         </button>
 
         <!-- 群组 3: 模板快速切换触发器 -->
-        <button class="dock-chip" id="btn-dock-style" title="快速切换 36 套视觉风格或一键做同款">
+        <button class="btn btn-ghost btn-xs" id="btn-dock-style" title="快速切换 36 套视觉风格或一键做同款">
           ${lucideIcon('layers', 'ic ic-sm')}
           <span id="active-style-label">瑞士网格</span>
           ${lucideIcon('chevronDown', 'ic ic-sm')}
@@ -273,33 +223,32 @@ export const CALM_STUDIO_MARKUP = `
         <div class="dock-divider" aria-hidden="true"></div>
 
         <!-- 群组 4: 自适应缩放与全屏演示 -->
-        <button class="dock-chip dock-chip-muted" id="btn-dock-zoom" title="切换自适应缩放 / 100% 原比例">自适应</button>
-        <button class="dock-icon-btn" id="btn-dock-fullscreen" title="全屏演示模式 (F)" aria-label="全屏演示">
+        <button class="btn btn-ghost btn-xs" id="btn-dock-zoom" title="切换自适应缩放 / 100% 原比例">自适应</button>
+        <button class="icon-btn" id="btn-dock-fullscreen" title="全屏演示模式 (F)" aria-label="全屏演示">
           ${lucideIcon('maximize', 'ic ic-sm')}
         </button>
 
         <div class="dock-divider" aria-hidden="true"></div>
 
-        <!-- 群组 5: 分镜助手胶囊 -->
-        <button class="dock-chip dock-chip-ai" id="btn-toggle-chat" title="展开/收起分镜助手 (⌘J)">
+        <button class="btn btn-ghost btn-xs" aria-pressed="false" id="btn-toggle-chat" title="展开/收起分镜助手 (⌘J)">
           ${lucideIcon('pencil', 'ic ic-sm')}
           <span>分镜助手</span>
         </button>
 
         <!-- 群组 6: 命令面板 (⌘K) -->
-        <button class="dock-chip dock-chip-muted" id="btn-open-cmdk" title="打开命令面板 (⌘K)">⌘K</button>
+        <button class="btn btn-ghost btn-xs" id="btn-open-cmdk" title="打开命令面板 (⌘K)">⌘K</button>
 
         <!-- Secondary preserved elements in DOM for keyboard shortcuts and event listeners -->
         <div class="dock-actions-secondary" style="display:none;" aria-hidden="true">
-          <button class="dock-chip dock-chip-wechat" id="btn-quick-copy-wechat" title="一键复制微信公众号富文本，直粘后台">
+          <button class="btn btn-ghost btn-xs" id="btn-quick-copy-wechat" title="一键复制微信公众号富文本，直粘后台">
             ${lucideIcon('copy', 'ic ic-sm')}
             <span>复制公众号</span>
           </button>
-          <button class="dock-chip dock-chip-muted" id="btn-dock-locale" title="切换作品排版语言">
+          <button class="btn btn-ghost btn-xs" id="btn-dock-locale" title="切换作品排版语言">
             <span id="active-locale-label">中文</span>
             ${lucideIcon('chevronDown', 'ic ic-sm')}
           </button>
-          <button class="dock-chip dock-chip-muted" id="btn-open-polish" title="去 AI 味精修、素材入库与源码编辑">微调</button>
+          <button class="btn btn-ghost btn-xs" id="btn-open-polish" title="去 AI 味精修、素材入库与源码编辑">微调</button>
         </div>
       </div>
       <!-- In-window delivery view -->
@@ -435,6 +384,7 @@ export const CALM_STUDIO_MARKUP = `
                 <button class="btn" id="btn-import-cover">插入封面图</button>
                 <input type="file" id="cover-image-file" accept=".jpg,.jpeg,.png" hidden />
               </div>
+              <span id="markdown-draft-status" class="muted" aria-live="polite"></span>
               <button class="btn btn-primary" id="btn-save-source">保存源码</button>
             </div>
             <p style="font-size:11.5px;color:var(--ink-muted);">把光标放在封面页的空行，或选中旧图片引用来替换。支持 Bento、暖阳杂志和 LinkedIn 轮播模板的 JPEG 或 PNG。</p>
@@ -619,7 +569,7 @@ export const CALM_STUDIO_MARKUP = `
         <div class="chat-msg ai">
           <strong>Aimake 对话创作副驾驶</strong>
           <p style="margin:4px 0 0;color:var(--ink-secondary);">
-            支持 <strong>OpenAI 兼容 API</strong>（设置 → 模型）或自动调用本机 <strong>CodeBuddy / Claude / OpenCode / Codex / AGY</strong>。所有改稿无损写回当前页，支持跨重启一键撤销。
+            支持 <strong>OpenAI 兼容 API</strong>（设置 → 模型）或自动调用本机 <strong>CodeBuddy / Claude / OpenCode / Codex / AGY</strong>。查看改稿差异并确认后写入作品，应用后可还原。
           </p>
         </div>
       </div>
@@ -731,7 +681,7 @@ export const CALM_STUDIO_MARKUP = `
       <div class="segmented-tabs" id="gallery-mode-tabs">
         <button class="seg-tab active" data-gallery-tab="templates">全部模板（<span id="gallery-total-badge">36</span>）</button>
         <button class="seg-tab" data-gallery-tab="radar">近期新闻（<span id="radar-total-badge">0</span>）</button>
-        <button class="seg-tab" data-gallery-tab="trending">示例作品（<span id="trending-total-badge">6</span>）</button>
+        <button class="seg-tab" data-gallery-tab="samples">科技样稿</button>
         <button class="seg-tab" data-gallery-tab="packs">行业套件（<span id="packs-total-badge">7</span>）</button>
       </div>
 
@@ -754,12 +704,8 @@ export const CALM_STUDIO_MARKUP = `
         <div class="gallery-grid" id="gallery-template-grid"></div>
       </div>
 
-      <!-- Tab 2: 2026 Current-News Showcase Works -->
-      <div id="gallery-panel-trending" style="display:none;">
-        <p style="margin:0 0 14px;font-size:12.5px;color:var(--ink-secondary);line-height:1.55;">
-          结合 2026 最新 AI Agent、开源大模型、具身智能与创作者工作流热点制作的真实高质量范例。点击<strong>「导入为我的作品」</strong>即可直接编辑，或点击<strong>「套用同款风格」</strong>瞬间迁移到你的当前文稿。
-        </p>
-        <div class="gallery-grid" id="gallery-trending-grid"></div>
+      <div id="gallery-panel-samples" style="display:none;">
+        <div class="gallery-grid" id="gallery-samples-grid"></div>
       </div>
 
       <!-- Tab 3: 7 Industry Packs -->

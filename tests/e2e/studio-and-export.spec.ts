@@ -76,6 +76,37 @@ test('Aimake 2.0 Calm Studio E2E: renders calm stage, switches template via Visu
   }
 });
 
+test('keeps citations accessible in the plain stage controls on a narrow window', async ({ page }) => {
+  const workspaceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aimake-citation-controls-'));
+  const deckPath = path.join(workspaceDir, 'test.deck.md');
+  await fs.copyFile(path.resolve('examples/zh-creator-flywheel.deck.md'), deckPath);
+  const studio = await startStudioServer({ deckPath, workspaceDir });
+  try {
+    await page.setViewportSize({ width: 610, height: 750 });
+    await page.goto(studio.url);
+    await expect(page.locator('#workspace-name-label')).toBeVisible();
+    await page.getByRole('button', { name: '切换工作区栏' }).click();
+    const button = page.getByRole('button', { name: '作品引用', exact: true });
+    await expect(button).toBeVisible();
+    await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(page.getByRole('toolbar', { name: '舞台快捷栏' })).toHaveCSS('box-shadow', 'none');
+
+    await button.focus();
+    await button.press('Enter');
+    await expect(page.getByRole('button', { name: '关闭作品引用' })).toBeFocused();
+    await expect(page.locator('#drawer-wiki-list')).toContainText('wiki/token-governance.md#L34');
+    await expect(page.locator('#drawer-wiki-count')).toContainText('待核验');
+
+    await page.keyboard.press('Escape');
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('toolbar', { name: '舞台快捷栏' }).locator('[aria-current="page"]')).toHaveText('01');
+  } finally {
+    await studio.close();
+    await fs.rm(workspaceDir, { recursive: true, force: true });
+  }
+});
+
 test('reads real Markdown and opens delivery in the workspace instead of overlaying the canvas', async ({ page }) => {
   const workspaceDir = await fs.mkdtemp('/tmp/aimake-reader-e2e-');
   const deckPath = path.join(workspaceDir, 'reader.deck.md');
