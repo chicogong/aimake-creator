@@ -22,7 +22,15 @@ test('Studio keeps unsaved Markdown through reload and a fresh local server orig
   try {
     await page.goto(studio.url);
     await openEditor();
+    // A restart must keep the editor open if its draft has only reached session storage.
+    const prepareToQuit = () => page.evaluate(() =>
+      (window as Window & { __aimakePrepareToQuit(): Promise<{ ready?: boolean; deck?: string }> }).__aimakePrepareToQuit()
+    );
+    await page.route('**/api/markdown/draft', route => route.fulfill({ status: 503, json: { error: '暂时无法写入' } }));
     await editor.fill(edited);
+    expect((await prepareToQuit()).ready).not.toBe(true);
+    await page.unroute('**/api/markdown/draft');
+    expect(await prepareToQuit()).toMatchObject({ ready: true, deck: 'first.deck.md' });
     await expect(page.locator('#markdown-draft-status')).toHaveText('草稿已保存在此工作区');
     expect(await fs.readFile(deckPath, 'utf8')).toBe(original);
 

@@ -227,3 +227,17 @@ gh project item-list 3 --owner chicogong
 # 4. Merge PR with squash merge and delete feature branch
 gh pr merge <pr-number> --squash --delete-branch
 ```
+
+
+## macOS developer app updates
+
+With Node.js, pnpm, Git and Xcode Command Line Tools installed, run the following from a checkout:
+
+```sh
+python3 scripts/macos-dev-update.py install
+python3 scripts/macos-dev-update.py status
+```
+
+A per-user LaunchAgent checks the official main branch every five minutes. It builds changed commits in a separate checkout, verifies the bundle and checks the embedded CLI version. Updates apply to `~/Applications/Aimake Dev.app` after the running app quits. Choosing the developer update and restart action restores the workspace, manuscript or local development URL. The previous bundle is kept in `~/Applications/.aimake-dev-update/previous.app`. For unmerged PRs, build to a temporary directory and quit the test instance when the review is complete.
+
+Use `python3 scripts/macos-dev-update.py sync` to check immediately. The worker logs to `~/Library/Logs/Aimake Dev/update.log`. To disable the LaunchAgent, run `python3 scripts/macos-dev-update.py uninstall`. The installed app and workspaces stay available.

@@ -207,6 +207,18 @@ export const CALM_STUDIO_SCRIPT = `
     record.timer = setTimeout(() => flushMarkdownDraft(record), 200);
   }
 
+  // AppKit waits for persisted drafts before replying to a quit or Sparkle restart request.
+  window.__aimakePrepareToQuit = async () => {
+    const records = Array.from(markdownDrafts.values());
+    await Promise.all(records.map(record => flushMarkdownDraft(record)));
+    if (workspaceTransition || pendingWrites) return { reason: '工作区仍在写入，请稍后重试。' };
+    if (modelFormDirty) return { reason: '请先保存正在编辑的模型设置。' };
+    if ([...markdownDrafts.values()].some(record => record.value !== record.diskValue)) {
+      return { reason: '草稿尚未写入本地工作区。' };
+    }
+    return { ready: true, workspace: state.workspaceDir, deck: state.activeDeckRel };
+  };
+
   markdownEditor.addEventListener('input', rememberMarkdownEdit);
   window.addEventListener('pagehide', () => {
     for (const record of markdownDrafts.values()) flushMarkdownDraft(record, true);

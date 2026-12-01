@@ -185,13 +185,31 @@ gh pr merge <pr-number> --squash --delete-branch
 
 | 用途 | 入口 | 如何更新 |
 | --- | --- | --- |
-| 日常创作 | 「应用程序」里的 **Aimake**，从 [GitHub Releases](https://github.com/chicogong/aimake-creator/releases/latest) 安装 | 新版本发布后下载新的 DMG，退出旧版，再将新版拖进「应用程序」替换。作品保存在现有工作区。 |
-| 体验尚在 PR 的桌面改动 | 用户应用程序目录 `~/Applications` 里的 **Aimake Dev** | 从待验收的 PR 提交重新构建，退出再打开。默认打开独立样稿工作区，平时可以直接双击。 |
+| 日常创作 | 「应用程序」里的 **Aimake**，从 [GitHub Releases](https://github.com/chicogong/aimake-creator/releases/latest) 安装 | 2.1.2 起支持在应用内检查和安装经签名验证的新发行版。更早的版本需要先用最新发行包升级一次。 |
+| 日常体验主分支 | 用户应用程序目录 `~/Applications` 里的 **Aimake Dev** | 启用下方的 Dev 自动更新后，主分支的新提交会在后台构建。退出旧版后安装新版。 |
 | 调试 UI 或改作品源码 | 用 `pnpm desktop:dev` 启动源码服务，再让 Aimake Dev 连接开发 URL | 保存 UI 源码后，服务重启，开发窗口自动加载新代码。若正在编辑未保存的 Markdown，窗口保留原内容并提示保存后刷新。 |
 
-仓库里的 `dist-desktop/Aimake.app` 是打包产物，在 Spotlight 里也会显示为「Aimake」。构建和验收在临时工作树里做，日常启动用上表的入口。独立运行的 Aimake Dev 使用自己的缓存和内置程序。PR 更新后，重建再打开它即可体验新代码。
+仓库里的 `dist-desktop/Aimake.app` 是打包产物，在 Spotlight 里也会显示为「Aimake」。构建和验收在临时工作树里做，日常启动用上表的入口。独立运行的 Aimake Dev 使用自己的缓存和内置程序。尚未合入的 PR 可以在专用测试目录构建和运行。
 
 左栏切换当前工作区内的作品，顶部标签切换工作区。标签旁的「＋」打开最近工作区、选择文件夹或新建工作区。安装包文件由 Release 提供，PR 上的 CI 结果用于验收当前提交。
+
+### 启用本机 Dev 自动更新
+
+在具备 Node.js、pnpm、git 和 Xcode 命令行工具的开发 Mac 上执行一次：
+
+```sh
+python3 scripts/macos-dev-update.py install
+```
+
+登录用户的 LaunchAgent 每五分钟从官方仓库检出 `main` 的最新提交。构建在独立目录进行，用提交号识别同版本的新代码。签名验证和包内 CLI 版本检查通过后，更新器把新应用暂存在用户应用目录。正在运行的 `Aimake Dev.app` 可以继续编辑。退出后更新器原子替换应用，保留上一个版本到 `~/Applications/.aimake-dev-update/previous.app`。选择开发版菜单中的更新并重启，可回到原来的工作区、稿件或本地源码服务。
+
+```sh
+python3 scripts/macos-dev-update.py status
+python3 scripts/macos-dev-update.py sync
+tail -n 30 "$HOME/Library/Logs/Aimake Dev/update.log"
+```
+
+`status` 显示已安装和已暂存的提交号。构建期间断网或失败，定时任务会再次尝试。已经暂存的构建支持离线安装。运行 `python3 scripts/macos-dev-update.py uninstall` 可停用自动更新，已安装的应用和工作区继续保留。
 
 ### 两种开发入口
 
@@ -208,13 +226,14 @@ pnpm desktop:dev --workspace "$test_workspace" "$test_workspace/decks/trial.deck
 
 ```sh
 pnpm build
-node scripts/build-macos-app.mjs --dev --out "$HOME/Applications"
-open "$HOME/Applications/Aimake Dev.app"
+test_build=$(mktemp -d /tmp/aimake-dev-build.XXXXXX)
+node scripts/build-macos-app.mjs --dev --out "$test_build"
+open -n "$test_build/Aimake Dev.app" --args --workspace "$test_workspace"
 ```
 
 需要在原生窗口里调 UI 时，先退出正在运行的开发版，再在另一个终端执行 `open "$HOME/Applications/Aimake Dev.app" --args --url "http://127.0.0.1:4319/?dev=1"`。之后持续保存代码即可直接在同一原生窗口看结果。
 
-修改 Swift 后，先用 `⌘Q` 退出开发版，再重新构建与打开。普通的 `open` 会复用同一个运行实例。`open -n` 留给需要独立进程的测试。正式版保留 `aimake://` 的系统注册。
+手工验收 PR 后用 `⌘Q` 退出临时测试实例，日常工作从 `~/Applications/Aimake Dev.app` 打开。修改 Swift 后，退出临时实例再重新构建与打开。普通的 `open` 会复用同一个运行实例。`open -n` 留给需要独立进程的测试。正式版保留 `aimake://` 的系统注册。
 
 ### 桌面交互复验
 
