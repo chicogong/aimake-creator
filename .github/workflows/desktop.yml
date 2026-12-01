@@ -57,6 +57,7 @@ jobs:
         run: |
           pnpm exec playwright test tests/e2e/desktop-and-marketplace.spec.ts --grep 'Native macOS'
           node scripts/build-macos-app.mjs --dev --out "$RUNNER_TEMP/dev-app"
+          /usr/bin/python3 -B tests/macos-automatic-update.test.py
 
   build-macos:
     if: github.event_name != 'pull_request'
