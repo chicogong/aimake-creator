@@ -4,13 +4,15 @@ Create illustrated stories, presentations and videos from an idea and its source
 
 **English** · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
-[Download for macOS](https://github.com/chicogong/aimake-creator/releases/latest) · [Try the web playground](https://aimake.cc/playground/) · [Documentation](./docs/DOCS_INDEX.md) · [Discussions](https://github.com/chicogong/aimake-creator/discussions)
+[Try the web playground](https://aimake.cc/playground/) · [macOS Preview](https://github.com/chicogong/aimake-creator/releases/latest) · [Documentation](./docs/DOCS_INDEX.md) · [Discussions](https://github.com/chicogong/aimake-creator/discussions)
 
 ![The space station cargo story in the macOS technology journal workspace](./docs/assets/desktop-tech-journal.jpg)
 
 *A four-page story illustrated with NASA photographs. [Open the manuscript, images and source notes](./examples/news-cygnus-xl/).*
 
 ## Get started
+
+**Try it in the browser.** Open a sample in the [web playground](https://aimake.cc/playground/), edit one page, and export the finished work.
 
 **macOS app.** Download the DMG or ZIP from [Releases](https://github.com/chicogong/aimake-creator/releases/latest), then open Aimake. The v2.1 Apple Silicon installer includes Node.js and supports macOS 14 or later. Files marked Preview use an ad-hoc signature and may be blocked on first launch by Gatekeeper. The CLI below also opens a local workspace. Create a workspace in a folder you can write to, or open one with a `.deck.md` file. See [desktop export dependencies](#export-formats) and the [packaging issue](https://github.com/chicogong/aimake-creator/issues/53) if an export fails.
 

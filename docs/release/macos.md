@@ -1,5 +1,7 @@
 # macOS 安装包发行
 
+当前版本按 MIT 许可证开源。首次试用可以直接进入[在线工坊](https://aimake.cc/playground/)。需要本地工作区的用户可以安装 GitHub Release 中的 CLI。桌面下载入口标记为技术预览版。团队获得 Developer ID Application 和公证凭据后，使用下文的正式发行流程。最新更新源首次提供已公证安装包后，后续缺少签名凭据的 Preview 会停在草稿中。
+
 DMG 和 ZIP 都包含原生 Aimake、固定版本的 Node.js、渲染器及本机插件资源。每次只构建当前 Mac 架构的安装包，最低系统版本为 macOS 14。
 
 | 文件名 | Apple 验证 | 交付用途 |

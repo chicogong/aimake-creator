@@ -201,6 +201,8 @@ gh pr merge <pr-number> --squash --delete-branch
 python3 scripts/macos-dev-update.py install
 ```
 
+主分支启用 GitHub 规则集。所有变更经 PR 合并，需与主分支同步，通过 GitHub Actions 的 `Typecheck, Test & Audit` 与 `macOS PR gate`，并解决开放的评审讨论。只改 `docs/` 和根目录 README 时，macOS 门禁会确认变更范围。其余改动还会触发原生 macOS 构建和自动升级回归。个人维护阶段允许作者在必需检查通过后自行合并。[主分支规则](https://github.com/chicogong/aimake-creator/rules)
+
 登录用户的 LaunchAgent 每五分钟从官方仓库检出 `main` 的最新提交。构建在独立目录进行，用提交号识别同版本的新代码。签名验证和包内 CLI 版本检查通过后，更新器把新应用暂存在用户应用目录。正在运行的 `Aimake Dev.app` 可以继续编辑。退出后更新器原子替换应用，保留上一个版本到 `~/Applications/.aimake-dev-update/previous.app`。选择开发版菜单中的更新并重启，可回到原来的工作区、稿件或本地源码服务。
 
 ```sh

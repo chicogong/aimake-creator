@@ -238,6 +238,8 @@ python3 scripts/macos-dev-update.py install
 python3 scripts/macos-dev-update.py status
 ```
 
+Changes to the default branch go through a pull request. The branch must be up to date, review conversations resolved, and both GitHub Actions checks green (`Typecheck, Test & Audit` and `macOS PR gate`). For changes limited to `docs/` and root READMEs, the macOS check verifies the changed paths. Other changes also run the native build and update tests on macOS. A solo maintainer can merge a checked PR without a second reviewer. [Main branch rules](https://github.com/chicogong/aimake-creator/rules)
+
 A per-user LaunchAgent checks the official main branch every five minutes. It builds changed commits in a separate checkout, verifies the bundle and checks the embedded CLI version. Updates apply to `~/Applications/Aimake Dev.app` after the running app quits. Choosing the developer update and restart action restores the workspace, manuscript or local development URL. The previous bundle is kept in `~/Applications/.aimake-dev-update/previous.app`. For unmerged PRs, build to a temporary directory and quit the test instance when the review is complete.
 
 Use `python3 scripts/macos-dev-update.py sync` to check immediately. The worker logs to `~/Library/Logs/Aimake Dev/update.log`. To disable the LaunchAgent, run `python3 scripts/macos-dev-update.py uninstall`. The installed app and workspaces stay available.

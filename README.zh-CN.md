@@ -4,13 +4,15 @@
 
 [English](./README.md) · **简体中文** · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
-[下载 macOS 版](https://github.com/chicogong/aimake-creator/releases/latest) · [在线工坊](https://aimake.cc/playground/) · [AI 插件安装](./docs/guides/LOCAL_AI_PLUGIN.zh-CN.md) · [科技图刊示例工作区](./docs/guides/STARTER_WORKSPACE.zh-CN.md) · [文档](./docs/DOCS_INDEX.md) · [讨论区](https://github.com/chicogong/aimake-creator/discussions)
+[在线工坊](https://aimake.cc/playground/) · [macOS 技术预览版](https://github.com/chicogong/aimake-creator/releases/latest) · [AI 插件安装](./docs/guides/LOCAL_AI_PLUGIN.zh-CN.md) · [科技图刊示例工作区](./docs/guides/STARTER_WORKSPACE.zh-CN.md) · [文档](./docs/DOCS_INDEX.md) · [讨论区](https://github.com/chicogong/aimake-creator/discussions)
 
 ![macOS 科技图刊工作区中的《空间站的货单》](./docs/assets/desktop-tech-journal.jpg)
 
 *《空间站的货单》保留了 NASA 发射现场和空间站实验的原始照片。[查看原稿和图片](./examples/news-cygnus-xl/)。*
 
 ## 开始使用
+
+**在线试做。** 在[在线工坊](https://aimake.cc/playground/)打开一份样稿，改一页，再导出成品。
 
 **macOS 桌面端。** 从 [Releases](https://github.com/chicogong/aimake-creator/releases/latest) 下载 DMG 或 ZIP 后打开 Aimake。v2.1 的 Apple Silicon 安装包适用于 macOS 14 及以上，内置 Node.js。文件名带 Preview 的体验包使用本地签名，macOS 默认安全设置可能拦截首次打开。也可以通过下面的 CLI 打开本地工作区。先选择有写入权限的文件夹作为工作区，再创建或打开 `.deck.md` 作品。遇到导出失败，可以查看[导出依赖](#导出格式)和[安装包问题](https://github.com/chicogong/aimake-creator/issues/53)。
 
