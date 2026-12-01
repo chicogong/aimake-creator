@@ -23,7 +23,11 @@ try {
   initial = release();
 } catch {
   // --verify-tag prevents accidentally creating the release at a different commit.
-  gh('create', tag, '--verify-tag', '--draft', '--generate-notes', '--title', 'Aimake Studio ' + version);
+  const options = ['--verify-tag', '--draft', '--generate-notes', '--title', 'Aimake Studio ' + version];
+  if (names.includes('Aimake-' + tag + '-macOS-Preview.zip')) {
+    options.push('--notes', '可直接使用[在线工坊](https://aimake.cc/playground/)。本地 CLI 随本次发行提供。macOS 安装包是尚未经过 Apple 公证的技术预览版，首次打开可能受到 Gatekeeper 拦截。');
+  }
+  gh('create', tag, ...options);
   initial = release();
 }
 
@@ -38,6 +42,17 @@ if (!initial.isDraft && initial.assets.some(asset => asset.name === 'appcast.xml
   }
 } else {
   await verifyAppcast(assets, version, publicKey);
+  const prerelease = version.includes('-');
+  let promote = false;
+  if (initial.isDraft) {
+    // Tag builds share a release queue. A delayed older tag must not move the users' update URL backwards.
+    const stable = JSON.parse(gh('list', '--exclude-drafts', '--exclude-pre-releases', '--limit', '1', '--json', 'tagName'));
+    const latest = stable.length ? JSON.parse(gh('view', '--json', 'tagName,assets')) : null;
+    promote = !prerelease && (!latest || tag.localeCompare(latest.tagName, 'en', { numeric: true }) > 0);
+    if (promote && latest?.assets.some(asset => asset.name === 'Aimake-' + latest.tagName + '-macOS.zip')) {
+      assert.ok(names.includes('Aimake-' + tag + '-macOS.zip'), 'The current update channel ships notarized macOS installers. Keep this Preview in draft until the signed installers are available.');
+    }
+  }
   // Check each uploaded object's digest, staging the signed feed only after the installer is available.
   const uploadOrder = [...names.filter(name => name !== 'appcast.xml'), 'appcast.xml'];
   for (const name of uploadOrder) {
@@ -50,11 +65,6 @@ if (!initial.isDraft && initial.assets.some(asset => asset.name === 'appcast.xml
     assert.equal(release().assets.find(asset => asset.name === name)?.digest, digest, 'Uploaded digest: ' + name);
   }
   if (initial.isDraft) {
-    // Tag builds share a release queue. A delayed older tag must not move the users' update URL backwards.
-    const stable = JSON.parse(gh('list', '--exclude-drafts', '--exclude-pre-releases', '--limit', '1', '--json', 'tagName'));
-    const latest = stable.length ? JSON.parse(gh('view', '--json', 'tagName')).tagName : '';
-    const prerelease = version.includes('-');
-    const promote = !prerelease && (!latest || tag.localeCompare(latest, 'en', { numeric: true }) > 0);
     gh('edit', tag, '--draft=false', '--latest=' + promote, ...(prerelease ? ['--prerelease'] : []));
   }
 }

@@ -6,14 +6,6 @@ on:
       - 'v*'
   pull_request:
     branches: [main]
-    paths:
-      - 'desktop/macos/**'
-      - 'scripts/*macos*'
-      - 'scripts/sparkle-tools.mjs'
-      - 'tests/macos-*'
-      - 'tests/e2e/desktop-and-marketplace.spec.ts'
-      - 'tests/e2e/studio-draft-recovery.spec.ts'
-      - '.github/workflows/desktop.yml'
   workflow_dispatch:
     inputs:
       signing:
@@ -32,17 +24,41 @@ permissions:
   contents: read
 
 jobs:
+  desktop-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      verify: ${{ steps.diff.outputs.verify }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        name: Check whether the PR changes desktop inputs
+        shell: bash
+        run: |
+          # Compare the actual PR merge tree to its base parent, including deletions and renames.
+          if git diff --quiet --no-ext-diff HEAD^1 HEAD -- . ':(top,glob,exclude)docs/**' ':(top,glob,exclude)README*.md'; then
+            echo 'verify=false' >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            [[ "$status" == 1 ]] || exit "$status"
+            echo 'verify=true' >> "$GITHUB_OUTPUT"
+          fi
+
   verify-update-path:
     name: Verify macOS update paths
-    if: github.event_name == 'pull_request'
+    needs: desktop-changes
+    if: needs.desktop-changes.outputs.verify == 'true'
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: pnpm
@@ -59,6 +75,24 @@ jobs:
           node scripts/build-macos-app.mjs --dev --out "$RUNNER_TEMP/dev-app"
           /usr/bin/python3 -B tests/macos-automatic-update.test.py
 
+  macos-pr-gate:
+    name: macOS PR gate
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    needs: [desktop-changes, verify-update-path]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the expected desktop verification result
+        env:
+          DIFF_RESULT: ${{ needs.desktop-changes.result }}
+          VERIFY: ${{ needs.desktop-changes.outputs.verify }}
+          MACOS_RESULT: ${{ needs.verify-update-path.result }}
+        run: |
+          echo "Changes: $DIFF_RESULT, desktop check needed: $VERIFY, result: $MACOS_RESULT"
+          [[ "$DIFF_RESULT" == success ]] && {
+            [[ "$VERIFY" == true && "$MACOS_RESULT" == success ]] ||
+            [[ "$VERIFY" == false && "$MACOS_RESULT" == skipped ]]
+          }
+
   build-macos:
     if: github.event_name != 'pull_request'
     permissions:
@@ -68,15 +102,15 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'pnpm'
@@ -167,7 +201,7 @@ jobs:
         run: node scripts/macos-appcast.mjs
 
       - name: Upload verified assets
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: aimake-release-${{ env.AIMAKE_RELEASE_VERSION }}-${{ runner.arch }}
           path: dist-exports/release/*
