@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { bundleMacNode } from './bundle-macos-node.mjs';
+import { ensureSparkle } from './sparkle-tools.mjs';
 import { copyPlaywrightRuntime } from './copy-playwright-runtime.mjs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -45,6 +46,25 @@ async function signApplication(app, node, identity) {
   }
   signMacArtifact(app, identity, identity ? ['--options', 'runtime'] : []);
   execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
+}
+
+async function embedSparkle(contentsDir, identity) {
+  const sdk = await ensureSparkle();
+  const frameworks = path.join(contentsDir, 'Frameworks');
+  const framework = path.join(frameworks, 'Sparkle.framework');
+  await fs.mkdir(frameworks, { recursive: true });
+  execFileSync('/usr/bin/ditto', [path.join(sdk, 'Sparkle.framework'), framework]);
+  await fs.copyFile(path.join(sdk, 'LICENSE'), path.join(contentsDir, 'Resources', 'Sparkle-LICENSE.txt'));
+  if (identity) {
+    // Outside Xcode's archive/export step, sign the nested helpers before their enclosing framework.
+    const helpers = path.join(framework, 'Versions', 'B');
+    signMacArtifact(path.join(helpers, 'XPCServices', 'Installer.xpc'), identity, ['--options', 'runtime']);
+    signMacArtifact(path.join(helpers, 'XPCServices', 'Downloader.xpc'), identity, ['--options', 'runtime', '--preserve-metadata=entitlements']);
+    signMacArtifact(path.join(helpers, 'Autoupdate'), identity, ['--options', 'runtime']);
+    signMacArtifact(path.join(helpers, 'Updater.app'), identity, ['--options', 'runtime']);
+    signMacArtifact(framework, identity, ['--options', 'runtime']);
+  }
+  return sdk;
 }
 
 // IEEE 802.3 CRC32 for PNG chunk generation
@@ -376,7 +396,7 @@ async function generateAppIconIcns(targetIcnsPath) {
   }
 }
 
-function buildInfoPlistXml(version, appName, bundleId, development) {
+function buildInfoPlistXml(version, appName, bundleId, development, updateKey) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -400,14 +420,26 @@ function buildInfoPlistXml(version, appName, bundleId, development) {
   <key>CFBundleShortVersionString</key>
   <string>${version}</string>
   <key>CFBundleVersion</key>
-  <string>1</string>
+  <string>${version}</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
-${development ? '' : `  <key>CFBundleURLTypes</key>
+${development ? '' : `  <key>SUFeedURL</key>
+  <string>https://github.com/chicogong/aimake-creator/releases/latest/download/appcast.xml</string>
+  <key>SUPublicEDKey</key>
+  <string>${updateKey}</string>
+  <key>SURequireSignedFeed</key>
+  <true/>
+  <key>SUVerifyUpdateBeforeExtraction</key>
+  <true/>
+  <key>SUEnableAutomaticChecks</key>
+  <true/>
+  <key>SUAutomaticallyUpdate</key>
+  <true/>
+  <key>CFBundleURLTypes</key>
   <array>
     <dict>
       <key>CFBundleTypeRole</key>
@@ -519,14 +551,22 @@ async function main() {
     await fs.copyFile(path.join(repoRoot, file), path.join(resourcesDir, file));
   }
 
+  const updateKey = development ? '' : (await fs.readFile(path.join(repoRoot, 'desktop/macos/sparkle-public-key.txt'), 'utf8')).trim();
+  if (!development && (!/^[A-Za-z0-9+/]{43}=$/.test(updateKey) || Buffer.from(updateKey, 'base64').length !== 32)) {
+    throw new Error('Expected a 32-byte Sparkle Ed25519 public key.');
+  }
+  const channelArgs = development
+    ? ['-D', 'AIMAKE_DEV', path.join(repoRoot, 'desktop/macos/DevUpdates.swift')]
+    : ['-F', await embedSparkle(contentsDir, identity), '-framework', 'Sparkle', '-Xlinker', '-rpath', '-Xlinker', '@executable_path/../Frameworks'];
+
   // 2. Write & lint Contents/Info.plist
-  await fs.writeFile(infoPlistPath, buildInfoPlistXml(appVersion, appName, bundleId, development), 'utf8');
+  await fs.writeFile(infoPlistPath, buildInfoPlistXml(appVersion, appName, bundleId, development, updateKey), 'utf8');
   execFileSync('/usr/bin/plutil', ['-lint', infoPlistPath], { stdio: 'pipe' });
 
   // 3. Compile Swift 6 AppKit + WebKit shell binary
   execFileSync(
     '/usr/bin/swiftc',
-    ['-O', '-target', (process.arch === 'arm64' ? 'arm64' : 'x86_64') + '-apple-macos14.0', '-framework', 'AppKit', '-framework', 'WebKit', swiftSourcePath, '-o', executablePath],
+    ['-O', '-parse-as-library', ...channelArgs, '-target', (process.arch === 'arm64' ? 'arm64' : 'x86_64') + '-apple-macos14.0', '-framework', 'AppKit', '-framework', 'WebKit', swiftSourcePath, '-o', executablePath],
     { stdio: 'inherit' }
   );
   await fs.chmod(executablePath, 0o755);

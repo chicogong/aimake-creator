@@ -14,10 +14,12 @@ Create illustrated stories, presentations and videos from an idea and its source
 
 **macOS app.** Download the DMG or ZIP from [Releases](https://github.com/chicogong/aimake-creator/releases/latest), then open Aimake. The v2.1 Apple Silicon installer includes Node.js and supports macOS 14 or later. Files marked Preview use an ad-hoc signature and may be blocked on first launch by Gatekeeper. The CLI below also opens a local workspace. Create a workspace in a folder you can write to, or open one with a `.deck.md` file. See [desktop export dependencies](#export-formats) and the [packaging issue](https://github.com/chicogong/aimake-creator/issues/53) if an export fails.
 
+Starting in 2.1.2, Aimake in Applications automatically checks for and downloads signed desktop updates. You can also use Check for Updates in the app menu. Install the new app once when upgrading from 2.1.1 or earlier. Aimake Dev can track the main branch separately. [Developer setup](./docs/guides/DEVELOPMENT_WORKFLOW.md)
+
 **CLI.** With Node.js 22 or newer, install the GitHub release package using npm and open the bundled demo.
 
 ```bash
-npm install -g https://github.com/chicogong/aimake-creator/releases/download/v2.1.1/aimake-studio-2.1.1.tgz
+npm install -g https://github.com/chicogong/aimake-creator/releases/download/v2.1.2/aimake-studio-2.1.2.tgz
 aimake doctor
 aimake studio --demo
 ```

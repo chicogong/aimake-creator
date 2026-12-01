@@ -44,14 +44,37 @@ node scripts/build-macos-dmg.mjs --release --out dist-desktop/release
 
 ## GitHub Actions
 
-工作流 `desktop.yml` 的手动运行可选择 `preview` 或 `release`。推送 `v<package.json 版本>` 标签时，完整签名配置会启用正式发行。全空配置生成明确标为 Preview 的安装包。部分配置或显式要求 release 时缺少凭据会中止构建。
+修改原生客户端、桌面打包或更新脚本的 PR 会在 macOS 上验证 Dev 安装与 Sparkle 签名，并实际构建、重新打开 Preview DMG 和 ZIP。该检查只读取仓库。
+
+工作流 `desktop.yml` 的手动运行可选择 `preview` 或 `release`。推送 `v<package.json 版本>` 标签时，完整签名配置会启用正式发行。Apple 签名项目全部留空时生成明确标为 Preview 的安装包。部分配置或显式要求 release 时缺少凭据会中止构建。
 
 | 仓库设置 | 用途 |
 | --- | --- |
+| Secret `SPARKLE_ED_PRIVATE_KEY` | Sparkle `generate_keys` 导出的 Ed25519 密钥，标签构建用它签署更新清单与最终 ZIP |
 | Variable `MACOS_DEVELOPER_ID` | 完整 Developer ID Application 主体名称或指纹 |
 | Secrets `MACOS_CERTIFICATE_P12_BASE64`、`MACOS_CERTIFICATE_PASSWORD` | 包含证书和私钥的 PKCS#12 文件 Base64 及其导出密码 |
 | Secrets `MACOS_NOTARY_KEY_BASE64`、`MACOS_NOTARY_KEY_ID`、`MACOS_NOTARY_ISSUER_ID` | 团队 App Store Connect API 的公证密钥 Base64、Key ID 和 Issuer ID |
 
-工作流在临时钥匙串中载入凭据并于结束时清理。标签对应的 GitHub Release 附带两个安装包、版本一致的 npm 包 `aimake-studio-<版本>.tgz`、`aimake-tech-journal-<版本>.zip` 和 `aimake-local-marketplace-<版本>.zip`。
+工作流在临时钥匙串中载入 Apple 凭据并于结束时清理。标签对应的 GitHub Release 附带两个安装包、Sparkle 更新清单 `appcast.xml`、版本一致的 npm 包 `aimake-studio-<版本>.tgz`、`aimake-tech-journal-<版本>.zip` 和 `aimake-local-marketplace-<版本>.zip`。
 
 下载 npm 包后，可在装有 Node.js 22 或更新版本的电脑上运行 `npm install -g ./aimake-studio-<版本>.tgz`。将科技图刊 ZIP 解压后，用 `aimake studio --workspace "./科技图刊"` 在浏览器中打开可编辑的示例工作区。
+
+
+## 桌面更新清单
+
+从 2.1.2 起，正式应用通过 Sparkle 检查 GitHub 最新正式版本上的 `appcast.xml`。从 2.1.1 及更早版本升级时，先安装一次带更新器的应用。之后可以通过应用菜单检查，或由应用自动检查。更新包的 Sparkle 签名负责验证来源与内容，首次下载的 macOS Preview 仍按系统的 Gatekeeper 规则检查。[Sparkle 更新发布说明](https://sparkle-project.org/documentation/publishing/)
+
+发版时推送与 `package.json` 一致的版本标签。需要预写发行说明时，可先创建同标签草稿。流水线从已经验收的最终 ZIP 生成更新清单，用仓库内的公钥独立验证清单和 ZIP，并核对其版本、下载地址、包标识与包内公钥。GitHub 确认各附件的 SHA-256 后才发布草稿。旧版本排在新版本之后完成时会保留在版本历史中。重跑已正式发布的同一标签会重新下载原有更新包和清单，再次验证两份签名。
+
+维护者的签名密钥位于登录钥匙串的 Sparkle 条目 `cc.aimake.desktop`。私钥的备份应和发行凭据一起保管。构建使用版本固定、已校验哈希的 Sparkle 官方工具，直接运行下列命令可取得工具目录并查看本地公钥。它应与 `desktop/macos/sparkle-public-key.txt` 一致。
+
+```sh
+sparkle_sdk=$(node scripts/sparkle-tools.mjs)
+"$sparkle_sdk/bin/generate_keys" --account cc.aimake.desktop -p
+```
+
+下载该标签的 macOS ZIP 和清单到同一目录，在对应标签的源码下运行以下命令即可独立核验，校验只读取公开数据。
+
+```sh
+node scripts/macos-appcast.mjs --verify --assets ./downloaded-release
+```

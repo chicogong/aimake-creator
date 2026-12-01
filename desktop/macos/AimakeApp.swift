@@ -3,6 +3,9 @@ import Darwin
 import Foundation
 import UniformTypeIdentifiers
 import WebKit
+#if !AIMAKE_DEV
+import Sparkle
+#endif
 
 struct LaunchOptions {
     var url: String?
@@ -163,6 +166,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var window: NSWindow!
     private var webView: WKWebView!
     private var statusItem: NSStatusItem?
+    private var checkingTermination = false
+    #if AIMAKE_DEV
+    var devLaunchURL: String? { options.url }
+    #else
+    private lazy var updaterController = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
+    #endif
 
     private var childProcess: Process?
     private var readinessTask: Task<Void, Never>?
@@ -204,6 +213,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         setupMainMenu()
         setupStatusBarItem()
         setupMainWindowAndWebView()
+        #if !AIMAKE_DEV
+        if !isSelfTestMode { updaterController.startUpdater() }
+        #endif
 
         scheduleSelfTestWatchdog(for: "local server startup", after: 20)
 
@@ -220,7 +232,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         return isSelfTestMode
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard hasFinishedInitialLoad, !isSelfTestMode else { return .terminateNow }
+        guard !checkingTermination else { return .terminateLater }
+        checkingTermination = true
+        Task {
+            let snapshot = try? await webView.callAsyncJavaScript("""
+                return await Promise.race([
+                    window.__aimakePrepareToQuit(),
+                    new Promise(resolve => setTimeout(() => resolve({reason: '工作区保存超时。'}), 5000))
+                ]);
+                """, arguments: [:], in: nil, contentWorld: .page) as? [String: Any]
+            var ready = snapshot?["ready"] as? Bool == true
+            if ready {
+                #if AIMAKE_DEV
+                DevUpdateMenu.preserveSession(workspace: snapshot?["workspace"] as? String, deck: snapshot?["deck"] as? String)
+                #endif
+                if options.url == nil, let workspace = snapshot?["workspace"] as? String,
+                   let deck = snapshot?["deck"] as? String {
+                    UserDefaults.standard.set(["workspace": workspace, "deck": deck], forKey: "lastStudioDocument")
+                }
+            } else {
+                #if AIMAKE_DEV
+                DevUpdateMenu.cancelRequestedRelaunch()
+                #endif
+                let alert = NSAlert()
+                alert.messageText = "退出前检查工作区"
+                alert.informativeText = (snapshot?["reason"] as? String ?? "暂时无法确认草稿是否已保存。") + " 仍然退出可能丢失未保存的修改。"
+                alert.addButton(withTitle: "返回工作台")
+                alert.addButton(withTitle: "仍然退出")
+                ready = alert.runModal() == .alertSecondButtonReturn
+            }
+            checkingTermination = false
+            sender.reply(toApplicationShouldTerminate: ready)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        #if AIMAKE_DEV
+        DevUpdateMenu.commitRequestedRelaunch()
+        #endif
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "aimakeNative")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "aimake")
         terminateStudioChildProcess()
@@ -239,6 +291,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let settingsItem = NSMenuItem(title: "设置…", action: #selector(openStudioSettings(_:)), keyEquivalent: ",")
         settingsItem.target = self
         appMenu.addItem(settingsItem)
+        #if AIMAKE_DEV
+        let updates = NSMenuItem(title: "检查开发版更新…", action: #selector(confirmDevUpdate(_:)), keyEquivalent: "")
+        updates.target = self
+        if !isSelfTestMode { DevUpdateMenu.observe(updates) }
+        #else
+        let updates = NSMenuItem(title: "检查更新…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+        updates.target = updaterController
+        #endif
+        appMenu.addItem(updates)
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide \(appName)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         let hideOthers = appMenu.addItem(
@@ -351,7 +412,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 button.title = "✦ Aimake"
                 button.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
             }
+            #if AIMAKE_DEV
+            button.toolTip = DevUpdateMenu.isInstalledCopy ? "Aimake Dev" : "Aimake Dev · 临时构建"
+            #else
             button.toolTip = "Aimake Studio · 爱创工坊"
+            #endif
         }
 
         let trayMenu = NSMenu(title: "Aimake Studio")
@@ -535,6 +600,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             return
         }
 
+        if options.workspaceDir == nil, options.deckPath == nil, !isSelfTestMode,
+           let last = UserDefaults.standard.dictionary(forKey: "lastStudioDocument") as? [String: String],
+           let workspace = last["workspace"], workspace.hasPrefix("/"),
+           let deck = last["deck"], !deck.hasPrefix("/") {
+            let root = URL(fileURLWithPath: workspace).resolvingSymlinksInPath().standardizedFileURL
+            let file = root.appendingPathComponent(deck).resolvingSymlinksInPath().standardizedFileURL
+            if file.path.hasPrefix(root.path + "/"), FileManager.default.isReadableFile(atPath: file.path) {
+                options.workspaceDir = root.path
+                options.deckPath = file.path
+            }
+        }
         if isDevelopmentBuild && options.workspaceDir == nil {
             do {
                 options.workspaceDir = try prepareDevelopmentWorkspace()
@@ -1876,6 +1952,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             let windowWidth = Int( contentSize.width.rounded() )
             let windowHeight = Int( contentSize.height.rounded() )
             let menuCount = NSApp.mainMenu?.items.count ?? 0
+            #if AIMAKE_DEV
+            let hasUpdateMenu = NSApp.mainMenu?.items.first?.submenu?.items.contains(where: { $0.action == #selector(confirmDevUpdate(_:)) && $0.target === self }) == true
+            #else
+            let hasUpdateMenu = NSApp.mainMenu?.items.first?.submenu?.items.contains(where: { $0.action == #selector(SPUStandardUpdaterController.checkForUpdates(_:)) && $0.target === updaterController }) == true
+            #endif
             let hasStatus = (statusItem != nil)
             let statusIcon = statusItem?.button?.image
             let retinaStatusIcon = statusIcon?.representations.contains {
@@ -1888,7 +1969,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 deepLinkTested &&
                 canvasReady &&
                 settingsVisible &&
-                hasStatus &&
+                hasStatus && hasUpdateMenu &&
                 menuCount >= 4 &&
                 pngData.count > 1000
             )
@@ -1900,6 +1981,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 "menuCount": menuCount,
                 "hasStatusItem": hasStatus,
                 "hasRetinaStatusIcon": retinaStatusIcon,
+                "hasUpdateMenu": hasUpdateMenu,
                 "pageTitle": pageTitle,
                 "desktopShell": detectedShell,
                 "nativeBridgeVerified": nativeReplyOk,
@@ -1950,12 +2032,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 }
 
-MainActor.assumeIsolated {
-    let options = LaunchOptions.parse(CommandLine.arguments)
-    let app = NSApplication.shared
-    app.setActivationPolicy(.regular)
-    let delegate = AppDelegate(options: options)
-    app.delegate = delegate
-    app.run()
+@main
+private struct AimakeLauncher {
+    @MainActor static func main() {
+        let options = LaunchOptions.parse(CommandLine.arguments)
+        let app = NSApplication.shared
+        app.setActivationPolicy(.regular)
+        let delegate = AppDelegate(options: options)
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
 }
 

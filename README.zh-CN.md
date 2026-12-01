@@ -14,10 +14,12 @@
 
 **macOS 桌面端。** 从 [Releases](https://github.com/chicogong/aimake-creator/releases/latest) 下载 DMG 或 ZIP 后打开 Aimake。v2.1 的 Apple Silicon 安装包适用于 macOS 14 及以上，内置 Node.js。文件名带 Preview 的体验包使用本地签名，macOS 默认安全设置可能拦截首次打开。也可以通过下面的 CLI 打开本地工作区。先选择有写入权限的文件夹作为工作区，再创建或打开 `.deck.md` 作品。遇到导出失败，可以查看[导出依赖](#导出格式)和[安装包问题](https://github.com/chicogong/aimake-creator/issues/53)。
 
+从 2.1.2 起，安装在「应用程序」中的 Aimake 会自动检查并下载已签名的桌面更新，也可以在应用菜单选「检查更新…」。2.1.1 及更早版本需要先安装一次新版。开发版可以单独启用主分支同步。[开发版安装与更新](./docs/guides/DEVELOPMENT_WORKFLOW.zh-CN.md)
+
 **命令行。** 使用 Node.js 22 或更高版本，可用 npm 直接安装本次 GitHub 发行包并打开内置演示。
 
 ```bash
-npm install -g https://github.com/chicogong/aimake-creator/releases/download/v2.1.1/aimake-studio-2.1.1.tgz
+npm install -g https://github.com/chicogong/aimake-creator/releases/download/v2.1.2/aimake-studio-2.1.2.tgz
 aimake doctor
 aimake studio --demo
 ```
