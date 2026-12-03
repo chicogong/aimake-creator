@@ -8,7 +8,7 @@ accentColor: "#55c7b2"
 watermark: false
 ---
 
-<!-- scene: cover | layout: code | eyebrow: 编辑器工程 · 一次标题修改 | cite: https://github.com/chicogong/aimake-creator/issues/41 -->
+<!-- scene: cover | layout: code | eyebrow: 编辑器工程 · 一次标题修改 | cite: https://github.com/chicogong/aimake-studio/issues/41 -->
 
 # AI 改稿，确认后再写入
 
@@ -21,7 +21,7 @@ watermark: false
 
 ---
 
-<!-- scene: workflow | layout: diagram | eyebrow: 写入路径 | cite: https://github.com/chicogong/aimake-creator/issues/41 -->
+<!-- scene: workflow | layout: diagram | eyebrow: 写入路径 | cite: https://github.com/chicogong/aimake-studio/issues/41 -->
 
 # 写入只有一个时点
 
@@ -37,7 +37,7 @@ flowchart LR
 
 ---
 
-<!-- scene: conflict | layout: comparison | eyebrow: 版本和作品 | cite: https://github.com/chicogong/aimake-creator/issues/54 -->
+<!-- scene: conflict | layout: comparison | eyebrow: 版本和作品 | cite: https://github.com/chicogong/aimake-studio/issues/54 -->
 
 # 作品变了，就重新核对
 
@@ -48,7 +48,7 @@ flowchart LR
 
 ---
 
-<!-- scene: rollback | layout: bullets | eyebrow: 一分钟自测 | cite: https://github.com/chicogong/aimake-creator/issues/97 -->
+<!-- scene: rollback | layout: bullets | eyebrow: 一分钟自测 | cite: https://github.com/chicogong/aimake-studio/issues/97 -->
 
 # 读差异，再做一次还原
 

@@ -6,10 +6,10 @@
 
 | 场景 | 核对结果与修复方向 |
 | --- | --- |
-| 官网首屏 | 首屏展示 Bonsai 2.5 27B 的实际导出封面与评测页，样例入口打开同一份可编辑稿。作品区只展示三份科技样稿。保留品牌推广素材另作分发复用。[首用引导 #34](https://github.com/chicogong/aimake-creator/issues/34) · [四步主线 #74](https://github.com/chicogong/aimake-creator/issues/74) · [视觉规范 PR #92](https://github.com/chicogong/aimake-creator/pull/92) |
-| 网页工坊 | #49 关闭后公开站点再次出现同款落到默认稿的情况。公开工坊同时存在稿件刷新丢失、窄屏布局和图卡下载问题。这轮围绕载入、编辑、预览和实际文件交付复测。[#49](https://github.com/chicogong/aimake-creator/issues/49) · [#66](https://github.com/chicogong/aimake-creator/issues/66) · [#75](https://github.com/chicogong/aimake-creator/issues/75) · [#88](https://github.com/chicogong/aimake-creator/issues/88) · [#90](https://github.com/chicogong/aimake-creator/issues/90) |
-| macOS 安装包 | #36 已描述公开 v2.0.0 缺少启动依赖。#53 跟踪启动后的导出依赖。PR #109 已纳入新版打包改动，PR #108 独立更新 CI 运行器并完成一次云端演练。仍需从新的公开安装件重新验收启动和导出。[#36](https://github.com/chicogong/aimake-creator/issues/36) · [#53](https://github.com/chicogong/aimake-creator/issues/53) · [PR #108](https://github.com/chicogong/aimake-creator/pull/108) · [PR #109](https://github.com/chicogong/aimake-creator/pull/109) |
-| 桌面工作台 | 以 PR #109 的设置、标签、资料阅读与交付为基线。继续检查未保存草稿的恢复和旧版本隔离。AI 目标是先审阅再应用，保留无关源码和来源，还原能恢复原始文件。[#29](https://github.com/chicogong/aimake-creator/issues/29) · [#41](https://github.com/chicogong/aimake-creator/issues/41) · [#54](https://github.com/chicogong/aimake-creator/issues/54) · [#62](https://github.com/chicogong/aimake-creator/issues/62) · [#97](https://github.com/chicogong/aimake-creator/issues/97) · [#98](https://github.com/chicogong/aimake-creator/issues/98) |
+| 官网首屏 | 首屏展示 Bonsai 2.5 27B 的实际导出封面与评测页，样例入口打开同一份可编辑稿。作品区只展示三份科技样稿。保留品牌推广素材另作分发复用。[首用引导 #34](https://github.com/chicogong/aimake-studio/issues/34) · [四步主线 #74](https://github.com/chicogong/aimake-studio/issues/74) · [视觉规范 PR #92](https://github.com/chicogong/aimake-studio/pull/92) |
+| 网页工坊 | #49 关闭后公开站点再次出现同款落到默认稿的情况。公开工坊同时存在稿件刷新丢失、窄屏布局和图卡下载问题。这轮围绕载入、编辑、预览和实际文件交付复测。[#49](https://github.com/chicogong/aimake-studio/issues/49) · [#66](https://github.com/chicogong/aimake-studio/issues/66) · [#75](https://github.com/chicogong/aimake-studio/issues/75) · [#88](https://github.com/chicogong/aimake-studio/issues/88) · [#90](https://github.com/chicogong/aimake-studio/issues/90) |
+| macOS 安装包 | #36 已描述公开 v2.0.0 缺少启动依赖。#53 跟踪启动后的导出依赖。PR #109 已纳入新版打包改动，PR #108 独立更新 CI 运行器并完成一次云端演练。仍需从新的公开安装件重新验收启动和导出。[#36](https://github.com/chicogong/aimake-studio/issues/36) · [#53](https://github.com/chicogong/aimake-studio/issues/53) · [PR #108](https://github.com/chicogong/aimake-studio/pull/108) · [PR #109](https://github.com/chicogong/aimake-studio/pull/109) |
+| 桌面工作台 | 以 PR #109 的设置、标签、资料阅读与交付为基线。继续检查未保存草稿的恢复和旧版本隔离。AI 目标是先审阅再应用，保留无关源码和来源，还原能恢复原始文件。[#29](https://github.com/chicogong/aimake-studio/issues/29) · [#41](https://github.com/chicogong/aimake-studio/issues/41) · [#54](https://github.com/chicogong/aimake-studio/issues/54) · [#62](https://github.com/chicogong/aimake-studio/issues/62) · [#97](https://github.com/chicogong/aimake-studio/issues/97) · [#98](https://github.com/chicogong/aimake-studio/issues/98) |
 
 ## 三个入口共用什么
 
@@ -32,21 +32,21 @@
 
 | PR | 当前内容及与本轮的关系 |
 | --- | --- |
-| [#109](https://github.com/chicogong/aimake-creator/pull/109) | 桌面资料阅读、交付导航、设置、工作区标签和 Dev 构建。本轮在其提交 93322a562938 上验证后续修复。 |
-| [#108](https://github.com/chicogong/aimake-creator/pull/108) | 切换到 macOS 15 runner，已产出云端演练包。正式 Release 仍由标签触发。 |
-| [#107](https://github.com/chicogong/aimake-creator/pull/107) | 修复 #72 导出就绪状态，复用实际的浏览器启动探测。 |
-| [#106](https://github.com/chicogong/aimake-creator/pull/106) | 模板和命令面板搜索无结果时提供清晰反馈。 |
-| [#105](https://github.com/chicogong/aimake-creator/pull/105) | macOS Retina 菜单栏图标。 |
-| [#104](https://github.com/chicogong/aimake-creator/pull/104) | 移动 IM、订阅和分平台交付的连接器提案。实际账号和平台回执另行试点。 |
-| [#102](https://github.com/chicogong/aimake-creator/pull/102) · [#101](https://github.com/chicogong/aimake-creator/pull/101) · [#100](https://github.com/chicogong/aimake-creator/pull/100) | 中文题材与版式、共享证据的多平台样例、科技新闻插图。精选区采用可核对原稿和出处的科技样稿。 |
-| [#99](https://github.com/chicogong/aimake-creator/pull/99) | Google AI Studio 导出大范围改动，覆盖本站和桌面入口。CI 在依赖准备阶段报缺少 pnpm-lock.yaml。改动涉及多个子系统，需按独立改动重新校验。 |
-| [#91](https://github.com/chicogong/aimake-creator/pull/91) | 桌面和 Playground 的竖屏创作记录，为 #88、#90 提供证据。 |
+| [#109](https://github.com/chicogong/aimake-studio/pull/109) | 桌面资料阅读、交付导航、设置、工作区标签和 Dev 构建。本轮在其提交 93322a562938 上验证后续修复。 |
+| [#108](https://github.com/chicogong/aimake-studio/pull/108) | 切换到 macOS 15 runner，已产出云端演练包。正式 Release 仍由标签触发。 |
+| [#107](https://github.com/chicogong/aimake-studio/pull/107) | 修复 #72 导出就绪状态，复用实际的浏览器启动探测。 |
+| [#106](https://github.com/chicogong/aimake-studio/pull/106) | 模板和命令面板搜索无结果时提供清晰反馈。 |
+| [#105](https://github.com/chicogong/aimake-studio/pull/105) | macOS Retina 菜单栏图标。 |
+| [#104](https://github.com/chicogong/aimake-studio/pull/104) | 移动 IM、订阅和分平台交付的连接器提案。实际账号和平台回执另行试点。 |
+| [#102](https://github.com/chicogong/aimake-studio/pull/102) · [#101](https://github.com/chicogong/aimake-studio/pull/101) · [#100](https://github.com/chicogong/aimake-studio/pull/100) | 中文题材与版式、共享证据的多平台样例、科技新闻插图。精选区采用可核对原稿和出处的科技样稿。 |
+| [#99](https://github.com/chicogong/aimake-studio/pull/99) | Google AI Studio 导出大范围改动，覆盖本站和桌面入口。CI 在依赖准备阶段报缺少 pnpm-lock.yaml。改动涉及多个子系统，需按独立改动重新校验。 |
+| [#91](https://github.com/chicogong/aimake-studio/pull/91) | 桌面和 Playground 的竖屏创作记录，为 #88、#90 提供证据。 |
 
 ## Discussion 核对
 
-- 首用和已有复测以 #47 为主，优先验收一条工作流从可编辑稿走到平台所需的实际文件。#63 补充稳定版门槛、目标创作者和试点范围。[#47](https://github.com/chicogong/aimake-creator/discussions/47) · [#63](https://github.com/chicogong/aimake-creator/discussions/63)
-- 定时采集、来源追溯与账号草稿回执由 #58 跟踪，#57 为已有端到端事项整理参考实现，#7 提供灵感雷达提案。此次着重本地编辑和文件交付。[#58](https://github.com/chicogong/aimake-creator/discussions/58) · [#57](https://github.com/chicogong/aimake-creator/discussions/57) · [#7](https://github.com/chicogong/aimake-creator/discussions/7)
-- #6 和 #8 说明 2.0 产品定位及模板示例，#46 是公开协作入口。[#6](https://github.com/chicogong/aimake-creator/discussions/6) · [#8](https://github.com/chicogong/aimake-creator/discussions/8) · [#46](https://github.com/chicogong/aimake-creator/discussions/46)
+- 首用和已有复测以 #47 为主，优先验收一条工作流从可编辑稿走到平台所需的实际文件。#63 补充稳定版门槛、目标创作者和试点范围。[#47](https://github.com/chicogong/aimake-studio/discussions/47) · [#63](https://github.com/chicogong/aimake-studio/discussions/63)
+- 定时采集、来源追溯与账号草稿回执由 #58 跟踪，#57 为已有端到端事项整理参考实现，#7 提供灵感雷达提案。此次着重本地编辑和文件交付。[#58](https://github.com/chicogong/aimake-studio/discussions/58) · [#57](https://github.com/chicogong/aimake-studio/discussions/57) · [#7](https://github.com/chicogong/aimake-studio/discussions/7)
+- #6 和 #8 说明 2.0 产品定位及模板示例，#46 是公开协作入口。[#6](https://github.com/chicogong/aimake-studio/discussions/6) · [#8](https://github.com/chicogong/aimake-studio/discussions/8) · [#46](https://github.com/chicogong/aimake-studio/discussions/46)
 
 ## Genie 4 图文作品补测
 
@@ -63,10 +63,10 @@
 | 雷达无结果时混入固定示例，抓取日可能被当成报道日 | CLI、Studio 和外部 AI 使用同一近 30 天窗口。有日期的原文与讨论各有入口，无法取到时保留空结果。实跑 NASA RSS 选中了 11 月 29 日的条目。 |
 | 首页看过封面就要进编辑器，读者分享不到完整作品 | 最近四期各有固定阅读页、出处、社区讨论和「做同款」。在 390 像素宽度打开新一期，翻到第三页，下载的 Markdown 含两张与原图逐字节一致的 JPEG。Bonsai 的本地核验稿可直接定位原行。 |
 | 用往期稿做同款时丢了摄影版式，新会话也取不回编辑决定 | 开始新一期可以选一条已保存的编辑手记。用同一工作区的独立 MCP 会话回读上期风格、来源和交付记录。回归测试另覆盖原稿被重写、封面文件被移除后仍能读取当时的定稿。 |
-| 同标题资料有了新数字，旧引用随之变化 | 用独立 CLI 进程并发导入两版及一份重复原文，留下两份能各自引用的资料。历史版本的数字分别保留。[Issue #103](https://github.com/chicogong/aimake-creator/issues/103) |
+| 同标题资料有了新数字，旧引用随之变化 | 用独立 CLI 进程并发导入两版及一份重复原文，留下两份能各自引用的资料。历史版本的数字分别保留。[Issue #103](https://github.com/chicogong/aimake-studio/issues/103) |
 | 打开平台编辑器曾被报告为草稿已保存，拒绝剪贴板权限也显示复制成功 | 本地交付包带可编辑稿、图卡、HTML、来源和逐渠道回执。浏览器分别实测富文本、纯文本和剪贴板失败的提示。平台账号中的最终发布仍由编辑者确认。 |
 
-相关开放事项包括热点筛选 [#28](https://github.com/chicogong/aimake-creator/issues/28)、系列版式质量 [#94](https://github.com/chicogong/aimake-creator/issues/94)、事实更正 [#93](https://github.com/chicogong/aimake-creator/issues/93) 和局部改稿 [#97](https://github.com/chicogong/aimake-creator/issues/97)。跨渠道稿 [PR #101](https://github.com/chicogong/aimake-creator/pull/101) 与连接器 [PR #104](https://github.com/chicogong/aimake-creator/pull/104) 仍在评审；可追溯交付的验收来自 [Discussion #58](https://github.com/chicogong/aimake-creator/discussions/58)。
+相关开放事项包括热点筛选 [#28](https://github.com/chicogong/aimake-studio/issues/28)、系列版式质量 [#94](https://github.com/chicogong/aimake-studio/issues/94)、事实更正 [#93](https://github.com/chicogong/aimake-studio/issues/93) 和局部改稿 [#97](https://github.com/chicogong/aimake-studio/issues/97)。跨渠道稿 [PR #101](https://github.com/chicogong/aimake-studio/pull/101) 与连接器 [PR #104](https://github.com/chicogong/aimake-studio/pull/104) 仍在评审；可追溯交付的验收来自 [Discussion #58](https://github.com/chicogong/aimake-studio/discussions/58)。
 
 用真实 Codex 模型验证了跨会话接续。先在 NASA 测试稿的编辑手记写下「下一期封面只写一个疑问句，用『根』这个字，标题别超过九个汉字」。新开的只读会话仅得到临时知识库路径，先列出作品，再按记录编号读取手记，随后给出「太空里怎么给根浇水？」。正式稿未被修改。OpenCode 2.4.3 的本地连接和实时同步插件已验证，本次三个免费模型推理请求均返回 429。
 

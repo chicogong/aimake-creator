@@ -67,7 +67,7 @@ const categoryNames: Record<MarketplaceTemplateEntry['category'], Record<SiteLan
   education: { zh: '教学', en: 'Education', ja: '教育', ko: '교육' },
 };
 
-const MACOS_RELEASE_URL = 'https://github.com/chicogong/aimake-creator/releases/latest';
+const MACOS_RELEASE_URL = 'https://github.com/chicogong/aimake-studio/releases/latest';
 
 const GSC_VERIFICATION = {
   google: 'uJ83um8k9_iom9DdkHRY_hTQwZE2QDjupfhvXQTyHGE',
@@ -354,7 +354,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         title: 'Aimake Agent Protocols · 智能体协议栈',
         desc: '外部 AI 通过本机 Model Context Protocol (MCP) 读取知识和调用导出。Agent Client Protocol (ACP) 提供实验性 IDE 会话接入。',
         cta: '探索 Agent 协议规范 ↗',
-        href: 'https://github.com/chicogong/aimake-creator',
+        href: 'https://github.com/chicogong/aimake-studio',
         isExternal: true,
       },
     ],
@@ -542,7 +542,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         title: 'Aimake Agent Protocols — ACP & MCP Stack',
         desc: 'External assistants can query the local wiki and render work through Model Context Protocol (MCP). The Agent Client Protocol (ACP) adapter is experimental.',
         cta: 'Explore Agent Protocols ↗',
-        href: 'https://github.com/chicogong/aimake-creator',
+        href: 'https://github.com/chicogong/aimake-studio',
         isExternal: true,
       },
     ],
@@ -722,7 +722,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         title: 'Aimake Agent Protocols · エージェントプロトコル群',
         desc: '外部AIはローカルのModel Context Protocol（MCP）でWiki検索と書き出しを実行。Agent Client Protocol（ACP）のアダプターは試験提供です。',
         cta: 'エージェントプロトコル仕様を見る ↗',
-        href: 'https://github.com/chicogong/aimake-creator',
+        href: 'https://github.com/chicogong/aimake-studio',
         isExternal: true,
       },
     ],
@@ -902,7 +902,7 @@ const UI_COPY: Record<SiteLang, LangCopy> = {
         title: 'Aimake Agent Protocols · 에이전트 프로토콜 스택',
         desc: '외부 AI가 로컬 Model Context Protocol(MCP)로 위키를 읽고 결과물을 내보냅니다. Agent Client Protocol(ACP) 어댑터는 실험 단계입니다.',
         cta: '에이전트 프로토콜 규격 보기 ↗',
-        href: 'https://github.com/chicogong/aimake-creator',
+        href: 'https://github.com/chicogong/aimake-studio',
         isExternal: true,
       },
     ],
@@ -3072,7 +3072,7 @@ function renderLandingHtml(
             <li><a href="#radar">${esc(copy.navRadar)}</a></li>
             <li><a href="#cli">${esc(copy.navCli)}</a></li>
             <li><a href="#ecosystem">${esc(copy.familyHeading)}</a></li>
-            <li><a href="https://github.com/chicogong/aimake-creator">GitHub</a></li>
+            <li><a href="https://github.com/chicogong/aimake-studio">GitHub</a></li>
           </ul>
         </div>
         <div class="footer-col">

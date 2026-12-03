@@ -445,7 +445,7 @@ describe('Universal Host Symlink Installer, MCP Server & Static Site Builder', (
       expect(rootHtml).toContain('从构思到交付，在一个工坊完成。');
       expect(rootHtml).toContain('用这个样例试做');
       expect(rootHtml).toContain('sample=bonsai_27b&amp;template=xhs-warm-magazine&amp;aspect=3%3A4');
-      expect(rootHtml).toContain('https://github.com/chicogong/aimake-creator/releases/latest');
+      expect(rootHtml).toContain('https://github.com/chicogong/aimake-studio/releases/latest');
       expect(rootHtml).not.toContain('hero-stage-frame');
       expect(rootHtml).not.toContain('台灯位置自查');
       expect(rootHtml).toContain('近 30 天的科技讨论');

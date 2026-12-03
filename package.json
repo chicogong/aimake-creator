@@ -22,7 +22,7 @@
   "homepage": "https://aimake.cc",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/chicogong/aimake-creator.git"
+    "url": "git+https://github.com/chicogong/aimake-studio.git"
   },
   "license": "MIT",
   "publishConfig": {

@@ -8,7 +8,7 @@ Webプレイグラウンド: **[https://aimake.cc/playground/](https://aimake.cc
 
 ```bash
 # Node.js 22 以降で、GitHub Releases の CLI をインストール
-npm install -g https://github.com/chicogong/aimake-creator/releases/download/v2.1.2/aimake-studio-2.1.2.tgz
+npm install -g https://github.com/chicogong/aimake-studio/releases/download/v2.1.2/aimake-studio-2.1.2.tgz
 
 # ワークスペース初期化・Studio起動・Marp/Slidevインポート・出力
 aimake workspace init ./my-space
