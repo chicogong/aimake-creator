@@ -12,7 +12,7 @@ const { version } = JSON.parse(await fs.readFile(path.join(root, 'package.json')
 const tag = 'v' + version;
 assert.equal(process.env.GITHUB_REF, 'refs/tags/' + tag);
 const repository = process.env.GITHUB_REPOSITORY;
-assert.equal(repository, 'chicogong/aimake-creator');
+assert.equal(repository, 'chicogong/aimake-studio');
 const publicKey = (await fs.readFile(path.join(root, 'desktop/macos/sparkle-public-key.txt'), 'utf8')).trim();
 const assets = path.join(root, 'dist-exports/release');
 const names = await fs.readdir(assets);

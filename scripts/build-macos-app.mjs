@@ -428,7 +428,7 @@ function buildInfoPlistXml(version, appName, bundleId, development, updateKey) {
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
 ${development ? '' : `  <key>SUFeedURL</key>
-  <string>https://github.com/chicogong/aimake-creator/releases/latest/download/appcast.xml</string>
+  <string>https://github.com/chicogong/aimake-studio/releases/latest/download/appcast.xml</string>
   <key>SUPublicEDKey</key>
   <string>${updateKey}</string>
   <key>SURequireSignedFeed</key>

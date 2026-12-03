@@ -25,7 +25,7 @@ test('the generated Sparkle feed authenticates a matching packaged app and rejec
     CFBundleIdentifier: 'cc.aimake.desktop', CFBundleName: 'Aimake', CFBundlePackageType: 'APPL',
     CFBundleExecutable: 'Aimake', CFBundleVersion: version, CFBundleShortVersionString: version,
     LSMinimumSystemVersion: '14.0',
-    SUFeedURL: 'https://github.com/chicogong/aimake-creator/releases/latest/download/appcast.xml',
+    SUFeedURL: 'https://github.com/chicogong/aimake-studio/releases/latest/download/appcast.xml',
     SUPublicEDKey: fixtureKey, SURequireSignedFeed: true, SUVerifyUpdateBeforeExtraction: true,
   };
   const plist = path.join(app, 'Contents/Info.plist');

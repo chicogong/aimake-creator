@@ -2,7 +2,7 @@
 
 > **版本基线**：`v2.0` → `v2.3` 模块化统一规范  
 > **适用范围**：官网与 Playground (`aimake.cc`) · Calm Studio 工作台 (`src/studio/calm-ui/`) · macOS/Tauri 原生壳体 (`desktop/`)  
-> **关联文档**：[`BRAND_GUIDELINES.md`](../brand-kit/BRAND_GUIDELINES.md) · [`AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md`](../AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md) · [#20](https://github.com/chicogong/aimake-creator/issues/20)
+> **关联文档**：[`BRAND_GUIDELINES.md`](../brand-kit/BRAND_GUIDELINES.md) · [`AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md`](../AIMAKE_2_0_CALM_WORKSPACE_DESIGN.md) · [#20](https://github.com/chicogong/aimake-studio/issues/20)
 
 ---
 

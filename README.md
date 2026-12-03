@@ -4,7 +4,7 @@ Create illustrated stories, presentations and videos from an idea and its source
 
 **English** · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
-[Try the web playground](https://aimake.cc/playground/) · [macOS Preview](https://github.com/chicogong/aimake-creator/releases/latest) · [Documentation](./docs/DOCS_INDEX.md) · [Discussions](https://github.com/chicogong/aimake-creator/discussions)
+[Try the web playground](https://aimake.cc/playground/) · [macOS Preview](https://github.com/chicogong/aimake-studio/releases/latest) · [Documentation](./docs/DOCS_INDEX.md) · [Discussions](https://github.com/chicogong/aimake-studio/discussions)
 
 ![The space station cargo story in the macOS technology journal workspace](./docs/assets/desktop-tech-journal.jpg)
 
@@ -14,14 +14,14 @@ Create illustrated stories, presentations and videos from an idea and its source
 
 **Try it in the browser.** Open a sample in the [web playground](https://aimake.cc/playground/), edit one page, and export the finished work.
 
-**macOS app.** Download the DMG or ZIP from [Releases](https://github.com/chicogong/aimake-creator/releases/latest), then open Aimake. The v2.1 Apple Silicon installer includes Node.js and supports macOS 14 or later. Files marked Preview use an ad-hoc signature and may be blocked on first launch by Gatekeeper. The CLI below also opens a local workspace. Create a workspace in a folder you can write to, or open one with a `.deck.md` file. See [desktop export dependencies](#export-formats) and the [packaging issue](https://github.com/chicogong/aimake-creator/issues/53) if an export fails.
+**macOS app.** Download the DMG or ZIP from [Releases](https://github.com/chicogong/aimake-studio/releases/latest), then open Aimake. The v2.1 Apple Silicon installer includes Node.js and supports macOS 14 or later. Files marked Preview use an ad-hoc signature and may be blocked on first launch by Gatekeeper. The CLI below also opens a local workspace. Create a workspace in a folder you can write to, or open one with a `.deck.md` file. See [desktop export dependencies](#export-formats) and the [packaging issue](https://github.com/chicogong/aimake-studio/issues/53) if an export fails.
 
 Starting in 2.1.2, Aimake in Applications automatically checks for and downloads signed desktop updates. You can also use Check for Updates in the app menu. Install the new app once when upgrading from 2.1.1 or earlier. Aimake Dev can track the main branch separately. [Developer setup](./docs/guides/DEVELOPMENT_WORKFLOW.md)
 
 **CLI.** With Node.js 22 or newer, install the GitHub release package using npm and open the bundled demo.
 
 ```bash
-npm install -g https://github.com/chicogong/aimake-creator/releases/download/v2.1.2/aimake-studio-2.1.2.tgz
+npm install -g https://github.com/chicogong/aimake-studio/releases/download/v2.1.2/aimake-studio-2.1.2.tgz
 aimake doctor
 aimake studio --demo
 ```
@@ -32,7 +32,7 @@ aimake studio --demo
 
 | Stage | What you can do |
 | --- | --- |
-| Collect | Import files or supported URLs into a workspace with `aimake intake`. Run `aimake radar` on demand for results from connectors including Hacker News, GitHub, and RSS. Track the reliability of live results in [#28](https://github.com/chicogong/aimake-creator/issues/28). |
+| Collect | Import files or supported URLs into a workspace with `aimake intake`. Run `aimake radar` on demand for results from connectors including Hacker News, GitHub, and RSS. Track the reliability of live results in [#28](https://github.com/chicogong/aimake-studio/issues/28). |
 | Distill | Turn source material into a brief with `aimake distill`. Check the brief against its sources before drafting. |
 | Create | Start from one of 36 templates, edit slides on the stage or in Markdown, and add metrics, tables, code, or Mermaid diagrams. AI-assisted editing is optional and uses the model provider or local agent you configure. |
 | Deliver | Export files from the app, or use `aimake publish` to build local bundles for WeChat, Zhihu, Juejin, and Xiaohongshu. Use `aimake channel` to save a native WeChat draft and optionally notify a Telegram chat. [Channel guide](./docs/guides/CHANNEL_DRAFTS.zh-CN.md). |
@@ -63,7 +63,7 @@ aimake publish ./my-article.md --target wechat,zhihu,juejin,xiaohongshu
 
 ## Agent integrations
 
-Run `aimake mcp` as a stdio server for a compatible host, or use the [Aimake agent skill](./skills/aimake/SKILL.md) in a local coding agent. Studio can also launch OpenCode from a workspace with its context. Review the current [OpenCode write behavior](https://github.com/chicogong/aimake-creator/issues/41) before using it on a deck.
+Run `aimake mcp` as a stdio server for a compatible host, or use the [Aimake agent skill](./skills/aimake/SKILL.md) in a local coding agent. Studio can also launch OpenCode from a workspace with its context. Review the current [OpenCode write behavior](https://github.com/chicogong/aimake-studio/issues/41) before using it on a deck.
 
 ## Build and contribute
 
@@ -73,8 +73,8 @@ pnpm verify
 ```
 
 - Learn about the CLI, renderer, and agent integrations. [Architecture](./docs/ARCHITECTURE.md) · [Document index](./docs/DOCS_INDEX.md)
-- Contribute a template, sample, or reproducible fix. [Contributing guide](./CONTRIBUTING.md) · [Issue tracker](https://github.com/chicogong/aimake-creator/issues)
-- Follow work on the desktop app and publishing workflows. [Project board](https://github.com/users/chicogong/projects/3) · [Desktop feedback](https://github.com/chicogong/aimake-creator/discussions/47) · [Current development](https://github.com/chicogong/aimake-creator/discussions/63)
+- Contribute a template, sample, or reproducible fix. [Contributing guide](./CONTRIBUTING.md) · [Issue tracker](https://github.com/chicogong/aimake-studio/issues)
+- Follow work on the desktop app and publishing workflows. [Project board](https://github.com/users/chicogong/projects/3) · [Desktop feedback](https://github.com/chicogong/aimake-studio/discussions/47) · [Current development](https://github.com/chicogong/aimake-studio/discussions/63)
 - Read about data collection, dependencies, and project policies. [Intake research](./docs/INTAKE_ECOSYSTEM_RESEARCH.md) · [Third-party notices](./THIRD_PARTY_NOTICES.md) · [Security](./SECURITY.md) · [Code of conduct](./CODE_OF_CONDUCT.md)
 
 [MIT License](./LICENSE) © 2026 Aimake Labs / Chico Gong.

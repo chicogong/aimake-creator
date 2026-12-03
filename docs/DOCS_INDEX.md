@@ -14,10 +14,10 @@
 - [黑五 AI 比价社交稿](../examples/news-ai-shopping/README.md)包含四页社交图文、短帖、富文本、事实卡和授权实拍。
 - [Bonsai 2.5 新闻样稿](../examples/news-bonsai-27b/README.md)包含来源核对、公众号正文、小红书图文和视频分镜。
 - [Open Bench 样稿](../examples/open-bench/README.md)包含演示文稿、竖版借用卡、封面素材和来源笔记。
-- [桌面端体验讨论](https://github.com/chicogong/aimake-creator/discussions/47)汇总桌面实测与原生窗口截图。
+- [桌面端体验讨论](https://github.com/chicogong/aimake-studio/discussions/47)汇总桌面实测与原生窗口截图。
 - [首次体验记录](./qa/2026-11-30-first-use.md)和[修复与 GitHub 事项核对](./qa/2026-11-30-first-use-follow-up.md)。
 - [外部 AI 协作与上下文](./guides/AI_COLLABORATION_CONTEXT.zh-CN.md)说明 CLI、MCP、ACP、工作区记忆和 Wiki 注入的实际行为。
-- [采集与分发方案](https://github.com/chicogong/aimake-creator/discussions/58)跟踪定时采集、分平台草稿与发布回执的规划。[项目看板](https://github.com/users/chicogong/projects/3)
+- [采集与分发方案](https://github.com/chicogong/aimake-studio/discussions/58)跟踪定时采集、分平台草稿与发布回执的规划。[项目看板](https://github.com/users/chicogong/projects/3)
 
 ## 一、 治理、审计与任务看板 (Governance, Audit & Backlog)
 
@@ -57,10 +57,10 @@
 
 | 文档 | 核心内容与用途 | 关联 Issue / 状态 |
 | :--- | :--- | :--- |
-| [**proposals/2026-11-24-rfc-acp-protocol-integration.md**](./proposals/2026-11-24-rfc-acp-protocol-integration.md) | Agent Client Protocol (ACP) 接入架构与双向 IDE（Zed / JetBrains / Cursor）协同规范 | [#9](https://github.com/chicogong/aimake-creator/issues/9) · `Proposed` |
-| [**proposals/2026-11-24-rfc-local-voice-cloning-tts.md**](./proposals/2026-11-24-rfc-local-voice-cloning-tts.md) | Apple Silicon 端侧语音克隆与 TTS 合成引擎（`mlx-audio` / `Kokoro-82M` / `Qwen3-TTS` / `CosyVoice 2`） | [#3](https://github.com/chicogong/aimake-creator/issues/3) · `Proposed` |
-| [**proposals/2026-11-24-rfc-cdp-draft-publisher.md**](./proposals/2026-11-24-rfc-cdp-draft-publisher.md) | 多平台无头 Chrome CDP 草稿填充架构（Human-in-the-Loop Draft Only 安全边界） | [#4](https://github.com/chicogong/aimake-creator/issues/4) · `Proposed` |
-| [**proposals/2026-11-24-rfc-knowledge-vault-connectors.md**](./proposals/2026-11-24-rfc-knowledge-vault-connectors.md) | Obsidian / 飞书 (`lark-mcp`) / Notion / Readwise 知识库增量连接器与脱敏门禁规范 | [#11](https://github.com/chicogong/aimake-creator/issues/11) · `Proposed` |
+| [**proposals/2026-11-24-rfc-acp-protocol-integration.md**](./proposals/2026-11-24-rfc-acp-protocol-integration.md) | Agent Client Protocol (ACP) 接入架构与双向 IDE（Zed / JetBrains / Cursor）协同规范 | [#9](https://github.com/chicogong/aimake-studio/issues/9) · `Proposed` |
+| [**proposals/2026-11-24-rfc-local-voice-cloning-tts.md**](./proposals/2026-11-24-rfc-local-voice-cloning-tts.md) | Apple Silicon 端侧语音克隆与 TTS 合成引擎（`mlx-audio` / `Kokoro-82M` / `Qwen3-TTS` / `CosyVoice 2`） | [#3](https://github.com/chicogong/aimake-studio/issues/3) · `Proposed` |
+| [**proposals/2026-11-24-rfc-cdp-draft-publisher.md**](./proposals/2026-11-24-rfc-cdp-draft-publisher.md) | 多平台无头 Chrome CDP 草稿填充架构（Human-in-the-Loop Draft Only 安全边界） | [#4](https://github.com/chicogong/aimake-studio/issues/4) · `Proposed` |
+| [**proposals/2026-11-24-rfc-knowledge-vault-connectors.md**](./proposals/2026-11-24-rfc-knowledge-vault-connectors.md) | Obsidian / 飞书 (`lark-mcp`) / Notion / Readwise 知识库增量连接器与脱敏门禁规范 | [#11](https://github.com/chicogong/aimake-studio/issues/11) · `Proposed` |
 
 ---
 
@@ -69,10 +69,10 @@
 | 文档 | 调研对象与核心洞察 | 关联 Issue / 状态 |
 | :--- | :--- | :--- |
 | [**research/2026-11-23-ai-video-motion-landscape.md**](./research/2026-11-23-ai-video-motion-landscape.md) | AI 动效引擎与开源视频合成技术版图调研（Remotion / Motion Canvas 等） | `Reference` |
-| [**research/2026-11-24-capcut-draft-and-timeline-engine.md**](./research/2026-11-24-capcut-draft-and-timeline-engine.md) | 剪映 / CapCut `draft_content.json` 多轨草稿工程结构与时间轴引擎设计 | [#10](https://github.com/chicogong/aimake-creator/issues/10) · `Reference` |
-| [**research/2026-11-24-super-individual-creator-wiki-persona-assets.md**](./research/2026-11-24-super-individual-creator-wiki-persona-assets.md) | 超级个体 Knowledge Vault 与风格 DNA (`personas/`) 私有数字资产架构 | [#11](https://github.com/chicogong/aimake-creator/issues/11) · `Proposed` |
-| [**research/2026-11-24-autoclip-deep-dive-and-cross-pollination.md**](./research/2026-11-24-autoclip-deep-dive-and-cross-pollination.md) | `zhouxiaoka/autoclip` 架构、MCP 服务与 158 条短视频驱动因素实证拆解 | [#14](https://github.com/chicogong/aimake-creator/issues/14) · `Proposed` |
-| [**research/2026-11-24-agent-native-ecosystem-and-tools-research.md**](./research/2026-11-24-agent-native-ecosystem-and-tools-research.md) | `Ghost-Downloader-3`、`last30days-skill` 与港大 `HKUDS/CLI-Anything` 协同方案 | [#15](https://github.com/chicogong/aimake-creator/issues/15) · [#16](https://github.com/chicogong/aimake-creator/issues/16) · [#22](https://github.com/chicogong/aimake-creator/issues/22) |
+| [**research/2026-11-24-capcut-draft-and-timeline-engine.md**](./research/2026-11-24-capcut-draft-and-timeline-engine.md) | 剪映 / CapCut `draft_content.json` 多轨草稿工程结构与时间轴引擎设计 | [#10](https://github.com/chicogong/aimake-studio/issues/10) · `Reference` |
+| [**research/2026-11-24-super-individual-creator-wiki-persona-assets.md**](./research/2026-11-24-super-individual-creator-wiki-persona-assets.md) | 超级个体 Knowledge Vault 与风格 DNA (`personas/`) 私有数字资产架构 | [#11](https://github.com/chicogong/aimake-studio/issues/11) · `Proposed` |
+| [**research/2026-11-24-autoclip-deep-dive-and-cross-pollination.md**](./research/2026-11-24-autoclip-deep-dive-and-cross-pollination.md) | `zhouxiaoka/autoclip` 架构、MCP 服务与 158 条短视频驱动因素实证拆解 | [#14](https://github.com/chicogong/aimake-studio/issues/14) · `Proposed` |
+| [**research/2026-11-24-agent-native-ecosystem-and-tools-research.md**](./research/2026-11-24-agent-native-ecosystem-and-tools-research.md) | `Ghost-Downloader-3`、`last30days-skill` 与港大 `HKUDS/CLI-Anything` 协同方案 | [#15](https://github.com/chicogong/aimake-studio/issues/15) · [#16](https://github.com/chicogong/aimake-studio/issues/16) · [#22](https://github.com/chicogong/aimake-studio/issues/22) |
 
 ---
 

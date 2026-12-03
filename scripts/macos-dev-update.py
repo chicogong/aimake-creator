@@ -18,7 +18,7 @@ import time
 from urllib.parse import urlsplit
 
 LABEL = 'cc.aimake.desktop.dev.update'
-REPOSITORY = 'https://github.com/chicogong/aimake-creator.git'
+REPOSITORY = 'https://github.com/chicogong/aimake-studio.git'
 APP_NAME = 'Aimake Dev.app'
 BUNDLE_ID = 'cc.aimake.desktop.dev'
 REVISION_ATTRIBUTE = b'cc.aimake.dev-build-revision'

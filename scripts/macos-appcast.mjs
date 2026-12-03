@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 import { ensureSparkle } from './sparkle-tools.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const releases = 'https://github.com/chicogong/aimake-creator/releases';
+const releases = 'https://github.com/chicogong/aimake-studio/releases';
 const feedUrl = releases + '/latest/download/appcast.xml';
 const namespace = 'http://www.andymatuschak.org/xml-namespaces/sparkle';
 const feedMarker = Buffer.from('<!-- sparkle-signatures:\n');

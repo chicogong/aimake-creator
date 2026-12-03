@@ -42,7 +42,7 @@ watermark: false
 
 ---
 
-<!-- scene: check | layout: bullets | eyebrow: 交付自查 | cite: https://github.com/chicogong/aimake-creator/issues/88 -->
+<!-- scene: check | layout: bullets | eyebrow: 交付自查 | cite: https://github.com/chicogong/aimake-studio/issues/88 -->
 
 # 手机全宽看一次
 

@@ -8,7 +8,7 @@
 
 ```bash
 # Node.js 22 이상에서 GitHub Releases의 CLI 설치
-npm install -g https://github.com/chicogong/aimake-creator/releases/download/v2.1.2/aimake-studio-2.1.2.tgz
+npm install -g https://github.com/chicogong/aimake-studio/releases/download/v2.1.2/aimake-studio-2.1.2.tgz
 
 # 워크스페이스 초기화 · Studio 실행 · Marp/Slidev 가져오기 · 렌더링
 aimake workspace init ./my-space

@@ -5,7 +5,7 @@
   "description": "Create illustrated stories from recent news, reuse a publication’s style and sources, and prepare platform drafts in a local workspace.",
   "author": { "name": "Chico Gong", "url": "https://aimake.cc" },
   "homepage": "https://aimake.cc",
-  "repository": "https://github.com/chicogong/aimake-creator",
+  "repository": "https://github.com/chicogong/aimake-studio",
   "license": "MIT",
   "extensions": {
     "com.openai": {
