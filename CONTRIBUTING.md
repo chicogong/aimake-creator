@@ -19,7 +19,7 @@ Aimake requires **Node.js >= 22.0.0** and **pnpm >= 9**.
 ```bash
 # 1. Clone the repository
 git clone https://github.com/chicogong/aimake-studio.git
-cd aimake-creator
+cd aimake-studio
 
 # 2. Install dependencies
 pnpm install
