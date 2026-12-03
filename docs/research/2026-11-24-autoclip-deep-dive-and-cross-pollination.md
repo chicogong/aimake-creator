@@ -1,3 +1,5 @@
+> 2026-12-03 路径说明：现行工坊目录是 `products/aimake-studio`。下文中的 `products/aimake` 与 `aimake-labs/aimake-studio` 是当时写法；后者已归档为 `archive/aimake-engine-2026-08`，仓库是 `chicogong/aimake-engine`，不是现行渲染依赖。
+
 # AutoClip 深度调研与技术协同方案报告
 
 > **调研对象**：[zhouxiaoka/autoclip](https://github.com/zhouxiaoka/autoclip)（AutoClip｜一个链接，一键出片）  

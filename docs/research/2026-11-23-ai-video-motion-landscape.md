@@ -1,3 +1,5 @@
+> 2026-12-03 路径说明：现行工坊目录是 `products/aimake-studio`。下文中的 `products/aimake` 与 `aimake-labs/aimake-studio` 是当时写法；后者已归档为 `archive/aimake-engine-2026-08`，仓库是 `chicogong/aimake-engine`，不是现行渲染依赖。
+
 # AI 视频、动效生成与个人 IP 创作工坊深度调研与战略全景图
 
 调研日期：2026-11-23。  

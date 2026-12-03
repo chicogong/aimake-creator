@@ -1,6 +1,6 @@
 # Aimake Studio · Development & Contribution Workflow
 
-This document defines the development workflow, issue triage, Pull Request lifecycle, automated Kanban board transitions, and quality standards for **Aimake Studio** (`products/aimake`).
+This document defines the development workflow, issue triage, Pull Request lifecycle, automated Kanban board transitions, and quality standards for **Aimake Studio** (`products/aimake-studio`).
 
 It adopts best practices from high-velocity developer tooling and production open-source teams.
 

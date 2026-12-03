@@ -2,7 +2,7 @@
 
 > **审计基准日期**：2026-11-24  
 > **审计基线版本**：`aimake-studio@2.0.0` (`HEAD 767f2c6`, GitHub `chicogong/aimake-creator`)  
-> **归属仓库**：`products/aimake`  
+> **归属仓库**：`products/aimake-studio`  
 > **关联文档**：[`DOCS_INDEX.md`](./DOCS_INDEX.md) · [`ROADMAP-2.0.md`](./ROADMAP-2.0.md) · [`DEVELOPMENT_WORKFLOW.md`](./guides/DEVELOPMENT_WORKFLOW.md)
 
 ---

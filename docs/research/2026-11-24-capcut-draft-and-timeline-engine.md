@@ -1,3 +1,5 @@
+> 2026-12-03 路径说明：现行工坊目录是 `products/aimake-studio`。下文中的 `products/aimake` 与 `aimake-labs/aimake-studio` 是当时写法；后者已归档为 `archive/aimake-engine-2026-08`，仓库是 `chicogong/aimake-engine`，不是现行渲染依赖。
+
 # 剪映 / CapCut 草稿工程导出与 Video as Code 动效时间轴技术方案
 
 > 文档编号：AIMAKE-RES-20261124-CAPCUT  

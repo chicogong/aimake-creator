@@ -27,10 +27,12 @@ Aimake 采用聚焦高效的模块化架构：
 
 ---
 
-## 2. 旗舰工坊源码拓扑 (products/aimake)
+媒体渲染、配音和修订都在本仓 `src/renderer/`、`src/speech/`、`src/revision/`。`archive/aimake-engine-2026-08` 是 2026 年 8 月的独立实验，不是这里的运行依赖。
+
+## 2. 旗舰工坊源码拓扑 (products/aimake-studio)
 
 ```
-products/aimake/
+products/aimake-studio/
 ├── assets/                     # 生产环境静态资产
 │   └── brand/                  # 官方品牌视觉包 (Codex Creator Canvas 规范)
 │       ├── backgrounds/        # 极光微光 (aurora)、点阵坐标背景
