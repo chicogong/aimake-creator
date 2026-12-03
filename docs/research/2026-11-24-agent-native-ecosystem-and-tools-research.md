@@ -1,5 +1,3 @@
-> 2026-12-03 路径说明：现行工坊目录是 `products/aimake-studio`。下文中的 `products/aimake` 与 `aimake-labs/aimake-studio` 是当时写法；后者现在位于 `aimake-labs/aimake-engine`，仓库是 `chicogong/aimake-engine`，不是现行渲染依赖。
-
 # 2026 Agent-Native 生态技术调研与多仓协同报告
 
 > **调研批次**：2026-11-24 专题调研  

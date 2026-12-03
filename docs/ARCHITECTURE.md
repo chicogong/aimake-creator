@@ -27,7 +27,7 @@ Aimake 采用聚焦高效的模块化架构：
 
 ---
 
-媒体渲染、配音和修订都在本仓 `src/renderer/`、`src/speech/`、`src/revision/`。`aimake-labs/aimake-engine` 是 2026 年 8 月的独立实验，不是这里的运行依赖。
+媒体渲染、配音和修订都在本仓 `src/renderer/`、`src/speech/`、`src/revision/`。
 
 ## 2. 旗舰工坊源码拓扑 (products/aimake-studio)
 
